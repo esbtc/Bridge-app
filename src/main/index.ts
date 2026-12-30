@@ -13,11 +13,14 @@ import { SlowWatch } from './slowwatch'
 import { byPublicScore, publicScore } from '../shared/publicscore'
 import { installPerAppDriver, perAppDriverReady, removeOldProxiFyre, restoreDns } from './perapp'
 import { Store } from './store'
+import { electronSafeStorageBox } from './safestorage'
+import { generateLocalProxyPassword } from './localproxy'
 import { fetchSubscription, SubscriptionAnswer, type SubscriptionResult } from './subscription'
 import { forgetLan } from './lan'
 import { clearSystemProxy, flushDns, isAdmin, listProcesses, relaunchAsAdmin, stopLeftoverEngines } from './system'
 import { checkForUpdate, latestRelease, runInstaller, type Release } from './updater'
 import { downloadTo, type Fetcher } from './download'
+import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 import { CloudflareError, makeCloudServer } from './cloudflare'
 import { KIT_MAX_BYTES, kitReadme, readKit, type Kit } from './kit'
 import { isWarp, isWarpConfig, newWarpConfig, newWarpServer } from './warp'
@@ -48,7 +51,8 @@ try {
 } catch {
   // A failed copy only means starting fresh; the old folder is untouched either way.
 }
-const store = new Store(join(dataDir, 'state.json'))
+// Servers, subscriptions and passwords in state.json are encrypted with DPAPI (safeStorage).
+const store = new Store(join(dataDir, 'state.json'), electronSafeStorageBox())
 const perAppHelper = join(resourcesDir, 'perapp', 'bulldozer-perapp.exe')
 const helloHelper = join(resourcesDir, 'hello', 'bulldozer-hello.exe')
 const freeHelper = join(resourcesDir, 'free', 'bulldozer-free.exe')
@@ -72,6 +76,16 @@ const core = new Core({
   dataDir: join(dataDir, 'core')
 })
 void core.setSites(store.state.vpnSites ?? [])
+if (process.platform === 'win32' && !store.encryptionAvailable) {
+  core.log('Windows DPAPI is not available, so servers and passwords stay unencrypted in state.json for now; Bulldozer tries again on the next start', 'warn')
+}
+
+/** The local proxy's password, generated once and kept, so the Settings page can always show it. */
+function ensureLocalProxyPassword(): void {
+  const { localProxyAuth, localProxyPassword } = store.state.settings
+  if (localProxyAuth && !localProxyPassword) store.update((s) => (s.settings.localProxyPassword = generateLocalProxyPassword()))
+}
+ensureLocalProxyPassword()
 
 let win: BrowserWindow | undefined
 let tray: Tray | undefined
@@ -260,9 +274,9 @@ const sniList = new SniList(join(dataDir, 'core', 'sni-list.json'), join(resourc
 async function refreshSniList(port = core.probePort): Promise<boolean> {
   const fresh = await sniList.refresh(async (url) => {
     if (port) return fetchTextVia(port, url)
-    const res = await fetch(url, { signal: AbortSignal.timeout(SNI_LIST_FETCH_MS) })
+    const res = await safeFetch(fetch, url, { signal: AbortSignal.timeout(SNI_LIST_FETCH_MS) })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return res.text()
+    return readTextCapped(res, LIST_MAX_BYTES)
   })
   if (fresh) core.log(`SNI finder: the online list has ${sniList.names().length} server names now`)
   return fresh
@@ -448,9 +462,9 @@ function setPublicStatus(status: AppState['publicStatus']): void {
 }
 
 async function directText(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20000) })
+  const res = await safeFetch(fetch, url, { signal: AbortSignal.timeout(20000) })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.text()
+  return readTextCapped(res, LIST_MAX_BYTES)
 }
 
 /** The lists, from the network itself if it lets them through, otherwise through the VPN or a temporary WARP tunnel. */
@@ -794,7 +808,8 @@ function setUpdate(u: UpdateStatus): void {
 async function reach<T>(what: string, open: boolean, use: (get: Fetcher, signal?: AbortSignal) => Promise<T>): Promise<T> {
   try {
     // net.fetch uses Chromium's network stack, so it follows the Windows proxy settings.
-    return await use((url, init) => net.fetch(url, init))
+    // safeFetch keeps its redirects honest (no https down to http, no headers to other hosts).
+    return await use((url, init) => safeFetch((u, i) => net.fetch(u, i), url, init))
   } catch (e) {
     if ((!core.vpnPort && !open) || e instanceof CloudflareError) throw e
     core.log(`${what}: no answer directly (${e instanceof Error ? e.message : e}), trying ${core.vpnPort ? 'through the VPN' : 'every other way'}`)
@@ -1442,6 +1457,7 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
   const pingWasOn = store.state.settings.autoPing
   const lanWasOn = store.state.settings.lanShare
   store.update((s) => Object.assign(s.settings, patch))
+  ensureLocalProxyPassword()
   pushState()
   discord.setEnabled(store.state.settings.showInDiscord)
   updateTray()

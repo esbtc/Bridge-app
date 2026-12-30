@@ -1,10 +1,16 @@
 // Persists app state (servers, subscriptions, app rules, settings) as JSON in the user data folder.
+// The sensitive parts — servers, subscriptions and the passwords in settings — are encrypted at
+// rest when a SecretBox is given (DPAPI on Windows, see secrets.ts); everything else stays readable.
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { AppState, Settings } from '../shared/types'
+import { decodeField, encodeField, isEncryptedField, unavailableBox, type SecretBox } from './secrets'
 import { isWarp, isWarpConfig } from './warp'
 import { newWayServer } from './ways'
+
+/** Settings that hold a secret and are encrypted inside the otherwise readable settings. */
+const SECRET_SETTINGS = ['lanPassword', 'localProxyPassword'] as const
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'per-app',
@@ -14,6 +20,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mixedPort: 2080,
   lanShare: false,
   lanPassword: '',
+  localProxyAuth: true,
+  localProxyPassword: '',
   testUrl: 'https://www.gstatic.com/generate_204',
   strictRoute: true,
   dnsMode: 'fakeip',
@@ -33,25 +41,60 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export class Store {
   state: AppState
+  /** Whether sensitive fields are being encrypted (DPAPI on Windows); false leaves plaintext. */
+  readonly encryptionAvailable: boolean
+  /** Encrypted values that couldn't be read, kept verbatim until the user replaces that part. */
+  private unreadable = new Map<string, unknown>()
+  /** Plaintext sensitive fields were found while encryption works: rewrite the file once. */
+  private migrate = false
 
-  constructor(private file: string) {
+  constructor(
+    private file: string,
+    private box: SecretBox = unavailableBox
+  ) {
+    this.encryptionAvailable = box.available
     this.state = this.load()
+    if (this.migrate) {
+      try {
+        this.save()
+      } catch {
+        // The plaintext file is untouched; the next start tries again.
+      }
+    }
+  }
+
+  /** One sensitive field from the file; an unreadable encrypted value is kept, never dropped. */
+  private decodeSecret(key: string, raw: unknown): unknown {
+    const decoded = decodeField(raw, this.box)
+    if (!decoded.ok) {
+      this.unreadable.set(key, raw)
+      return undefined
+    }
+    if (this.box.available && raw !== undefined && raw !== '' && !isEncryptedField(raw)) this.migrate = true
+    return decoded.value
   }
 
   private load(): AppState {
     const empty: AppState = { servers: [], subscriptions: [], appRules: [], settings: { ...DEFAULT_SETTINGS } }
     if (!existsSync(this.file)) return empty
     try {
-      const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<AppState>
+      const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
+      const savedServers = this.decodeSecret('servers', saved.servers ?? [])
+      const savedSubscriptions = this.decodeSecret('subscriptions', saved.subscriptions ?? [])
+      const savedSettings = (saved.settings ?? {}) as Record<string, unknown>
       // Only keep known settings, so options removed in newer versions disappear.
       const settings = { ...DEFAULT_SETTINGS }
       for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-        if (saved.settings?.[key] !== undefined) Object.assign(settings, { [key]: saved.settings[key] })
+        if (savedSettings[key] !== undefined) Object.assign(settings, { [key]: savedSettings[key] })
+      }
+      for (const key of SECRET_SETTINGS) {
+        const value = this.decodeSecret(`settings.${key}`, savedSettings[key] ?? '')
+        settings[key] = typeof value === 'string' ? value : ''
       }
       // Until 0.4.14 the defaults suited a PC with another VPN or game tool open. Settings saved
       // then mostly hold those old defaults, so they move once to the new ones. Home offers the
       // way back when such a tool is active.
-      const version = saved.settings?.settingsVersion ?? 1
+      const version = typeof savedSettings.settingsVersion === 'number' ? savedSettings.settingsVersion : 1
       if (version < 2) {
         settings.dnsMode = DEFAULT_SETTINGS.dnsMode
         settings.strictRoute = DEFAULT_SETTINGS.strictRoute
@@ -60,8 +103,9 @@ export class Store {
       if (version < 3) settings.showInDiscord = true
       settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
       // The "Via EZConnect" server of the 0.4.7 test builds was removed again.
-      const servers = (saved.servers || []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)
-      let selectedServerId = servers.some((s) => s.id === saved.selectedServerId) ? saved.selectedServerId : undefined
+      const servers = (Array.isArray(savedServers) ? (savedServers as AppState['servers']) : []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)
+      const subscriptions = Array.isArray(savedSubscriptions) ? (savedSubscriptions as AppState['subscriptions']) : []
+      let selectedServerId = servers.some((s) => s.id === saved.selectedServerId) ? (saved.selectedServerId as string) : undefined
       if (version < 4) {
         // Until 0.9.0 Psiphon was a location of Free WARP; now it is a network of its own, carried by
         // WARP or whatever else gets it there. Whoever used it keeps it, with the same country.
@@ -76,7 +120,8 @@ export class Store {
       }
       // "Free, auto" was renamed "Auto connection" after 0.9.16.
       for (const s of servers) if (s.protocol === 'autofree' && s.name === 'Free, auto') s.name = s.server = 'Auto connection'
-      return { ...empty, ...saved, servers, selectedServerId, settings }
+      const { servers: _servers, subscriptions: _subscriptions, settings: _settings, ...rest } = saved
+      return { ...empty, ...(rest as Partial<AppState>), servers, subscriptions, selectedServerId, settings }
     } catch {
       // Keep the broken file for inspection and start fresh.
       renameSync(this.file, this.file + '.broken')
@@ -84,10 +129,29 @@ export class Store {
     }
   }
 
+  /** One sensitive field for the file; a kept unreadable value survives until it is replaced. */
+  private encodeSecret(key: string, value: unknown): unknown {
+    if (this.unreadable.has(key)) {
+      const empty = value === '' || (Array.isArray(value) && value.length === 0)
+      if (empty) return this.unreadable.get(key)
+      // The user put something new where the unreadable value was; theirs wins from now on.
+      this.unreadable.delete(key)
+    }
+    return encodeField(value, this.box)
+  }
+
   save(): void {
     mkdirSync(dirname(this.file), { recursive: true })
+    const settings: Record<string, unknown> = { ...this.state.settings }
+    for (const key of SECRET_SETTINGS) settings[key] = this.encodeSecret(`settings.${key}`, this.state.settings[key])
+    const out = {
+      ...this.state,
+      servers: this.encodeSecret('servers', this.state.servers),
+      subscriptions: this.encodeSecret('subscriptions', this.state.subscriptions),
+      settings
+    }
     const tmp = this.file + '.tmp'
-    writeFileSync(tmp, JSON.stringify(this.state, null, 2))
+    writeFileSync(tmp, JSON.stringify(out, null, 2))
     renameSync(tmp, this.file)
   }
 
