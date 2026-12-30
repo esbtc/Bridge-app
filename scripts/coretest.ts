@@ -13,7 +13,7 @@ import { DEFAULT_SETTINGS } from '../src/main/store'
 import type { TrafficStats } from '../src/shared/types'
 
 const root = join(__dirname, '..')
-const dataDir = mkdtempSync(join(tmpdir(), 'bridge-coretest-'))
+const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-coretest-'))
 const core = new Core({
   singBox: join(root, 'resources', 'core', 'sing-box.exe'),
   xray: join(root, 'resources', 'xray', 'xray.exe'),
@@ -135,7 +135,7 @@ async function main() {
       check((await get(shared, `http://127.0.0.1:${port + 33}/`)) === 200 && (await get(shared + 1, `http://127.0.0.1:${port + 33}/`)) !== 200 && (await get(shared + 1, `http://localhost:${port + 33}/`)) !== 200, "but not this computer's own programs")
       await core.stop()
       await core.start(server, { ...settings, lanPassword: 'secret' }, [])
-      const asked = [await get(shared + 1, site), await get(shared + 1, site, 'bridge:wrong'), await get(shared + 1, site, 'bridge:secret')]
+      const asked = [await get(shared + 1, site), await get(shared + 1, site, 'bulldozer:wrong'), await get(shared + 1, site, 'bulldozer:secret')]
       // A wrong password is answered with 407, or the connection is simply dropped.
       check(asked[0] === 407 && asked[1] !== 204 && asked[2] === 204, `with a password, only those who have it get in (${asked.join()})`)
       check((await get(shared, site)) === 204, "this computer's own proxy still asks for none")

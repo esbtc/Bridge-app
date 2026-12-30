@@ -20,7 +20,9 @@ export function showsServerName(method: WarpMethod): boolean {
   return method !== 'wireguard' && method !== 'h2-hidden'
 }
 
-export const WARP_SHARE_SCHEME = 'bridge://warp'
+/** Links Bulldozer writes. Links Bridge wrote ('bridge://warp') are still read. */
+export const WARP_SHARE_SCHEME = 'bulldozer://warp'
+const WARP_SHARE_SCHEME_OLD = 'bridge://warp'
 
 /**
  * WARP starter accounts, made every day by Bridge-configs (scripts/warp-accounts.ts) from outside
@@ -71,7 +73,7 @@ export function isWarpConfig(s: ServerProfile): boolean {
   return isWarp(s) && !!s.warp?.peer
 }
 
-/** Only these Cloudflare ranges can be a WARP gateway; a share link can't point Bridge anywhere else. */
+/** Only these Cloudflare ranges can be a WARP gateway; a share link can't point Bulldozer anywhere else. */
 function isWarpGateway(peer: string): boolean {
   const v4 = peer.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$/)
   if (v4) {
@@ -94,7 +96,7 @@ function checkIdentity(text: string): void {
 }
 
 /**
- * A link that gives someone else a working WARP config inside Bridge: the method, the gateway
+ * A link that gives someone else a working WARP config inside Bulldozer: the method, the gateway
  * that worked for the sender (they may have to look for another), and a WARP account of its own,
  * so it also works for someone who can't reach Cloudflare's sign-up service.
  */
@@ -116,8 +118,9 @@ export interface ParsedWarpLink {
 /** Reads a share link without trusting it: nothing outside WARP's own methods, gateways and account fields gets through. */
 export function parseWarpShareLink(link: string): ParsedWarpLink {
   const [body, hash] = link.split('#')
-  if (!body.startsWith(`${WARP_SHARE_SCHEME}?`)) throw new Error('Not a Bridge WARP link')
-  const query = new URLSearchParams(body.slice(WARP_SHARE_SCHEME.length + 1))
+  const scheme = [WARP_SHARE_SCHEME, WARP_SHARE_SCHEME_OLD].find((s) => body.startsWith(`${s}?`))
+  if (!scheme) throw new Error('Not a Bulldozer WARP link')
+  const query = new URLSearchParams(body.slice(scheme.length + 1))
   const method = query.get('m') as WarpOptions['method']
   if (method !== 'auto' && method !== 'auto-foreign' && !WARP_METHODS.some((m) => m.id === method)) throw new Error('This WARP link names an unknown method')
   const peer = query.get('p') || undefined
@@ -169,7 +172,7 @@ export function warpLabel(method: WarpMethod): string {
 }
 
 /**
- * Server names MASQUE can put in its ClientHello, in the order Bridge tries them, in place of
+ * Server names MASQUE can put in its ClientHello, in the order Bulldozer tries them, in place of
  * Aether's www.cloudflare.com. Since December 2026 Iran's firewall lets an HTTP/2 MASQUE tunnel
  * that names www.cloudflare.com (or speed.cloudflare.com) connect over IPv4, then drops its traffic
  * within seconds. It behaves like a short allow-list, not a block-list: on TCI (2026-12-07) only
@@ -177,13 +180,13 @@ export function warpLabel(method: WarpMethod): string {
  * www.canva.com, www.notion.so, www.upwork.com and www.digitalocean.com were cut within 20 s, and
  * claude.ai mostly. A week later www.chess.com, nodejs.org, www.riotgames.com and www.hubspot.com
  * did too, and www.chess.com over IPv6 on Hamrah-e Aval. When the firewall learns the one in use,
- * Bridge moves on to the next (see nextMasqueSni). The same names are always first in Bridge-sni.
+ * Bulldozer moves on to the next (see nextMasqueSni). The same names are always first in Bridge-sni.
  */
 export const MASQUE_SNIS = ['www.chess.com', 'chatgpt.com', 'stackoverflow.com', 'www.riotgames.com', 'nodejs.org', 'www.hubspot.com', 'openai.com']
 
 /**
  * What the network test tries: Aether's default first, to show whether this network blocks it,
- * then Bridge's own names, then sites on Cloudflare that passed a TLS check on TCI but haven't
+ * then Bulldozer's own names, then sites on Cloudflare that passed a TLS check on TCI but haven't
  * carried a tunnel yet (the ones that were cut are left out). A name works only if Cloudflare
  * serves that site; the test finds out which get through here.
  */
@@ -267,7 +270,7 @@ function dedupe(names: string[]): string[] {
  * Cloudflare's WARP gateways (the list in Aether's prober.rs; each carried a tunnel on 2026-12-16
  * except the two left out). Aether's own scan always starts with the same four addresses, so tunnels
  * started together met there, and when the firewall blocked one for its name it blocked the others'
- * address with it. Bridge therefore gives each its own.
+ * address with it. Bulldozer therefore gives each its own.
  */
 export const WARP_GATEWAYS: string[] = [
   ...[
@@ -321,7 +324,7 @@ export const SNI_SCREEN_PARALLEL = 16
 export const SNI_FINDER_PARALLEL = 6
 export const SNI_FINDER_NAME_MS = 30_000
 export const SNI_FINDER_ENOUGH = 4
-/** A search Bridge starts by itself while connected shares the line with apps, so it goes gently. */
+/** A search Bulldozer starts by itself while connected shares the line with apps, so it goes gently. */
 export const SNI_BACKGROUND_PARALLEL = 2
 export const SNI_BACKGROUND_SCREEN = 4
 /** It gives up once this many names carried nothing and none did: the firewall here cuts them whatever the name. */
@@ -375,19 +378,19 @@ export function isHostName(name: string): boolean {
   return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(name)
 }
 
-/** The name to use now: the one the user picked or Bridge last moved to, or the first. */
+/** The name to use now: the one the user picked or Bulldozer last moved to, or the first. */
 export function masqueSni(state: WarpState): string {
   return state.sni && isHostName(state.sni) ? state.sni : (state.sniWorking?.[0] ?? MASQUE_SNIS[0])
 }
 
-/** The names to move through, in order: what the last network test found working, then Bridge's own. */
+/** The names to move through, in order: what the last network test found working, then Bulldozer's own. */
 export function masqueSniOrder(state: WarpState): string[] {
   return [...new Set([...(state.sniWorking ?? []), ...MASQUE_SNIS])]
 }
 
 /** A name the firewall cut is passed over for this long, while others are left. */
 export const SNI_CUT_FORGET_MS = 6 * 60 * 60 * 1000
-/** When this few clean names are left, Bridge looks for new ones in the background. */
+/** When this few clean names are left, Bulldozer looks for new ones in the background. */
 export const SNI_RESERVE = 1
 /** The background search runs at most this often. */
 export const SNI_SEARCH_EVERY_MS = 30 * 60 * 1000
@@ -436,9 +439,9 @@ export function markFailedSnis(state: WarpState, failed: string[], works: string
 
 /**
  * What an SNI finder run goes through, in order: the user's own names, the names that worked
- * before and Bridge's own, then `list`. Of the rest, the ones cut or failed lately are passed
+ * before and Bulldozer's own, then `list`. Of the rest, the ones cut or failed lately are passed
  * over, so each run gets further down the list, unless hardly any would be left; the user's and
- * Bridge's own are tried every time.
+ * Bulldozer's own are tried every time.
  */
 export function sniFinderNames(state: WarpState, list: string[], own: string[] = [], now = Date.now()): string[] {
   const all = dedupe([...masqueSniOrder(state), ...(list.length ? list : SNI_FINDER_POOL)])
@@ -449,7 +452,7 @@ export function sniFinderNames(state: WarpState, list: string[], own: string[] =
 
 /**
  * A tunnel that stops carrying traffic this soon after connecting was cut for its server name, even
- * when Bridge connects again before Aether has logged enough stalls to say so.
+ * when Bulldozer connects again before Aether has logged enough stalls to say so.
  */
 export const WARP_EARLY_DEATH_MS = 3 * 60 * 1000
 
@@ -466,7 +469,7 @@ export function nameCutTunnel(t: { sni?: string; wonAt: number; indirect?: boole
  * server name it has learned. Aether reconnects by itself, with the same name, so it never ends.
  */
 export const WARP_STALLED = /edge accepts control but drops traffic|keepalive ping failed/
-/** This many stalls within WARP_STALL_WINDOW_MS make Bridge move to the next server name. */
+/** This many stalls within WARP_STALL_WINDOW_MS make Bulldozer move to the next server name. */
 export const WARP_STALLS_TO_SWITCH = 2
 export const WARP_STALL_WINDOW_MS = 120_000
 
@@ -481,7 +484,7 @@ const METHOD_ARGS: Record<WarpMethod, string[]> = {
   h3: ['--masque', '--h3', '-4'],
   h2: ['--masque', '--h2', '-4'],
   'h2-fragment': ['--masque', '--h2', '--fragment', '-4'],
-  // Through bridge-hello.exe, which hides the server name (see hello.ts).
+  // Through bulldozer-hello.exe, which hides the server name (see hello.ts).
   'h2-hidden': ['--masque', '--h2', '-4'],
   'h2-ipv6': ['--masque', '--h2', '-6'],
   'h3-ipv6': ['--masque', '--h3', '-6'],
@@ -576,7 +579,7 @@ export function prefersForeignExit(method: WarpMethod): boolean {
   return method === 'gool' || method === 'gool-h3' || method === 'mim' || method === 'mim-h2'
 }
 
-/** What Bridge remembers between connects, kept in WARP_STATE_FILE beside Aether's files. */
+/** What Bulldozer remembers between connects, kept in WARP_STATE_FILE beside Aether's files. */
 export interface WarpState {
   /** When Auto last waited for Gool and Gool didn't get through. */
   goolMissedAt?: number
@@ -584,9 +587,9 @@ export interface WarpState {
   h3MissedAt?: number
   /** The WARP account's own free key, from before a WARP+ key replaced it. */
   plusOriginalLicense?: string
-  /** The server name MASQUE uses, once Bridge has moved past the first (see MASQUE_SNIS). */
+  /** The server name MASQUE uses, once Bulldozer has moved past the first (see MASQUE_SNIS). */
   sni?: string
-  /** The user picked `sni` (in the network test); otherwise Bridge did. */
+  /** The user picked `sni` (in the network test); otherwise Bulldozer did. */
   sniChosen?: boolean
   /** The names the last network test found working on this network, best first. */
   sniWorking?: string[]
@@ -615,7 +618,7 @@ export interface WarpWay {
   at: number
 }
 
-/** How long a tunnel has to last before Bridge remembers its way: the firewall's cut comes within about 20 s. */
+/** How long a tunnel has to last before Bulldozer remembers its way: the firewall's cut comes within about 20 s. */
 export const WARP_WAY_PROVEN_MS = 60_000
 /** How long the remembered way gets to answer before every way is raced. */
 export const WARP_WAY_MS = 10_000
@@ -657,10 +660,10 @@ export const SPARE_CONNECT_MS = 40_000
 export const SPARE_WAIT_MAX_MS = 15 * 60 * 1000
 /** After a spare that was up is cut, the next one starts this soon (twice as long each time in a row). */
 export const SPARE_AGAIN_MS = 2_000
-/** With the tunnel in use already dead: how long each way may take, and how long before Bridge connects all over instead. */
+/** With the tunnel in use already dead: how long each way may take, and how long before Bulldozer connects all over instead. */
 export const SPARE_RESCUE_MS = 15_000
 export const WARP_RESCUE_MS = 30_000
-/** How long the tunnel in use may miss its health checks before the spare takes over; Bridge connects again after 15 s. */
+/** How long the tunnel in use may miss its health checks before the spare takes over; Bulldozer connects again after 15 s. */
 export const SPARE_AFTER_FAILING_MS = 5_000
 
 /**
@@ -690,7 +693,7 @@ export function rescueMethods(used: WarpMethod, allowed: WarpMethod[]): WarpMeth
 
 /**
  * The speed finder's fastest way, while Free WARP still uses its server name: once the firewall
- * learns that name and Bridge moves on (or the user picks another), Fastest races every way again.
+ * learns that name and Bulldozer moves on (or the user picks another), Fastest races every way again.
  */
 export function fastWay(state: WarpState, net?: string): WarpFastWay | undefined {
   const f = state.fast
@@ -727,7 +730,7 @@ export function fastestTry(tries: WarpSpeedTry[]): WarpSpeedTry | undefined {
   return tries.filter((x) => x.state === 'ok' && !!x.peer && (x.mbps ?? 0) > 0).sort((a, b) => (b.mbps ?? 0) - (a.mbps ?? 0))[0]
 }
 
-export const WARP_STATE_FILE = 'bridge-warp-state.json'
+export const WARP_STATE_FILE = 'bulldozer-warp-state.json'
 /** After Gool misses, how long Auto connects without waiting for it (it still runs in the race). */
 export const GOOL_RETRY_MS = 30 * 60 * 1000
 const H3_RETRY_MS = 6 * 60 * 60 * 1000
@@ -746,7 +749,7 @@ export function waitForH3(state: WarpState, now = Date.now()): boolean {
 }
 
 /**
- * Ways to create the WARP account, in the order Bridge tries them. Iran's firewall resets the
+ * Ways to create the WARP account, in the order Bulldozer tries them. Iran's firewall resets the
  * TLS handshake to Cloudflare's WARP API (api.cloudflareclient.com / api.devices.cloudflare.com),
  * and Aether 2.4 falls back to other Cloudflare edges on its own, which takes a while. The
  * account is needed only once, so when the API can't be reached directly it is created through

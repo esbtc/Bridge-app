@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/perapp
+module github.com/esbtc/Bridge-app/native/perapp
 
 go 1.26.0
 

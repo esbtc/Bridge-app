@@ -1,11 +1,11 @@
-// Per-App without TUN, the way Proxifier works: bridge-perapp.exe (Bridge's own, in native/perapp)
-// uses the Windows Packet Filter driver to hand only the chosen apps' connections to Bridge's SOCKS
+// Per-App without TUN, the way Proxifier works: bulldozer-perapp.exe (Bulldozer's own, in native/perapp)
+// uses the Windows Packet Filter driver to hand only the chosen apps' connections to Bulldozer's SOCKS
 // inbounds. Routes, adapters and every other app's connections stay as they are, so connecting or
 // disconnecting never drops a game that isn't on the VPN.
 //
-// Bridge ships the driver (Windows Packet Filter, whose EULA allows including it in free products)
+// Bulldozer ships the driver (Windows Packet Filter, whose EULA allows including it in free products)
 // and installs it offline, from its installer or the Apps page, out of Windows' list of installed
-// apps: it is part of Bridge, and Bridge's uninstaller removes it.
+// apps: it is part of Bulldozer, and Bulldozer's uninstaller removes it.
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { createSocket } from 'node:dgram'
 import { createServer, isIPv4 } from 'node:net'
@@ -20,10 +20,12 @@ const exec = promisify(execFile)
 
 /** Windows Packet Filter's driver service. */
 const DRIVER = 'NDISRD'
-/** The firewall rule that lets bridge-perapp.exe take the connections it redirects (see install-driver.ps1). */
-const FIREWALL_RULE = 'Bridge Per-App'
-/** The comment on the DNS policy rule Bridge adds while connected (see pointDnsHere). */
-const NRPT_COMMENT = 'Bridge'
+/** The firewall rule that lets bulldozer-perapp.exe take the connections it redirects (see install-driver.ps1). */
+const FIREWALL_RULE = 'Bulldozer Per-App'
+/** The comment on the DNS policy rule Bulldozer adds while connected (see pointDnsHere). */
+const NRPT_COMMENT = 'Bulldozer'
+/** Bridge's DNS rule, from before the rename: removed wherever Bulldozer's is. */
+const NRPT_MATCH = `Comment -in @('${NRPT_COMMENT}','Bridge')`
 
 type Log = (text: string, level?: 'info' | 'warn') => void
 
@@ -63,19 +65,19 @@ export async function perAppRouteProblem(helper: string): Promise<string | undef
 
 /** What install-driver.ps1's exit codes mean. */
 const INSTALL_RESULTS: Record<number, string> = {
-  3: 'The Per-App driver file that came with Bridge is damaged; reinstall Bridge',
+  3: 'The Per-App driver file that came with Bulldozer is damaged; reinstall Bulldozer',
   1602: 'The installation was cancelled',
   1603: 'Windows could not install the Per-App driver',
   1223: 'Windows permission was declined'
 }
 
 /**
- * Installs the driver from the file that comes with Bridge (resources\perapp, see
+ * Installs the driver from the file that comes with Bulldozer (resources\perapp, see
  * scripts/install-driver.ps1), with no download, so it works where GitHub and Microsoft are
  * blocked. Windows asks for permission once; resolves with whether everything is in place.
  */
 export async function installPerAppDriver(script: string, helper: string, log: Log): Promise<boolean> {
-  if (!existsSync(script)) throw new Error('The Per-App driver files are missing; reinstall Bridge')
+  if (!existsSync(script)) throw new Error('The Per-App driver files are missing; reinstall Bulldozer')
   log('Installing the Per-App driver (Windows Packet Filter); Windows asks for permission')
   const quoted = script.replace(/'/g, "''")
   let code: number
@@ -89,17 +91,17 @@ export async function installPerAppDriver(script: string, helper: string, log: L
     // Start-Process fails when the permission prompt is declined.
     code = 1223
   }
-  // What the script did, so it shows in Bridge's Logs (an elevated run as the same user shares %TEMP%).
+  // What the script did, so it shows in Bulldozer's Logs (an elevated run as the same user shares %TEMP%).
   try {
-    const lines = readFileSync(join(process.env.TEMP || '', 'bridge-install-driver.log'), 'utf8').trim().split(/\r?\n/)
+    const lines = readFileSync(join(process.env.TEMP || '', 'bulldozer-install-driver.log'), 'utf8').trim().split(/\r?\n/)
     const start = lines.map((l) => l.includes('Installing the Per-App driver from')).lastIndexOf(true)
     for (const line of lines.slice(Math.max(start, lines.length - 30))) log(`[driver] ${line.replace(/^\S+ /, '')}`)
   } catch {
     // No log: the script never started (for example, the permission prompt was declined).
   }
   if (code === 3010) log('Windows needs a restart to finish the Per-App driver; restart, then press Install driver again', 'warn')
-  else if (code !== 0) log(`${INSTALL_RESULTS[code] ?? `The Per-App driver installation failed (code ${code})`}. Details: %TEMP%\\bridge-install-driver.log`, 'warn')
-  if (!existsSync(helper)) log('bridge-perapp.exe is missing from Bridge\'s folder; an antivirus may have removed it. Allow it and reinstall Bridge', 'warn')
+  else if (code !== 0) log(`${INSTALL_RESULTS[code] ?? `The Per-App driver installation failed (code ${code})`}. Details: %TEMP%\\bulldozer-install-driver.log`, 'warn')
+  if (!existsSync(helper)) log('bulldozer-perapp.exe is missing from Bulldozer\'s folder; an antivirus may have removed it. Allow it and reinstall Bulldozer', 'warn')
   const ready = await perAppDriverReady(helper)
   log(ready ? 'Per-App driver is installed' : 'Per-App driver is not installed', ready ? 'info' : 'warn')
   return ready
@@ -120,9 +122,9 @@ export function perAppName(path: string): string {
 
 export interface PerAppOptions {
   /**
-   * Bridge's SOCKS inbounds for apps on the VPN, one per app (see appSlots), and the one that
-   * refuses everything (Block). sing-box only sees bridge-perapp.exe as the program behind every
-   * connection, so the inbound a connection arrives on is how Bridge knows which app it is.
+   * Bulldozer's SOCKS inbounds for apps on the VPN, one per app (see appSlots), and the one that
+   * refuses everything (Block). sing-box only sees bulldozer-perapp.exe as the program behind every
+   * connection, so the inbound a connection arrives on is how Bulldozer knows which app it is.
    */
   ports: number[]
   blockPort: number
@@ -131,7 +133,7 @@ export interface PerAppOptions {
   user: string
   password: string
   rules: AppRule[]
-  /** Bridge's own programs, never redirected whatever the rules say. */
+  /** Bulldozer's own programs, never redirected whatever the rules say. */
   exclude: string[]
   /** The VPN carries TCP only, so apps are told at once that QUIC doesn't pass. */
   noQuic?: boolean
@@ -149,7 +151,7 @@ export interface AppSlot {
 /**
  * Gives every app set to VPN its own inbound, in the order of the app list. Apps recognized by the
  * same name share the first one's. When there are more apps than inbounds, the rest share the last
- * inbound (Bridge reconnects with more inbounds; see Core.updateAppRules).
+ * inbound (Bulldozer reconnects with more inbounds; see Core.updateAppRules).
  */
 export function appSlots(rules: AppRule[], slots: number): AppSlot[] {
   const seen = new Set<string>()
@@ -164,7 +166,7 @@ export function appSlots(rules: AppRule[], slots: number): AppSlot[] {
   return out
 }
 
-/** The rules bridge-perapp.exe reads (its Config in native/perapp/rules.go). */
+/** The rules bulldozer-perapp.exe reads (its Config in native/perapp/rules.go). */
 export function buildPerAppConfig(o: PerAppOptions): Record<string, unknown> {
   const blocked = [...new Set(o.rules.filter((r) => r.enabled && r.action === 'block').map((r) => perAppName(r.path)))]
   // Block first, so an app that is both (an exe inside a VPN app's folder) stays blocked.
@@ -175,13 +177,13 @@ export function buildPerAppConfig(o: PerAppOptions): Record<string, unknown> {
     // Apps set to Direct or Other VPN need nothing: whatever no rule names keeps its own route.
     proxies: proxies.filter((p) => p.apps.length),
     exclude: [...new Set(o.exclude)],
-    // Always on: which sites get fake addresses is up to Bridge's DNS, so the list can change while connected.
+    // Always on: which sites get fake addresses is up to Bulldozer's DNS, so the list can change while connected.
     sites: { range: SITE_FAKE_RANGE, port: o.sitesPort },
     ...(o.noQuic ? { noQuic: true } : {})
   }
 }
 
-/** Lets bridge-perapp.exe take redirected connections (Windows Firewall would refuse them). Needs administrator rights. */
+/** Lets bulldozer-perapp.exe take redirected connections (Windows Firewall would refuse them). Needs administrator rights. */
 async function allowThroughFirewall(helper: string, log: Log): Promise<void> {
   try {
     const { stdout } = await exec('netsh.exe', ['advfirewall', 'firewall', 'show', 'rule', `name=${FIREWALL_RULE}`, 'verbose'], { windowsHide: true })
@@ -190,12 +192,13 @@ async function allowThroughFirewall(helper: string, log: Log): Promise<void> {
     // No rule yet.
   }
   await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', `name=${FIREWALL_RULE}`], { windowsHide: true }).catch(() => undefined)
+  await exec('netsh.exe', ['advfirewall', 'firewall', 'delete', 'rule', 'name=Bridge Per-App'], { windowsHide: true }).catch(() => undefined)
   await exec('netsh.exe', ['advfirewall', 'firewall', 'add', 'rule', `name=${FIREWALL_RULE}`, 'dir=in', 'action=allow', `program=${helper}`, 'enable=yes', 'profile=any'], { windowsHide: true }).catch((e) =>
     log(`Could not let the Per-App helper through Windows Firewall: ${e instanceof Error ? e.message : e}`, 'warn')
   )
 }
 
-/** A running bridge-perapp.exe. */
+/** A running bulldozer-perapp.exe. */
 export interface PerAppRun {
   /** Whether QUIC passes through the server in use now (see PerAppOptions.noQuic). */
   setQuic(passes: boolean): void
@@ -203,7 +206,7 @@ export interface PerAppRun {
 }
 
 /**
- * Starts redirecting the apps in the rules: bridge-perapp.exe, which stops by itself when Bridge
+ * Starts redirecting the apps in the rules: bulldozer-perapp.exe, which stops by itself when Bulldozer
  * exits, so a crash never leaves apps redirected. Needs administrator rights.
  */
 export async function startPerApp(helper: string, configFile: string, o: PerAppOptions, log: Log): Promise<PerAppRun> {
@@ -259,16 +262,17 @@ export async function startPerApp(helper: string, configFile: string, o: PerAppO
 }
 
 /**
- * Removes the ProxiFyre that Bridge 0.6.0 and 0.6.1 installed (they used it before bridge-perapp.exe
+ * Removes the ProxiFyre that Bridge 0.6.0 and 0.6.1 installed (they used it before bulldozer-perapp.exe
  * did its work); one someone set up with their own rules stays. Needs administrator rights.
  */
 export async function removeOldProxiFyre(log: Log): Promise<void> {
   const dir = join(process.env.ProgramW6432 || process.env.ProgramFiles || 'C:\\Program Files', 'ProxiFyre')
   if (!existsSync(join(dir, 'ProxiFyre.exe'))) return
   try {
-    if (JSON.parse(readFileSync(join(dir, 'app-config.json'), 'utf8')).writtenBy !== 'Bridge') return
+    const writtenBy = JSON.parse(readFileSync(join(dir, 'app-config.json'), 'utf8')).writtenBy
+    if (writtenBy !== 'Bridge' && writtenBy !== 'Bulldozer') return
   } catch {
-    // No rules at all: only Bridge's installer put it there.
+    // No rules at all: only Bulldozer's installer put it there.
     if (existsSync(join(dir, 'app-config.json'))) return
   }
   const state = await serviceState('ProxiFyreService')
@@ -278,11 +282,11 @@ export async function removeOldProxiFyre(log: Log): Promise<void> {
       `Where-Object { $_.DisplayName -like 'ProxiFyre*' } | Select-Object -First 1; ` +
       `if ($e) { (Start-Process msiexec.exe -ArgumentList "/x $($e.PSChildName) /qn /norestart" -Wait -PassThru -WindowStyle Hidden).ExitCode }`
   ).catch(() => ({ stdout: '' }))
-  if (stdout.trim()) log(`Removed ProxiFyre, which older versions of Bridge installed; Bridge does its work itself now (code ${stdout.trim()})`)
+  if (stdout.trim()) log(`Removed ProxiFyre, which older versions of Bulldozer installed; Bulldozer does its work itself now (code ${stdout.trim()})`)
 }
 
 /**
- * Loopback addresses Bridge can answer Windows' DNS on (Windows only asks port 53). Another local
+ * Loopback addresses Bulldozer can answer Windows' DNS on (Windows only asks port 53). Another local
  * DNS tool often holds 127.0.0.1:53, and any 127.x address works just as well.
  */
 const DNS_ADDRESSES = ['127.0.0.1', '127.0.0.53', '127.53.53.53']
@@ -319,29 +323,29 @@ export async function dnsPortOwners(): Promise<string> {
 }
 
 /**
- * Sends every Windows DNS lookup to Bridge (a Name Resolution Policy rule for all names), so apps
+ * Sends every Windows DNS lookup to Bulldozer (a Name Resolution Policy rule for all names), so apps
  * on the VPN get real addresses instead of Iran's block page (10.10.34.x). Nothing about the
  * adapters changes, and no connection is dropped. Clearing the cache makes apps ask again.
- * `fallback` (the network's own DNS servers) come after Bridge, so if Bridge ever dies without
+ * `fallback` (the network's own DNS servers) come after Bulldozer, so if Bulldozer ever dies without
  * undoing this, Windows still resolves names.
  */
 export async function pointDnsHere(address: string, fallback: string[]): Promise<void> {
   const servers = [address, ...fallback.filter((ip) => isIPv4(ip) && !ip.startsWith('127.'))].map((ip) => `'${ip}'`).join(',')
   await powershell(
-    `Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}' | Remove-DnsClientNrptRule -Force; ` +
+    `Get-DnsClientNrptRule | Where-Object { ${NRPT_MATCH} } | Remove-DnsClientNrptRule -Force; ` +
       `Add-DnsClientNrptRule -Namespace '.' -NameServers ${servers} -Comment '${NRPT_COMMENT}'; Clear-DnsClientCache`
   )
 }
 
 /**
- * A hidden PowerShell that waits for Bridge to exit and then removes Bridge's DNS rule. A clean
- * disconnect does that itself and ends the watchdog; it only matters when Bridge crashes or is
- * killed while connected (bridge-perapp.exe stops by itself then).
+ * A hidden PowerShell that waits for Bulldozer to exit and then removes Bulldozer's DNS rule. A clean
+ * disconnect does that itself and ends the watchdog; it only matters when Bulldozer crashes or is
+ * killed while connected (bulldozer-perapp.exe stops by itself then).
  */
 export function startWatchdog(bridgePid: number): ChildProcess {
   const script =
     `try { (Get-Process -Id ${bridgePid} -ErrorAction Stop).WaitForExit() } catch {}; ` +
-    `$r = @(Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}'); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
+    `$r = @(Get-DnsClientNrptRule | Where-Object { ${NRPT_MATCH} }); if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }`
   const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
     windowsHide: true,
     detached: true,
@@ -354,7 +358,7 @@ export function startWatchdog(bridgePid: number): ChildProcess {
 /** Undoes pointDnsHere. Safe to call when it never ran (also at startup, after a crash). */
 export async function restoreDns(): Promise<boolean> {
   const { stdout } = await powershell(
-    `$r = @(Get-DnsClientNrptRule | Where-Object Comment -eq '${NRPT_COMMENT}'); ` +
+    `$r = @(Get-DnsClientNrptRule | Where-Object { ${NRPT_MATCH} }); ` +
       `if ($r.Count) { $r | Remove-DnsClientNrptRule -Force; Clear-DnsClientCache }; $r.Count`
   )
   return Number(stdout.trim()) > 0

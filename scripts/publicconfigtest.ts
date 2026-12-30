@@ -148,7 +148,7 @@ async function live() {
   const anonymous = new Set(first[1])
   check(candidates.length > 100, `${candidates.length} candidates after the filters (${candidates.filter((s) => s.engine === 'xray').length} on Xray)`)
 
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-public-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-public-'))
   const core = new Core({
     singBox: join(root, 'resources/core/sing-box.exe'),
     xray: join(root, 'resources/xray/xray.exe'),

@@ -38,7 +38,7 @@ export interface ServerProfile {
   /**
    * Set on Psiphon, Opera, VeePN and Tor, and on the advanced connection (protocol "chain"); `outbound` is
    * only a placeholder. Two hops: the outer one first. One hop: `relay` says what carries it, 'auto' when missing.
-   * Emergency mode (protocol "emergency") has none: Bridge picks them as it goes.
+   * Emergency mode (protocol "emergency") has none: Bulldozer picks them as it goes.
    */
   way?: { hops: Hop[]; relay?: Relay }
   /**
@@ -70,11 +70,11 @@ export interface FirefoxLocation {
 }
 
 export interface FirefoxInfo {
-  /** The core ships with Bridge; false only in a broken install. */
+  /** The core ships with Bulldozer; false only in a broken install. */
   installed: boolean
   accounts: FirefoxAccount[]
   locations: FirefoxLocation[]
-  /** Bridge is measuring every location's ping right now (by itself or from the button). */
+  /** Bulldozer is measuring every location's ping right now (by itself or from the button). */
   pinging?: boolean
 }
 
@@ -90,7 +90,7 @@ export interface FirefoxSignIn {
 }
 
 /**
- * Where signing in to Proton VPN stands. `routing`: Proton's site is blocked here, so Bridge opens another of its
+ * Where signing in to Proton VPN stands. `routing`: Proton's site is blocked here, so Bulldozer opens another of its
  * ways to reach it (`via` is the one being tried). `code`: a code from an authenticator app is needed (`again`:
  * the last one didn't work). `check`: Proton's own check that a person is signing in, in a window of its own.
  * `failed`: `code` is Proton's number for the error, or -1 (Proton unreachable) or -2 (it took too long).
@@ -105,7 +105,7 @@ export type ProtonStep =
 
 /** Proton VPN with the user's own account: who is signed in (never the password), and where signing in stands. */
 export interface ProtonInfo {
-  /** bridge-proton.exe ships with Bridge; false only in a broken install. */
+  /** bulldozer-proton.exe ships with Bulldozer; false only in a broken install. */
   installed: boolean
   user?: string
   step: ProtonStep
@@ -126,7 +126,7 @@ export interface WarpOptions {
   method: WarpMethod | 'auto' | 'auto-foreign'
   /**
    * Set on configs found by "Find configs": the Cloudflare gateway ("ip:port") this method got
-   * through on, so connecting skips the scan. Bridge scans again if it stops answering.
+   * through on, so connecting skips the scan. Bulldozer scans again if it stops answering.
    */
   peer?: string
   /** Exit country Aether reported when the config was found, e.g. "DE". */
@@ -192,7 +192,7 @@ export interface WarpDiagnosis {
   error?: string
   /** The SNI finder: a quick TLS check of a long list first, then a real tunnel for the names that pass. */
   finder?: { total: number; checked: number; passed: number }
-  /** Bridge started it by itself while connected, because few clean names were left. */
+  /** Bulldozer started it by itself while connected, because few clean names were left. */
   background?: boolean
   /** That search gave up: every name it tried was cut or did not connect. */
   hopeless?: boolean
@@ -200,7 +200,7 @@ export interface WarpDiagnosis {
 
 export interface WarpNames {
   current: string
-  /** The user picked it; otherwise Bridge chooses, and moves on when the firewall learns one. */
+  /** The user picked it; otherwise Bulldozer chooses, and moves on when the firewall learns one. */
   chosen: boolean
   last?: WarpDiagnosis
   /** Clean names the last test or SNI finder kept, best first; Free WARP moves through these first. */
@@ -293,7 +293,7 @@ export function warpFullSpeedRegion(setting: string | undefined): string | undef
   return region && WARP_FULL_SPEED_REGIONS.includes(region) ? region : undefined
 }
 
-/** A config in a subscription that Bridge can't use, and why. */
+/** A config in a subscription that Bulldozer can't use, and why. */
 export interface SkippedConfig {
   name: string
   /** Protocol and transport as far as they could be read, e.g. "vless / xhttp". */
@@ -332,14 +332,14 @@ export type ConnectionMode = 'system-proxy' | 'tun' | 'per-app' | 'proxy-only'
 
 /**
  * Modes that need administrator rights. Full VPN creates the TUN adapter; Per-App runs through
- * Bridge's Per-App driver when it is installed, and through the TUN adapter when it isn't.
+ * Bulldozer's Per-App driver when it is installed, and through the TUN adapter when it isn't.
  */
 export function usesTun(mode: ConnectionMode): boolean {
   return mode === 'tun' || mode === 'per-app'
 }
 
 /**
- * proxy:  through Bridge's VPN server.
+ * proxy:  through Bulldozer's VPN server.
  * direct: straight out of the real Wi-Fi / Ethernet adapter.
  * other:  handed to another VPN tool's adapter (e.g. EZConnect for Discord / games).
  * block:  no network.
@@ -375,7 +375,7 @@ export interface Settings {
   testUrl: string
   /**
    * sing-box strict_route: blocks DNS outside the TUN adapter (stops DNS leaks and censored
-   * answers) but also breaks other VPN / game tools running alongside Bridge. On by default.
+   * answers) but also breaks other VPN / game tools running alongside Bulldozer. On by default.
    */
   strictRoute: boolean
   /**
@@ -448,7 +448,7 @@ export interface AppState {
   warpPlus?: { accountType: string; at: number }
   /** What finding public configs is doing right now, with how many it is looking at. Never saved. */
   publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
-  /** When the user last had Bridge prepare for a shutdown. */
+  /** When the user last had Bulldozer prepare for a shutdown. */
   preparedAt?: number
   /** What preparing, or writing the kit, is doing right now. Never saved. */
   preparing?: PrepareStep
@@ -482,7 +482,7 @@ export interface HealthCheck {
 }
 
 /**
- * How often Bridge checks the VPN server while connected: every second, so the card shows the line
+ * How often Bulldozer checks the VPN server while connected: every second, so the card shows the line
  * as it is. A check still running is not started again; direct internet is checked less often (core.ts).
  */
 export const HEALTH_INTERVAL_MS = 1_000
@@ -501,7 +501,7 @@ export interface CoreStatus {
   startedAt?: number
   /** When the VPN last moved to another server without reconnecting (see Core.switchServer). */
   switchedAt?: number
-  /** While connecting: when it began, and what Bridge is doing right now ("Finding a way through your network"). */
+  /** While connecting: when it began, and what Bulldozer is doing right now ("Finding a way through your network"). */
   connectingAt?: number
   progress?: string
   error?: string
@@ -525,7 +525,7 @@ export interface CoreStatus {
   hops?: Hop[]
   /** The relays (or the computer's own line, 'none') that didn't answer before the one in use did. */
   relaysFailed?: (WayKind | 'none')[]
-  /** In emergency mode: what each way did, in the order Bridge tried them. */
+  /** In emergency mode: what each way did, in the order Bulldozer tried them. */
   emergency?: EmergencyTry[]
 }
 
@@ -568,7 +568,7 @@ export interface WayPlace {
   name: string
 }
 
-export interface TorBridges {
+export interface TorBulldozers {
   /** The user's own, one line each. */
   own: string[]
   /** The ones that answered the last test. */
@@ -622,8 +622,8 @@ export interface ImportResult {
   errors: string[]
 }
 
-/** The API the preload script exposes to the UI as `window.bridge`. */
-/** Bridge's own updates, from GitHub Releases. */
+/** The API the preload script exposes to the UI as `window.bulldozer`. */
+/** Bulldozer's own updates, from GitHub Releases. */
 export interface UpdateStatus {
   state: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'installing' | 'error'
   /** This build's version. */
@@ -676,7 +676,7 @@ export interface MtuResult {
   recommended?: number
 }
 
-export interface BridgeApi {
+export interface BulldozerApi {
   getState(): Promise<AppState>
   getStatus(): Promise<CoreStatus>
   getLogs(): Promise<LogLine[]>
@@ -706,7 +706,7 @@ export interface BridgeApi {
   /** Makes Free WARP use this server name; empty goes back to choosing by itself. */
   setWarpName(name: string): Promise<WarpNames>
   onWarpDiagnosis(cb: (d: WarpDiagnosis) => void): () => void
-  /** Firefox VPN's locations, measured again by Bridge after connecting through it. */
+  /** Firefox VPN's locations, measured again by Bulldozer after connecting through it. */
   onFirefoxInfo(cb: (info: FirefoxInfo) => void): () => void
   /** The SNI finder: checks a long list of names (and the user's own), keeps the clean ones for Free WARP. */
   findWarpNames(extra?: string[]): Promise<WarpDiagnosis>
@@ -714,7 +714,7 @@ export interface BridgeApi {
   forgetWarpName(name: string): Promise<WarpNames>
   /**
    * The WARP speed finder: measures the download of each transport with each clean name, keeps
-   * the fastest that holds for half a minute, and Free WARP connects with it. Bridge must be
+   * the fastest that holds for half a minute, and Free WARP connects with it. Bulldozer must be
    * disconnected; stopped with stopWarpDiagnosis. Progress arrives through onWarpSpeed.
    */
   findWarpSpeed(): Promise<WarpSpeedFind>
@@ -764,7 +764,7 @@ export interface BridgeApi {
   getPrepareInfo(): Promise<PrepareInfo>
   /** Brings every way in up to date while the internet is open. */
   prepare(): Promise<PrepareInfo>
-  /** Asks for a folder and writes the kits and Bridge's installer there. The folder, or undefined when cancelled; `installer` false when that couldn't be downloaded. */
+  /** Asks for a folder and writes the kits and Bulldozer's installer there. The folder, or undefined when cancelled; `installer` false when that couldn't be downloaded. */
   saveKit(): Promise<{ folder: string; installer: boolean } | undefined>
   /** Asks for a kit and takes it in. Undefined when cancelled. */
   openKit(): Promise<KitResult | undefined>
@@ -782,10 +782,10 @@ export interface BridgeApi {
   protonCancel(): Promise<void>
   protonSignOut(): Promise<void>
   onProtonInfo(cb: (info: ProtonInfo) => void): () => void
-  getTorBridges(): Promise<TorBridges>
-  setTorBridges(text: string): Promise<TorBridges>
+  getTorBulldozers(): Promise<TorBulldozers>
+  setTorBulldozers(text: string): Promise<TorBulldozers>
   /** Each bridge's real handshake, fastest first. */
-  testTorBridges(): Promise<TorBridges>
+  testTorBulldozers(): Promise<TorBulldozers>
   /** The full test: opens every free way, alone and inside each other, with real traffic (while disconnected) and selects the best. Progress arrives through onWayTest. */
   testWays(): Promise<WayTest>
   stopWayTest(): Promise<void>
@@ -830,7 +830,7 @@ export interface BridgeApi {
   relaunchAsAdmin(): Promise<void>
   /** Whether the Per-App driver is installed, so Per-App leaves other apps alone. */
   perAppDriver(): Promise<boolean>
-  /** Installs the Per-App driver that comes with Bridge; resolves with perAppDriver() once done. */
+  /** Installs the Per-App driver that comes with Bulldozer; resolves with perAppDriver() once done. */
   installPerAppDriver(): Promise<boolean>
 
   onState(cb: (state: AppState) => void): () => void
@@ -843,7 +843,7 @@ export interface BridgeApi {
   getUpdate(): Promise<UpdateStatus>
   /** Asks GitHub for a newer version now. */
   checkUpdate(): Promise<void>
-  /** Downloads the new installer, closes Bridge and installs it; Bridge starts again afterwards. */
+  /** Downloads the new installer, closes Bulldozer and installs it; Bulldozer starts again afterwards. */
   installUpdate(): Promise<void>
   openUpdatePage(): Promise<void>
   onUpdate(cb: (u: UpdateStatus) => void): () => void

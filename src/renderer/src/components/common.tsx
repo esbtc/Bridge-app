@@ -2,14 +2,14 @@
 import * as React from 'react'
 import { AppWindow, Globe, Zap } from 'lucide-react'
 import * as Flags from 'country-flag-icons/react/3x2'
-import { BRIDGE_HOLE_R, BRIDGE_HOLES, BRIDGE_RECTS, LOGO_COLOR, LOGO_TILE } from '../../../shared/logo'
+import bulldozerIcon from '@/assets/bulldozer.png'
 import { WARP_FIREFOX, warpFullSpeedRegion, type AppRoute } from '../../../shared/types'
 import firefox from '@/assets/logos/firefox.svg'
 import veepn from '@/assets/logos/veepn.svg'
 import tor from '@/assets/logos/tor.svg'
 // Lantern's own round logo, from its app (github.com/getlantern/lantern, assets/images/lantern_logo_round.svg).
 import lantern from '@/assets/logos/lantern.svg'
-// Not Proton's logo: Bridge's own simple mark in Proton's purple, as on Android.
+// Not Proton's logo: Bulldozer's own simple mark in Proton's purple, as on Android.
 import proton from '@/assets/logos/proton.svg'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
@@ -170,26 +170,9 @@ export function WarpMark({ code, large }: { code?: string; large?: boolean }) {
   )
 }
 
-/** Bridge's logo: the white bridge mark on the brand-blue tile (the app icon is drawn from the same geometry). */
-export function BridgeLogo({ className }: { className?: string }) {
-  const id = React.useId()
-  return (
-    <svg viewBox="0 0 100 100" className={cn('shrink-0', className)} role="img" aria-label={t('Bridge')}>
-      <defs>
-        {/* The bridge is its rectangles minus the circles, so the tile shows through the cut-outs. */}
-        <mask id={`${id}-cut`}>
-          {BRIDGE_RECTS.map(([x1, y1, x2, y2]) => (
-            <rect key={`${x1},${y1}`} x={x1} y={y1} width={x2 - x1} height={y2 - y1} fill="white" />
-          ))}
-          {BRIDGE_HOLES.map(([cx, cy]) => (
-            <circle key={`${cx},${cy}`} cx={cx} cy={cy} r={BRIDGE_HOLE_R} fill="black" />
-          ))}
-        </mask>
-      </defs>
-      <path d={LOGO_TILE} fill={LOGO_COLOR} />
-      <rect width="100" height="100" fill="white" mask={`url(#${id}-cut)`} />
-    </svg>
-  )
+/** Bulldozer's logo: the orange bulldozer on its grey shield, the same artwork as the app icon. */
+export function BulldozerLogo({ className }: { className?: string }) {
+  return <img src={bulldozerIcon} alt={t('Bulldozer')} draggable={false} className={cn('shrink-0 rounded-[22%]', className)} />
 }
 
 // Each network's own logo, only to say which one is meant; they belong to their owners.

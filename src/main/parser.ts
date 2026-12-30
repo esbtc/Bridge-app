@@ -82,7 +82,7 @@ export function describeLink(link: string): { name: string; kind: string } {
  * otherwise Xray (xhttp, VLESS Encryption, TCP HTTP camouflage...).
  */
 export function parseLink(link: string): ServerProfile {
-  if (link.startsWith(WARP_SHARE_SCHEME)) return warpServerFromLink(link)
+  if (link.startsWith(WARP_SHARE_SCHEME) || link.startsWith('bridge://warp')) return warpServerFromLink(link)
   let xray: XrayOutbound | undefined
   let xrayError: unknown
   try {
@@ -299,7 +299,7 @@ function parseVless(link: string): ServerProfile {
     server_port: u.port,
     uuid: u.user,
     flow: p.get('flow') || undefined,
-    // Bridge's own mark on a server it made on Cloudflare, which passes no UDP (see cloudflare.ts).
+    // Bulldozer's own mark on a server it made on Cloudflare, which passes no UDP (see cloudflare.ts).
     network: p.get('tcpOnly') === '1' ? 'tcp' : undefined,
     tls: buildTls({
       security: p.get('security'),

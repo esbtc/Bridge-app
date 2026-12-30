@@ -28,7 +28,7 @@ check(!toCloudflare(ws('&security=tls', 9999)) && !toCloudflare('vmess://abc') &
 
 console.log('Running on the official cores')
 const s = parseLink(tls)
-check(!publicRefusal(s), "Bridge's safety filters accept it")
+check(!publicRefusal(s), "Bulldozer's safety filters accept it")
 const f = parseLink(withFragment(tls))
 check(f.engine === 'xray' && (f.xray as any).streamSettings.finalmask.tcp[0].settings.packets === 'tlshello', 'the fragment form runs on Xray, in the shape the official build reads')
 check(cloudflareKey(tls) === cloudflareKey(tls.replace('#ad', '#other')), 'the same config under another name counts once')

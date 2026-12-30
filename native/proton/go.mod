@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/proton
+module github.com/esbtc/Bridge-app/native/proton
 
 go 1.26.0
 

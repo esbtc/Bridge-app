@@ -268,7 +268,7 @@ function FreeConfigs(props: {
 }
 
 const AUTO_FREE_MORE =
-  'Bridge tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.'
+  'Bulldozer tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.'
 
 /** "Auto connection": the free ways in turn, in this order, the one that worked last first (see openAutoFree in core.ts). */
 function AutoFreeRow({ selected, hops, servers, open, run }: { selected: boolean; /** Connected: the way it found. */ hops?: Hop[]; servers: ServerProfile[]; open: OpenWay; run: PageProps['run'] }) {
@@ -278,7 +278,7 @@ function AutoFreeRow({ selected, hops, servers, open, run }: { selected: boolean
       icon={<Sparkles className="text-brand size-5" />}
       color="var(--brand)"
       title={t('Auto connection')}
-      description={hops?.length ? t('Now: {name}', { name: hops.map((h) => hopName(h, servers)).join(' → ') }) : t('Bridge picks the free way that works')}
+      description={hops?.length ? t('Now: {name}', { name: hops.map((h) => hopName(h, servers)).join(' → ') }) : t('Bulldozer picks the free way that works')}
       selected={selected}
       onUse={() => run(() => api.useAutoFree())}
       open={open}
@@ -323,7 +323,7 @@ function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('Use free public configs?')}</DialogTitle>
-          <DialogDescription>{t('Bridge downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
+          <DialogDescription>{t('Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
         </DialogHeader>
         <Alert>
           <TriangleAlert />
@@ -391,7 +391,7 @@ function WarpPlusKey({ active, run }: { active: boolean; run: PageProps['run'] }
             <DialogDescription>
               {active
                 ? t('Free WARP is using your WARP+ key on this account. Saved configs from before need Find again only if they stop connecting. Removing the key frees its place among your five devices.')
-                : t('Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bridge does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.')}
+                : t('Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bulldozer does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.')}
             </DialogDescription>
           </DialogHeader>
           {!active && (
@@ -480,9 +480,9 @@ function WarpRow({
   // The ones that pick for you on top, the countries under them.
   const groups = warpPlaces(firefox, psiphon)
   const hint = psiphon === WARP_FIREFOX
-    ? `${t("WARP's connection starts inside Firefox VPN, where filtering can't see it, and then runs on your own internet at full speed. Where UDP is blocked, all of it goes through Firefox VPN: slower, and it uses your Mozilla account's monthly data. Needs a signed-in Mozilla account.")} ${t("If it doesn't get through on your network at the time, Bridge connects with Fastest instead.")}`
+    ? `${t("WARP's connection starts inside Firefox VPN, where filtering can't see it, and then runs on your own internet at full speed. Where UDP is blocked, all of it goes through Firefox VPN: slower, and it uses your Mozilla account's monthly data. Needs a signed-in Mozilla account.")} ${t("If it doesn't get through on your network at the time, Bulldozer connects with Fastest instead.")}`
     : warpFullSpeedRegion(psiphon)
-    ? `${t('Only the start of the connection goes through Psiphon in this country; then the tunnel moves to your own internet, so it runs at full speed while the exit stays there. Needs UDP (HTTP/3), and connecting can take up to three minutes.')} ${t("If it doesn't get through on your network at the time, Bridge connects with Fastest instead.")}`
+    ? `${t('Only the start of the connection goes through Psiphon in this country; then the tunnel moves to your own internet, so it runs at full speed while the exit stays there. Needs UDP (HTTP/3), and connecting can take up to three minutes.')} ${t("If it doesn't get through on your network at the time, Bulldozer connects with Fastest instead.")}`
     : t('Tries every fast way at once and keeps the fastest that works. The exit is usually registered in Iran: filtering is bypassed, but sites that block Iranian users may refuse.') + ` ${t('For another country, use Psiphon, Opera or VeePN.')}` + (firefox ? ` ${t('If nothing gets through on your network, try Firefox VPN here.')}` : '')
   return (
     <WayRow
@@ -517,7 +517,7 @@ function WarpRow({
           </TooltipTrigger>
           <TooltipContent className="max-w-72">
             {connected
-              ? t('Disconnect to find configs: Bridge tests every way on your own network.')
+              ? t('Disconnect to find configs: Bulldozer tests every way on your own network.')
               : t('Tests every way through your network, looks for several gateways, measures the speed of each (about 10 MB per config) and saves them fastest first. Connecting to a saved config skips the search, so it takes seconds. Got a link from someone? Copy it, then choose Add servers, Links from clipboard.')}
           </TooltipContent>
         </Tooltip>
@@ -659,7 +659,7 @@ function cityOf(l: { code: string; name: string; city?: string }): string | unde
 }
 
 /**
- * Firefox VPN: Mozilla's free proxies, through Arman VPN's core that ships with Bridge. Each Mozilla
+ * Firefox VPN: Mozilla's free proxies, through Arman VPN's core that ships with Bulldozer. Each Mozilla
  * account the user signs in with has its own monthly data; the core moves on to the next when one runs out.
  */
 function FirefoxRow({ server: s, selectedId, connected, tested, open, run }: { server?: ServerProfile; selectedId?: string; connected: boolean; tested?: WayTry; open: OpenWay; run: PageProps['run'] }) {
@@ -678,7 +678,7 @@ function FirefoxRow({ server: s, selectedId, connected, tested, open, run }: { s
     // Its core starts only for people who use it.
     if (!added) return
     void load()
-    // Bridge measures the locations by itself after connecting through Firefox VPN.
+    // Bulldozer measures the locations by itself after connecting through Firefox VPN.
     return api.onFirefoxInfo((i) => (setInfo(i), setError(undefined)))
   }, [added])
   const accounts = info?.accounts ?? []
@@ -883,7 +883,7 @@ function FirefoxAccountRow({ account: a, onRemove }: { account: FirefoxAccount; 
 
 /** Where people make a Mozilla account. It may need a connection to open from Iran. */
 const MOZILLA_SIGNUP = 'https://accounts.firefox.com/'
-/** Mozilla's sign-in problems (the core's error_code), in Bridge's words. */
+/** Mozilla's sign-in problems (the core's error_code), in Bulldozer's words. */
 const SIGN_IN_PROBLEMS: Record<string, string> = {
   no_account: 'There is no Mozilla account with this email. Make one first, then sign in here.',
   wrong_password: 'Wrong password.',
@@ -892,10 +892,10 @@ const SIGN_IN_PROBLEMS: Record<string, string> = {
   wrong_code: 'Wrong or expired code. Use the code from the latest email from Mozilla.',
   wrong_totp: 'Wrong code. Use the current code from your authenticator app.',
   timed_out: 'The sign-in took too long. Try again.',
-  network: 'Bridge could not reach Mozilla. Check your connection and try again.',
+  network: 'Bulldozer could not reach Mozilla. Check your connection and try again.',
   blocked: 'Mozilla’s bot check refused the sign-in from this network. Try again later or from another network.'
 }
-/** An error from the core or from the way to it, in the user's words where Bridge has them: "couldn't reach Mozilla" for a network error. */
+/** An error from the core or from the way to it, in the user's words where Bulldozer has them: "couldn't reach Mozilla" for a network error. */
 function signInError(e: unknown): string {
   const text = (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
   if (/fetch failed|ECONN(REFUSED|RESET|ABORTED)|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|network|timed? ?out|aborted/i.test(text)) return t(SIGN_IN_PROBLEMS.network)

@@ -7,7 +7,7 @@ export const fa: Record<string, string> = {
   Apps: 'برنامه‌ها',
   Logs: 'لاگ‌ها',
   Settings: 'تنظیمات',
-  Bridge: 'Bridge',
+  Bulldozer: 'Bulldozer',
   'Loading…': 'در حال بارگذاری…',
   'Collapse sidebar': 'جمع کردن نوار کناری',
   'Expand sidebar': 'باز کردن نوار کناری',
@@ -21,10 +21,10 @@ export const fa: Record<string, string> = {
   'Free servers shared online, tested on your network.': 'سرورهای رایگانی که در اینترنت پخش شده‌اند، تست‌شده روی شبکه‌ی شما.',
 
   // Servers: the free ways, the advanced connection and the full test
-  'Pick how Bridge connects: a free way, one tunnel inside another, or a server of your own.': 'انتخاب کنید Bridge چطور وصل شود: یک راه رایگان، یک تونل داخل تونل دیگر، یا سرور خودتان.',
+  'Pick how Bulldozer connects: a free way, one tunnel inside another, or a server of your own.': 'انتخاب کنید Bulldozer چطور وصل شود: یک راه رایگان، یک تونل داخل تونل دیگر، یا سرور خودتان.',
   'For another country, use Psiphon, Opera or VeePN.': 'برای خروجی کشور دیگر، Psiphon یا Opera یا VeePN را انتخاب کنید.',
   'Made to get around filtering, with the country of your choice. No account.': 'برای عبور از فیلترینگ ساخته شده، با کشور دلخواه. بدون حساب.',
-  "On networks where Psiphon doesn't answer by itself, Bridge reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time.": 'روی اینترنت‌هایی که Psiphon به‌تنهایی جواب نمی‌دهد، Bridge از راه WARP، Opera، VeePN یا Tor به آن می‌رسد. ترافیک شما از شبکه‌ی Psiphon رد می‌شود. این کار ساخته یا تأییدشده‌ی Psiphon نیست و ممکن است هر وقت جلویش را بگیرد.',
+  "On networks where Psiphon doesn't answer by itself, Bulldozer reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time.": 'روی اینترنت‌هایی که Psiphon به‌تنهایی جواب نمی‌دهد، Bulldozer از راه WARP، Opera، VeePN یا Tor به آن می‌رسد. ترافیک شما از شبکه‌ی Psiphon رد می‌شود. این کار ساخته یا تأییدشده‌ی Psiphon نیست و ممکن است هر وقت جلویش را بگیرد.',
   "Calls and games that need UDP don't work.": 'تماس‌ها و بازی‌هایی که UDP می‌خواهند کار نمی‌کنند.',
   'Getting the locations…': 'در حال گرفتن لوکیشن‌ها…',
   'Copied {text}': '{text} کپی شد',
@@ -70,25 +70,25 @@ export const fa: Record<string, string> = {
   "VeePN's free locations. No account.": 'لوکیشن‌های رایگان VeePN. بدون حساب.',
   'Private and hard to block, but slower.': 'خصوصی و سخت برای مسدودکردن، ولی کندتر.',
   "Lantern's own free network, 512 MB a day. No account.": 'شبکه‌ی رایگان خود Lantern، روزی ۵۱۲ مگابایت. بدون حساب.',
-  "Bridge runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern.":
-    'Bridge هسته‌ی متن‌باز کلاینت Lantern (radiance، با مجوز GPL-3.0) را بدون تغییر اجرا می‌کند؛ Lantern سرورهایش را از راه‌های خودش برای عبور از فیلترینگ می‌گیرد. فقط روی اینترنت خود شما کار می‌کند، نه داخل یک تونل دیگر. Lantern به هر دستگاه روزی ۵۱۲ مگابایت رایگان می‌دهد؛ وقتی تمام شد، تا تمدیدش از راه دیگری استفاده کنید. ساخته یا تأییدشده‌ی Lantern نیست.',
+  "Bulldozer runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern.":
+    'Bulldozer هسته‌ی متن‌باز کلاینت Lantern (radiance، با مجوز GPL-3.0) را بدون تغییر اجرا می‌کند؛ Lantern سرورهایش را از راه‌های خودش برای عبور از فیلترینگ می‌گیرد. فقط روی اینترنت خود شما کار می‌کند، نه داخل یک تونل دیگر. Lantern به هر دستگاه روزی ۵۱۲ مگابایت رایگان می‌دهد؛ وقتی تمام شد، تا تمدیدش از راه دیگری استفاده کنید. ساخته یا تأییدشده‌ی Lantern نیست.',
   'Connecting to Lantern': 'در حال اتصال به Lantern',
   'Servers that volunteers around the world lend for free, mostly in Japan and Korea. No account; calls and games work too.':
     'سرورهایی که داوطلب‌ها در سراسر دنیا رایگان در اختیار می‌گذارند، بیشتر در ژاپن و کره. بدون حساب؛ تماس و بازی هم کار می‌کند.',
-  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bridge tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
-    'VPN Gate یک پروژه‌ی پژوهشی دانشگاه تسوکوبا در ژاپن است: داوطلب‌ها سرورهایش را روی اینترنت خودشان راه می‌اندازند. Bridge چندتا را هم‌زمان امتحان می‌کند، سریع‌ترین را نگه می‌دارد و اگر یکی قطع شد سراغ بعدی می‌رود؛ داخل یک تونل دیگر از سرورهایی استفاده می‌کند که روی TCP کار می‌کنند. هر سرور مال یک داوطلب است که ممکن است ثبت کند چه کسی و کی وصل شده: برای کارهای خصوصی از آن استفاده نکنید. ساخته یا تأییدشده‌ی پروژه‌ی VPN Gate نیست.',
-  "Bridge signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time.":
-    'Bridge مثل خود مرورگر Opera به‌صورت مهمان وارد می‌شود، همه‌ی سرورها را امتحان می‌کند و سریع‌ترین را نگه می‌دارد؛ اگر یکی از کار بیفتد، بعدی جایش را می‌گیرد. اگر ورود Opera روی شبکه‌ی شما مسدود باشد، Bridge از راه Tor وارد می‌شود. این کار ساخته یا تأییدشده‌ی Opera نیست و ممکن است هر وقت جلویش را بگیرد.',
-  "The free locations of VeePN's browser extension. Bridge tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time.":
-    'لوکیشن‌های رایگان افزونه‌ی مرورگر VeePN. Bridge همه‌ی سرورها را امتحان می‌کند و سریع‌ترین را نگه می‌دارد. اگر ورود VeePN روی شبکه‌ی شما مسدود باشد، Bridge از راه Tor وارد می‌شود. این کار ساخته یا تأییدشده‌ی VeePN نیست و ممکن است هر وقت جلویش را بگیرد.',
-  'Traffic passes three relays, so no single one knows both you and the site. Bridge tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.':
-    'ترافیک از سه رله رد می‌شود، پس هیچ‌کدام هم شما و هم سایت را با هم نمی‌شناسد. Bridge هم‌زمان Tor مستقیم، پل‌های تست‌شده و snowflake را امتحان می‌کند و اولین راهی را که ترافیک رد کند نگه می‌دارد؛ دفعه‌ی بعد از همان شروع می‌کند. بعضی سایت‌ها کاربران Tor را رد می‌کنند یا سؤال اضافه می‌پرسند. تأییدشده‌ی پروژه‌ی Tor نیست.',
+  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bulldozer tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
+    'VPN Gate یک پروژه‌ی پژوهشی دانشگاه تسوکوبا در ژاپن است: داوطلب‌ها سرورهایش را روی اینترنت خودشان راه می‌اندازند. Bulldozer چندتا را هم‌زمان امتحان می‌کند، سریع‌ترین را نگه می‌دارد و اگر یکی قطع شد سراغ بعدی می‌رود؛ داخل یک تونل دیگر از سرورهایی استفاده می‌کند که روی TCP کار می‌کنند. هر سرور مال یک داوطلب است که ممکن است ثبت کند چه کسی و کی وصل شده: برای کارهای خصوصی از آن استفاده نکنید. ساخته یا تأییدشده‌ی پروژه‌ی VPN Gate نیست.',
+  "Bulldozer signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time.":
+    'Bulldozer مثل خود مرورگر Opera به‌صورت مهمان وارد می‌شود، همه‌ی سرورها را امتحان می‌کند و سریع‌ترین را نگه می‌دارد؛ اگر یکی از کار بیفتد، بعدی جایش را می‌گیرد. اگر ورود Opera روی شبکه‌ی شما مسدود باشد، Bulldozer از راه Tor وارد می‌شود. این کار ساخته یا تأییدشده‌ی Opera نیست و ممکن است هر وقت جلویش را بگیرد.',
+  "The free locations of VeePN's browser extension. Bulldozer tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time.":
+    'لوکیشن‌های رایگان افزونه‌ی مرورگر VeePN. Bulldozer همه‌ی سرورها را امتحان می‌کند و سریع‌ترین را نگه می‌دارد. اگر ورود VeePN روی شبکه‌ی شما مسدود باشد، Bulldozer از راه Tor وارد می‌شود. این کار ساخته یا تأییدشده‌ی VeePN نیست و ممکن است هر وقت جلویش را بگیرد.',
+  'Traffic passes three relays, so no single one knows both you and the site. Bulldozer tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.':
+    'ترافیک از سه رله رد می‌شود، پس هیچ‌کدام هم شما و هم سایت را با هم نمی‌شناسد. Bulldozer هم‌زمان Tor مستقیم، پل‌های تست‌شده و snowflake را امتحان می‌کند و اولین راهی را که ترافیک رد کند نگه می‌دارد؛ دفعه‌ی بعد از همان شروع می‌کند. بعضی سایت‌ها کاربران Tor را رد می‌کنند یا سؤال اضافه می‌پرسند. تأییدشده‌ی پروژه‌ی Tor نیست.',
   'Tor bridges': 'پل‌های Tor',
   'Leave this empty to use the ones the Tor Project suggests for Iran. Your own go one per line.': 'اگر خالی بماند، پل‌هایی که پروژه‌ی Tor برای ایران پیشنهاد می‌کند استفاده می‌شوند. پل‌های خودتان را هر کدام در یک خط بنویسید.',
   Save: 'ذخیره',
   'Test bridges': 'تست پل‌ها',
   '{n} bridge(s) saved': '{n} پل ذخیره شد',
-  'Bridge uses the suggested bridges': 'Bridge از پل‌های پیشنهادی استفاده می‌کند',
+  'Bulldozer uses the suggested bridges': 'Bulldozer از پل‌های پیشنهادی استفاده می‌کند',
   'No bridge answered on this network. Tor still tries its other ways.': 'روی این شبکه هیچ پلی جواب نداد. Tor باز هم راه‌های دیگرش را امتحان می‌کند.',
   Europe: 'اروپا',
   Americas: 'آمریکا',
@@ -121,7 +121,7 @@ export const fa: Record<string, string> = {
   'Full test': 'تست کامل',
   'Disconnect first: the test opens each way on your own internet.': 'اول قطع کنید: تست هر راه را روی اینترنت خودتان باز می‌کند.',
   'Disconnect first: the full test opens each way on your own internet': 'اول قطع کنید: تست کامل هر راه را روی اینترنت خودتان باز می‌کند',
-  'Bridge is already running another test': 'Bridge الان مشغول تست دیگری است',
+  'Bulldozer is already running another test': 'Bulldozer الان مشغول تست دیگری است',
   'Opening the best one again, to be sure…': 'بهترین راه یک بار دیگر از اول باز می‌شود تا مطمئن شویم…',
   'Testing: {n} of {total} done': 'در حال تست: {n} از {total} انجام شد',
   'Last test {when}. Best: {name}': 'آخرین تست {when}. بهترین: {name}',
@@ -166,9 +166,9 @@ export const fa: Record<string, string> = {
   "What's new": 'چه چیزی تازه است',
   'Install and restart': 'نصب و اجرای دوباره',
   'Install update': 'نصب به‌روزرسانی',
-  'Installing, Bridge will reopen…': 'در حال نصب، Bridge دوباره باز می‌شود…',
-  'Updating to Bridge {version}… {pct}%': 'به‌روزرسانی به Bridge {version}… {pct}٪',
-  'Bridge {version} is available: install and restart': 'Bridge {version} آماده است: نصب و اجرای دوباره',
+  'Installing, Bulldozer will reopen…': 'در حال نصب، Bulldozer دوباره باز می‌شود…',
+  'Updating to Bulldozer {version}… {pct}%': 'به‌روزرسانی به Bulldozer {version}… {pct}٪',
+  'Bulldozer {version} is available: install and restart': 'Bulldozer {version} آماده است: نصب و اجرای دوباره',
   Close: 'بستن',
 
   // Connection status
@@ -217,7 +217,7 @@ export const fa: Record<string, string> = {
   'Sets the Windows proxy; browsers and apps that respect it use the VPN. No admin rights needed.': 'پروکسی ویندوز را تنظیم می‌کند؛ مرورگرها و برنامه‌هایی که از آن پیروی می‌کنند از VPN استفاده می‌کنند. دسترسی مدیر لازم نیست.',
   'Only runs a local SOCKS5 / HTTP proxy. Nothing on the system changes; point apps at it yourself. No admin rights needed.': 'فقط یک پروکسی محلی SOCKS5 / HTTP اجرا می‌کند و چیزی در سیستم تغییر نمی‌کند؛ برنامه‌ها را خودتان به آن وصل کنید. دسترسی مدیر لازم نیست.',
   '{mode} needs administrator rights': 'حالت {mode} به دسترسی مدیر (Administrator) نیاز دارد',
-  'Bridge creates a network adapter in this mode. Restart Bridge as administrator, or switch to System Proxy / Proxy only.': 'در این حالت Bridge یک آداپتور شبکه می‌سازد. Bridge را با دسترسی مدیر دوباره اجرا کنید، یا به «پروکسی سیستم» یا «فقط پروکسی» بروید.',
+  'Bulldozer creates a network adapter in this mode. Restart Bulldozer as administrator, or switch to System Proxy / Proxy only.': 'در این حالت Bulldozer یک آداپتور شبکه می‌سازد. Bulldozer را با دسترسی مدیر دوباره اجرا کنید، یا به «پروکسی سیستم» یا «فقط پروکسی» بروید.',
   'Restart as admin': 'اجرای دوباره با دسترسی مدیر',
 
   // Dashboard controls
@@ -238,17 +238,17 @@ export const fa: Record<string, string> = {
   'Local SOCKS5 / HTTP proxy': 'پروکسی محلی SOCKS5 / HTTP',
   'Copy address': 'کپی آدرس',
   'Another VPN or game tool is active': 'یک VPN یا ابزار بازی دیگر فعال است',
-  '{tools}. Bridge keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.':
-    '{tools}. Bridge ترافیک خودش را روی کارت شبکه‌ی واقعی نگه می‌دارد. برنامه‌هایی را که آن ابزار باید منتقل کند (مثلاً Discord برای EZConnect) در صفحه‌ی «برنامه‌ها» روی «VPN دیگر» بگذارید.',
+  '{tools}. Bulldozer keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.':
+    '{tools}. Bulldozer ترافیک خودش را روی کارت شبکه‌ی واقعی نگه می‌دارد. برنامه‌هایی را که آن ابزار باید منتقل کند (مثلاً Discord برای EZConnect) در صفحه‌ی «برنامه‌ها» روی «VPN دیگر» بگذارید.',
 
-  'Bridge\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bridge reconnects.': 'تنظیمات پیش‌فرض Bridge ممکن است چنین ابزارهایی را خراب کند. اگر مشکل داشت، به تنظیمات سازگار بروید؛ Bridge دوباره وصل می‌شود.',
+  'Bulldozer\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bulldozer reconnects.': 'تنظیمات پیش‌فرض Bulldozer ممکن است چنین ابزارهایی را خراب کند. اگر مشکل داشت، به تنظیمات سازگار بروید؛ Bulldozer دوباره وصل می‌شود.',
   'Use compatible settings': 'تنظیمات سازگار',
 
   // Connection health
   'Connection health': 'سلامت اتصال',
   'A real request every second through the VPN, and every few seconds around it.': 'هر ثانیه یک درخواست واقعی از طریق VPN، و هر چند ثانیه یکی بدون آن.',
   'Live': 'زنده',
-  'Bridge is now looking for server names that get through on your network, and connects again when it finds one.': 'Bridge حالا دنبال نام‌هایی (SNI) می‌گردد که روی شبکه‌ی شما رد می‌شوند، و وقتی یکی پیدا کرد دوباره وصل می‌شود.',
+  'Bulldozer is now looking for server names that get through on your network, and connects again when it finds one.': 'Bulldozer حالا دنبال نام‌هایی (SNI) می‌گردد که روی شبکه‌ی شما رد می‌شوند، و وقتی یکی پیدا کرد دوباره وصل می‌شود.',
   Paused: 'متوقف',
   'Checking…': 'در حال بررسی…',
   'Check now': 'الان بررسی کن',
@@ -283,8 +283,8 @@ export const fa: Record<string, string> = {
   'VPN + Direct': 'VPN + مستقیم',
 
   // Servers
-  'Subscriptions and configs. The highlighted server is the one Bridge connects to.': 'اشتراک‌ها و کانفیگ‌ها. سرور مشخص‌شده همانی است که Bridge به آن وصل می‌شود.',
-  'Auto is on: Bridge uses the server with the best ping (highlighted). Picking a server here turns Auto off.': 'حالت خودکار روشن است: Bridge از سرور با بهترین پینگ (مشخص‌شده) استفاده می‌کند. انتخاب یک سرور در اینجا حالت خودکار را خاموش می‌کند.',
+  'Subscriptions and configs. The highlighted server is the one Bulldozer connects to.': 'اشتراک‌ها و کانفیگ‌ها. سرور مشخص‌شده همانی است که Bulldozer به آن وصل می‌شود.',
+  'Auto is on: Bulldozer uses the server with the best ping (highlighted). Picking a server here turns Auto off.': 'حالت خودکار روشن است: Bulldozer از سرور با بهترین پینگ (مشخص‌شده) استفاده می‌کند. انتخاب یک سرور در اینجا حالت خودکار را خاموش می‌کند.',
   'Test all': 'تست همه',
   'Testing…': 'در حال تست…',
   Testing: 'در حال تست',
@@ -365,7 +365,7 @@ export const fa: Record<string, string> = {
   Name: 'نام',
   '(optional, taken from the panel otherwise)': '(اختیاری؛ در غیر این صورت از پنل گرفته می‌شود)',
   'https://…': 'https://…',
-  'Bridge downloads it now and keeps it up to date automatically.': 'Bridge آن را الان دانلود می‌کند و خودکار به‌روز نگه می‌دارد.',
+  'Bulldozer downloads it now and keeps it up to date automatically.': 'Bulldozer آن را الان دانلود می‌کند و خودکار به‌روز نگه می‌دارد.',
   Cancel: 'انصراف',
   Add: 'افزودن',
   'Adding…': 'در حال افزودن…',
@@ -391,8 +391,8 @@ export const fa: Record<string, string> = {
   'Found a way. Giving HTTP/3 and WireGuard, the fastest, a few seconds': 'راهی پیدا شد. چند ثانیه به HTTP/3 و WireGuard که سریع‌ترین‌اند فرصت می‌دهیم',
   'No way through yet; trying WireGuard': 'هنوز راهی باز نشده؛ در حال امتحان WireGuard',
   'HTTP/3 over IPv6': 'HTTP/3 روی IPv6',
-  "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bridge couldn't find one by itself": 'این آدرس یک صفحه‌ی وب است، نه اشتراک. اگر پنل است، لینک اشتراک را از داخل آن کپی کنید؛ Bridge خودش لینکی پیدا نکرد',
-  "This subscription only has WireGuard (WARP) configs, which Bridge doesn't import. Use Bridge's Free WARP instead": 'این اشتراک فقط کانفیگ WireGuard (WARP) دارد که Bridge آن را وارد نمی‌کند. به‌جایش از WARP رایگان خود Bridge استفاده کنید',
+  "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bulldozer couldn't find one by itself": 'این آدرس یک صفحه‌ی وب است، نه اشتراک. اگر پنل است، لینک اشتراک را از داخل آن کپی کنید؛ Bulldozer خودش لینکی پیدا نکرد',
+  "This subscription only has WireGuard (WARP) configs, which Bulldozer doesn't import. Use Bulldozer's Free WARP instead": 'این اشتراک فقط کانفیگ WireGuard (WARP) دارد که Bulldozer آن را وارد نمی‌کند. به‌جایش از WARP رایگان خود Bulldozer استفاده کنید',
   'WARP + Psiphon': 'WARP + Psiphon',
   'Exit country': 'کشور خروجی',
   'Any country': 'هر کشوری',
@@ -428,7 +428,7 @@ export const fa: Record<string, string> = {
   'full speed, HTTP/3': 'سرعت کامل، HTTP/3',
   'Only the start of the connection goes through Psiphon in this country; then the tunnel moves to your own internet, so it runs at full speed while the exit stays there. Needs UDP (HTTP/3), and connecting can take up to three minutes.':
     'فقط شروع اتصال از راه Psiphon در این کشور انجام می‌شود؛ بعد تونل به اینترنت خودتان منتقل می‌شود، پس با سرعت کامل کار می‌کند و خروجی همان کشور می‌ماند. به UDP (HTTP/3) نیاز دارد و اتصال تا سه دقیقه طول می‌کشد.',
-  "If it doesn't get through on your network at the time, Bridge connects with Fastest instead.": 'اگر در آن لحظه روی شبکه‌ی شما رد نشود، Bridge به جایش با «سریع‌ترین» وصل می‌شود.',
+  "If it doesn't get through on your network at the time, Bulldozer connects with Fastest instead.": 'اگر در آن لحظه روی شبکه‌ی شما رد نشود، Bulldozer به جایش با «سریع‌ترین» وصل می‌شود.',
   'Starting Psiphon in {country} for the handshake (up to three minutes)': 'در حال روشن کردن Psiphon در {country} برای شروع اتصال (تا سه دقیقه)',
   'Connecting with Fastest instead': 'به جایش با «سریع‌ترین» وصل می‌شویم',
   'Connecting with an exit in {country} at full speed': 'اتصال با خروجی {country} با سرعت کامل',
@@ -442,8 +442,8 @@ export const fa: Record<string, string> = {
   'WARP+ key removed': 'کلید WARP+ حذف شد',
   'Free WARP is using your WARP+ key on this account. Saved configs from before need Find again only if they stop connecting. Removing the key frees its place among your five devices.':
     'WARP رایگان روی این حساب از کلید WARP+ شما استفاده می‌کند. کانفیگ‌های ذخیره‌شده‌ی قبلی فقط اگر دیگر وصل نشدند لازم است دوباره پیدا شوند. با حذف کلید، جای این دستگاه بین پنج دستگاه شما آزاد می‌شود.',
-  'Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bridge does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.':
-    'اشتراک WARP+ دارید؟ در برنامه‌ی 1.1.1.1 منو، Account و بعد Key را باز کنید و کلیدتان را اینجا بگذارید. کلید فقط به Cloudflare فرستاده می‌شود و Bridge آن را نگه نمی‌دارد. هر کلید روی حداکثر پنج دستگاه کار می‌کند و کلیدهای کلیدساز یا دعوت معمولاً کار نمی‌کنند. WARP+ ممکن است سریع‌تر باشد، ولی مسدود شدن WARP را سخت‌تر نمی‌کند.',
+  'Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bulldozer does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.':
+    'اشتراک WARP+ دارید؟ در برنامه‌ی 1.1.1.1 منو، Account و بعد Key را باز کنید و کلیدتان را اینجا بگذارید. کلید فقط به Cloudflare فرستاده می‌شود و Bulldozer آن را نگه نمی‌دارد. هر کلید روی حداکثر پنج دستگاه کار می‌کند و کلیدهای کلیدساز یا دعوت معمولاً کار نمی‌کنند. WARP+ ممکن است سریع‌تر باشد، ولی مسدود شدن WARP را سخت‌تر نمی‌کند.',
   "That doesn't look like a WARP+ key. It has three groups of eight letters and digits, like AAAAAAAA-BBBBBBBB-CCCCCCCC": 'این شبیه کلید WARP+ نیست. کلید سه بخش هشت‌تایی از حرف و عدد دارد، مثل AAAAAAAA-BBBBBBBB-CCCCCCCC',
   "This key has no WARP+ on it: Cloudflare accepted it, but its account has no WARP+ data. Every 1.1.1.1 account has a key, even a free one. Your Free WARP account hasn't changed": 'این کلید WARP+ ندارد: Cloudflare آن را پذیرفت، ولی حسابش حجم WARP+ ندارد. هر حساب 1.1.1.1 یک کلید دارد، حتی حساب رایگان. حساب WARP رایگان شما تغییری نکرده است',
   'Public configs': 'کانفیگ‌های عمومی',
@@ -454,8 +454,8 @@ export const fa: Record<string, string> = {
   'I understand, find configs': 'متوجه شدم، پیدا کن',
   'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.':
     'معلوم نیست این سرورها را چه کسی اداره می‌کند. آن‌ها آی‌پی شما و سایت‌هایی را که باز می‌کنید می‌بینند و ممکن است هر کدام دست کسی باشد که کاربرانش را زیر نظر دارد. فقط برای وصل شدن به اینترنت و گشت‌وگذار معمولی از آن‌ها استفاده کنید، نه برای ورود به حساب‌ها، کارهای بانکی یا هر کار حساسی.',
-  'Bridge downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.':
-    'Bridge فهرست‌های عمومی را از GitHub می‌گیرد، حدود ۴۰۰ کانفیگ را روی شبکه‌ی شما تست می‌کند و {n} تای بهتر را نگه می‌دارد: سریع، پایدار و با دسترسی به سایت‌های فیلترشده. این کار تا ۵ دقیقه طول می‌کشد و تا ۱۲۵ مگابایت مصرف می‌کند.',
+  'Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.':
+    'Bulldozer فهرست‌های عمومی را از GitHub می‌گیرد، حدود ۴۰۰ کانفیگ را روی شبکه‌ی شما تست می‌کند و {n} تای بهتر را نگه می‌دارد: سریع، پایدار و با دسترسی به سایت‌های فیلترشده. این کار تا ۵ دقیقه طول می‌کشد و تا ۱۲۵ مگابایت مصرف می‌کند.',
   'Downloading the public lists…': 'در حال گرفتن فهرست‌های عمومی…',
   'The lists are blocked on this network. Downloading them through WARP…': 'فهرست‌ها روی این شبکه مسدودند. در حال گرفتنشان از طریق WARP…',
   'Testing {n} configs on your network…': 'در حال تست {n} کانفیگ روی شبکه‌ی شما…',
@@ -494,7 +494,7 @@ export const fa: Record<string, string> = {
   'For Hamrah-e Aval (MCI) too, and faster than HTTP/2. Needs IPv6 and UDP.': 'این هم برای همراه اول است و از HTTP/2 سریع‌تر. به IPv6 و UDP نیاز دارد.',
   'As fast as HTTP/3 and shows no server name. Gets through on Irancell, usually not on Hamrah-e Aval. Needs UDP.': 'به سرعت HTTP/3 است و اسم سروری نشان نمی‌دهد. روی ایرانسل رد می‌شود، روی همراه اول معمولاً نه. به UDP نیاز دارد.',
   'Saved configs': 'کانفیگ‌های ذخیره‌شده',
-  'Disconnect to find configs: Bridge tests every way on your own network.': 'برای پیدا کردن کانفیگ قطع کنید: Bridge همه‌ی روش‌ها را روی شبکه‌ی خود شما تست می‌کند.',
+  'Disconnect to find configs: Bulldozer tests every way on your own network.': 'برای پیدا کردن کانفیگ قطع کنید: Bulldozer همه‌ی روش‌ها را روی شبکه‌ی خود شما تست می‌کند.',
   'Tests every way through your network, looks for several gateways, measures the speed of each (about 10 MB per config) and saves them fastest first. Connecting to a saved config skips the search, so it takes seconds. Got a link from someone? Copy it, then choose Add servers, Links from clipboard.':
     'همه‌ی راه‌های عبور از شبکه‌ی شما را تست می‌کند، چند gateway پیدا می‌کند، سرعت هر کدام را می‌سنجد (حدود ۱۰ مگابایت برای هر کانفیگ) و از سریع‌ترین مرتب ذخیره می‌کند. اتصال با کانفیگ ذخیره‌شده بدون جست‌وجو و در چند ثانیه انجام می‌شود. از کسی لینک گرفته‌اید؟ کپی‌اش کنید و از «افزودن سرور» گزینه‌ی «لینک‌ها از کلیپ‌بورد» را بزنید.',
   'Find configs': 'پیدا کردن کانفیگ‌ها',
@@ -513,19 +513,19 @@ export const fa: Record<string, string> = {
   'System Proxy mode': 'حالت پروکسی سیستم',
   'Proxy only mode': 'حالت فقط پروکسی',
   'Install the Per-App driver': 'درایور برنامه‌محور را نصب کنید',
-  'Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with Bridge, so nothing is downloaded and no other app is installed; Windows asks for permission once.':
-    'بدون آن، حالت برنامه‌محور همه‌ی برنامه‌ها را از آداپتور VPN رد می‌کند، برای همین وصل و قطع شدن ممکن است بازی‌ها و برنامه‌هایی را که روی VPN نیستند قطع کند. درایور (Windows Packet Filter) همراه Bridge است، پس چیزی دانلود نمی‌شود و برنامه‌ی دیگری نصب نمی‌شود؛ ویندوز یک بار اجازه می‌خواهد.',
+  'Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with Bulldozer, so nothing is downloaded and no other app is installed; Windows asks for permission once.':
+    'بدون آن، حالت برنامه‌محور همه‌ی برنامه‌ها را از آداپتور VPN رد می‌کند، برای همین وصل و قطع شدن ممکن است بازی‌ها و برنامه‌هایی را که روی VPN نیستند قطع کند. درایور (Windows Packet Filter) همراه Bulldozer است، پس چیزی دانلود نمی‌شود و برنامه‌ی دیگری نصب نمی‌شود؛ ویندوز یک بار اجازه می‌خواهد.',
   'Install driver': 'نصب درایور',
   'Installing…': 'در حال نصب…',
   'The driver is not installed. Try again, or see Logs.': 'درایور نصب نشد. دوباره امتحان کنید یا لاگ‌ها را ببینید.',
   'Per-App driver installed. It is used from the next connection.': 'درایور برنامه‌محور نصب شد. از اتصال بعدی استفاده می‌شود.',
   'Every app uses the VPN, except the ones set to Direct, Other VPN or Block here.': 'همه‌ی برنامه‌ها از VPN استفاده می‌کنند، به‌جز آن‌هایی که اینجا روی «مستقیم»، «VPN دیگر» یا «مسدود» هستند.',
   'Rules apply to apps that use the Windows proxy. Switch to Per-App on the Dashboard for full per-app control.': 'قوانین روی برنامه‌هایی اعمال می‌شود که از پروکسی ویندوز استفاده می‌کنند. برای کنترل کامل هر برنامه، در داشبورد حالت «برنامه‌محور» را انتخاب کنید.',
-  'Rules apply to apps you point at Bridge’s local proxy. Switch to Per-App for full per-app control.': 'قوانین روی برنامه‌هایی اعمال می‌شود که به پروکسی محلی Bridge وصلشان کرده‌اید. برای کنترل کامل هر برنامه، حالت «برنامه‌محور» را انتخاب کنید.',
-  'Through Bridge’s VPN server': 'از طریق سرور VPN در Bridge',
+  'Rules apply to apps you point at Bulldozer’s local proxy. Switch to Per-App for full per-app control.': 'قوانین روی برنامه‌هایی اعمال می‌شود که به پروکسی محلی Bulldozer وصلشان کرده‌اید. برای کنترل کامل هر برنامه، حالت «برنامه‌محور» را انتخاب کنید.',
+  'Through Bulldozer’s VPN server': 'از طریق سرور VPN در Bulldozer',
   'Your normal internet (Wi-Fi / Ethernet)': 'اینترنت معمولی شما (Wi-Fi / Ethernet)',
   'Other VPN': 'VPN دیگر',
-  'Handed to another VPN / game tool running next to Bridge (e.g. EZConnect)': 'به یک VPN یا ابزار بازی دیگر که کنار Bridge اجرا می‌شود سپرده می‌شود (مثلاً EZConnect)',
+  'Handed to another VPN / game tool running next to Bulldozer (e.g. EZConnect)': 'به یک VPN یا ابزار بازی دیگر که کنار Bulldozer اجرا می‌شود سپرده می‌شود (مثلاً EZConnect)',
   Block: 'مسدود',
   'No network at all': 'بدون هیچ اینترنتی',
   Rules: 'قوانین',
@@ -571,7 +571,7 @@ export const fa: Record<string, string> = {
   'Logs appear when you connect.': 'لاگ‌ها بعد از اتصال نشان داده می‌شوند.',
 
   // Settings
-  "Changes reconnect Bridge if it's connected.": 'اگر وصل باشید، تغییرات Bridge را دوباره وصل می‌کند.',
+  "Changes reconnect Bulldozer if it's connected.": 'اگر وصل باشید، تغییرات Bulldozer را دوباره وصل می‌کند.',
   Language: 'زبان',
   Appearance: 'ظاهر',
   'App language': 'زبان برنامه',
@@ -593,13 +593,13 @@ export const fa: Record<string, string> = {
   "Chinese sites go directly": "سایت‌های چینی مستقیم می‌روند",
   ".cn domains and China's IP / domain lists skip the VPN.": "دامنه‌های .cn و فهرست آی‌پی و دامنه‌های چین از VPN رد نمی‌شوند.",
   Discord: 'Discord',
-  'Bridge talks to the Discord app on this PC only; nothing is sent anywhere else.': 'Bridge فقط با برنامه‌ی Discord روی همین کامپیوتر ارتباط دارد و چیزی جای دیگری فرستاده نمی‌شود.',
+  'Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.': 'Bulldozer فقط با برنامه‌ی Discord روی همین کامپیوتر ارتباط دارد و چیزی جای دیگری فرستاده نمی‌شود.',
   'Show in Discord': 'نمایش در Discord',
   "While connected, your Discord profile shows the server you're on, the mode, where traffic exits (with its flag) and for how long. Your IP address isn't shown. Friends will see that you use a VPN.":
     'وقتی وصل هستید، پروفایل Discord شما سرور، حالت، محل خروج ترافیک (با پرچم) و مدت اتصال را نشان می‌دهد. آدرس IP شما نشان داده نمی‌شود. دوستانتان می‌بینند که از VPN استفاده می‌کنید.',
   'Keeping ping results fresh. Pick “Auto” in the server list on the Dashboard to always use the best one.': 'به‌روز نگه داشتن نتیجه‌ی پینگ‌ها. برای استفاده‌ی همیشگی از بهترین سرور، در فهرست سرورهای داشبورد «خودکار» را انتخاب کنید.',
   'Ping servers automatically': 'پینگ خودکار سرورها',
-  'Tests every server when Bridge starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'همه‌ی سرورها را موقع اجرای Bridge، بعد از به‌روزرسانی اشتراک‌ها و هر 10 دقیقه تست می‌کند. روی هر سرور کمی حجم مصرف می‌شود.',
+  'Tests every server when Bulldozer starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'همه‌ی سرورها را موقع اجرای Bulldozer، بعد از به‌روزرسانی اشتراک‌ها و هر 10 دقیقه تست می‌کند. روی هر سرور کمی حجم مصرف می‌شود.',
   'DNS and compatibility': 'DNS و سازگاری',
   'For Per-App and Full VPN. The defaults suit a PC with no other VPN or game tool open. If you use one, like EZConnect, choose Real IPs and turn Strict mode off.': 'برای حالت‌های «برنامه‌محور» و «VPN کامل». تنظیمات پیش‌فرض برای کامپیوتری است که VPN یا ابزار بازی دیگری باز ندارد. اگر از ابزاری مثل EZConnect استفاده می‌کنید، «آی‌پی واقعی» را انتخاب کنید و حالت سخت‌گیرانه را خاموش کنید.',
   'DNS mode': 'حالت DNS',
@@ -607,11 +607,11 @@ export const fa: Record<string, string> = {
   'FakeIP (default)': 'FakeIP (پیش‌فرض)',
   'Real IPs (for other tools)': 'آی‌پی واقعی (برای ابزارهای دیگر)',
   'Strict mode': 'حالت سخت‌گیرانه',
-  "Blocks DNS outside Bridge's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'DNS بیرون از آداپتور Bridge را می‌بندد تا نشتی و جواب‌های فیلترشده نباشد. اگر VPN یا ابزار بازی دیگری باز است، خاموشش کنید.',
+  "Blocks DNS outside Bulldozer's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'DNS بیرون از آداپتور Bulldozer را می‌بندد تا نشتی و جواب‌های فیلترشده نباشد. اگر VPN یا ابزار بازی دیگری باز است، خاموشش کنید.',
   'Local proxy': 'پروکسی محلی',
   'For other devices on your network': 'برای دستگاه‌های دیگر شبکه‌ی شما',
   'Share with other devices': 'اشتراک با دستگاه‌های دیگر',
-  "Phones, TVs and computers on the same modem or cable use this computer's VPN while Bridge is connected.": 'گوشی، تلویزیون و کامپیوترهایی که به همین مودم یا با کابل وصل‌اند، تا وقتی Bridge وصل است از VPN این کامپیوتر استفاده می‌کنند.',
+  "Phones, TVs and computers on the same modem or cable use this computer's VPN while Bulldozer is connected.": 'گوشی، تلویزیون و کامپیوترهایی که به همین مودم یا با کابل وصل‌اند، تا وقتی Bulldozer وصل است از VPN این کامپیوتر استفاده می‌کنند.',
   'Share over LAN': 'اشتراک روی LAN',
   "Works in every mode. Only devices on your own network get in, and they can't reach this computer's files or your modem through it.": 'در همه‌ی حالت‌ها کار می‌کند. فقط دستگاه‌های شبکه‌ی خودتان راه دارند و از این راه به فایل‌های این کامپیوتر یا مودم نمی‌رسند.',
   "Turn it on if people you don't know use this network. Not every device can enter one: Android's Wi-Fi settings can't.": 'اگر آدم‌های ناشناس هم به این شبکه وصل می‌شوند روشنش کنید. همه‌ی دستگاه‌ها جای رمز ندارند؛ تنظیمات وای‌فای اندروید ندارد.',
@@ -633,7 +633,7 @@ export const fa: Record<string, string> = {
   'Debug is very detailed; use it only while chasing a problem.': 'Debug خیلی پرجزئیات است؛ فقط موقع پیدا کردن مشکل استفاده‌اش کنید.',
   "Info leaves out the line for each connection apps open; Debug shows them and more. Use Debug only while chasing a problem.": 'Info خط هر اتصالی را که برنامه‌ها باز می‌کنند نشان نمی‌دهد؛ Debug آن‌ها و جزئیات بیشتر را نشان می‌دهد. Debug را فقط موقع پیدا کردن مشکل روشن کنید.',
   'About and updates': 'درباره و به‌روزرسانی',
-  'Bridge looks for a new version on GitHub when it starts and a few times a day.': 'Bridge موقع اجرا و چند بار در روز دنبال نسخه‌ی جدید در GitHub می‌گردد.',
+  'Bulldozer looks for a new version on GitHub when it starts and a few times a day.': 'Bulldozer موقع اجرا و چند بار در روز دنبال نسخه‌ی جدید در GitHub می‌گردد.',
   'Check for updates': 'بررسی به‌روزرسانی',
   'Update now': 'به‌روزرسانی الان',
   Install: 'نصب',
@@ -647,10 +647,10 @@ export const fa: Record<string, string> = {
   'Checking for updates…': 'در حال بررسی به‌روزرسانی…',
   'You have the latest version (checked {when}).': 'آخرین نسخه را دارید (بررسی: {when}).',
   'just now': 'همین الان',
-  'Bridge {version} is available. Installing closes Bridge for a moment and opens it again; your servers and settings stay.':
-    'Bridge {version} آماده است. نصب، Bridge را یک لحظه می‌بندد و دوباره باز می‌کند؛ سرورها و تنظیمات شما می‌مانند.',
-  'Downloading Bridge {version}… {pct}%': 'در حال دانلود Bridge {version}… {pct}٪',
-  'Installing; Bridge will reopen by itself.': 'در حال نصب؛ Bridge خودش دوباره باز می‌شود.',
+  'Bulldozer {version} is available. Installing closes Bulldozer for a moment and opens it again; your servers and settings stay.':
+    'Bulldozer {version} آماده است. نصب، Bulldozer را یک لحظه می‌بندد و دوباره باز می‌کند؛ سرورها و تنظیمات شما می‌مانند.',
+  'Downloading Bulldozer {version}… {pct}%': 'در حال دانلود Bulldozer {version}… {pct}٪',
+  'Installing; Bulldozer will reopen by itself.': 'در حال نصب؛ Bulldozer خودش دوباره باز می‌شود.',
   'Could not check for updates.': 'بررسی به‌روزرسانی انجام نشد.',
   'Not checked yet.': 'هنوز بررسی نشده.',
 
@@ -680,7 +680,7 @@ export const fa: Record<string, string> = {
   'Find MTU': 'پیدا کردن MTU',
   'Finds the largest packet your network carries. Worth trying when ping looks fine but sites hang or calls break up.': 'بزرگ‌ترین بسته‌ای را که شبکه‌تان رد می‌کند پیدا می‌کند. وقتی پینگ خوب است ولی سایت‌ها گیر می‌کنند یا تماس‌ها قطع‌ووصل می‌شوند، امتحانش کنید.',
   'Largest packet on this network: {size} bytes (tested against {target}).': 'بزرگ‌ترین بسته در این شبکه: {size} بایت (تست با {target}).',
-  'Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bridge reconnects to apply it.': 'خط شما بسته‌های کوچک‌تری از حد معمول رد می‌کند. شاید MTU برابر {size} برای آداپتر کمک کند؛ قبل و بعدش سرعت را تست کنید. برای اعمال، Bridge دوباره وصل می‌شود.',
+  'Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bulldozer reconnects to apply it.': 'خط شما بسته‌های کوچک‌تری از حد معمول رد می‌کند. شاید MTU برابر {size} برای آداپتر کمک کند؛ قبل و بعدش سرعت را تست کنید. برای اعمال، Bulldozer دوباره وصل می‌شود.',
   'Use {size}': 'استفاده از {size}',
   'Full-size packets get through, so nothing needs changing.': 'بسته‌های اندازه‌ی کامل رد می‌شوند، پس لازم نیست چیزی عوض شود.',
   'The adapter MTU is set to {size}.': 'MTU آداپتر روی {size} تنظیم شده است.',
@@ -688,7 +688,7 @@ export const fa: Record<string, string> = {
   'VPN adapter': 'آداپتر VPN',
   'For Per-App and Full VPN. Use the speed test on the Tools page to compare.': 'برای Per-App و Full VPN. برای مقایسه از اندازه‌گیری سرعت در صفحه‌ی ابزارها استفاده کنید.',
   'Network stack': 'Network stack',
-  'How the adapter hands traffic to Bridge. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.': 'روشی که آداپتر ترافیک را به Bridge می‌دهد. سریع‌ترین گزینه به هر کامپیوتر بستگی دارد، پس فقط وقتی عوضش کنید که اندازه‌گیری سرعت بگوید آداپتر از سرعت کم می‌کند.',
+  'How the adapter hands traffic to Bulldozer. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.': 'روشی که آداپتر ترافیک را به Bulldozer می‌دهد. سریع‌ترین گزینه به هر کامپیوتر بستگی دارد، پس فقط وقتی عوضش کنید که اندازه‌گیری سرعت بگوید آداپتر از سرعت کم می‌کند.',
   'Mixed (default)': 'Mixed (پیش‌فرض)',
   'MTU': 'MTU',
   'Empty is automatic (9000), which suits most networks. Find MTU on the Tools page measures your line. Allowed: 1280 to 9000.': 'خالی یعنی خودکار (۹۰۰۰) که برای بیشتر شبکه‌ها مناسب است. «پیدا کردن MTU» در صفحه‌ی ابزارها خط شما را اندازه می‌گیرد. مقدار مجاز: ۱۲۸۰ تا ۹۰۰۰.',
@@ -707,7 +707,7 @@ export const fa: Record<string, string> = {
   'Finds where WARP is blocked on your network and which server names get through, then uses the best one. Takes about three minutes.': 'پیدا می‌کند WARP کجای اینترنت شما بسته است و کدام اسم‌های سرور رد می‌شوند، بعد بهترینشان را به کار می‌گیرد. حدود سه دقیقه طول می‌کشد.',
   'Server name:': 'اسم سرور:',
   'chosen by you': 'انتخاب شما',
-  'chosen by Bridge': 'انتخاب Bridge',
+  'chosen by Bulldozer': 'انتخاب Bulldozer',
   'The firewall can let a WARP tunnel connect and cut it seconds later, depending on the server name the tunnel shows it. So each name gets a real tunnel, kept busy for half a minute.': 'فیلترینگ ممکن است بگذارد تونل WARP وصل شود و چند ثانیه بعد قطعش کند؛ بسته به اسم سروری که تونل به آن نشان می‌دهد. برای همین با هر اسم یک تونل واقعی باز می‌شود و نیم دقیقه از آن استفاده می‌شود.',
   'No test yet.': 'هنوز تستی انجام نشده.',
   'Your internet': 'اینترنت شما',
@@ -724,7 +724,7 @@ export const fa: Record<string, string> = {
   'Reachable ({ms} ms)': 'در دسترس ({ms} میلی‌ثانیه)',
   Blocked: 'بسته است',
   'Gets through': 'رد می‌شود',
-  'Blocked: Bridge uses HTTP/2, which is slower': 'بسته است: Bridge از HTTP/2 استفاده می‌کند که کندتر است',
+  'Blocked: Bulldozer uses HTTP/2, which is slower': 'بسته است: Bulldozer از HTTP/2 استفاده می‌کند که کندتر است',
   'Server names': 'اسم‌های سرور',
   'Testing… {ok} of {n} answered': 'در حال تست… {ok} از {n} جواب گرفت',
   'Works over IPv6, connects in {s} s': 'روی IPv6 کار می‌کند، در {s} ثانیه وصل می‌شود',
@@ -738,19 +738,19 @@ export const fa: Record<string, string> = {
   'No name got through here. The firewall may be blocking WARP itself now: try a location through Psiphon, or one of your own servers.': 'هیچ اسمی اینجا رد نشد. شاید فیلترینگ حالا خود WARP را می‌بندد: یک لوکیشن از طریق Psiphon یا یکی از سرورهای خودتان را امتحان کنید.',
   Stopped: 'متوقف شد',
   'Your own server name': 'اسم سرور دلخواه',
-  'A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; Bridge keeps it until you choose another.':
-    'سایتی روی Cloudflare که فیلترینگ بازش گذاشته. اول تستش کنید یا مستقیم از آن استفاده کنید؛ Bridge تا وقتی اسم دیگری انتخاب نکنید همین را نگه می‌دارد.',
+  'A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; Bulldozer keeps it until you choose another.':
+    'سایتی روی Cloudflare که فیلترینگ بازش گذاشته. اول تستش کنید یا مستقیم از آن استفاده کنید؛ Bulldozer تا وقتی اسم دیگری انتخاب نکنید همین را نگه می‌دارد.',
   'Type a site name, like example.com': 'اسم یک سایت را بنویسید، مثل example.com',
   'SNI finder': 'یابنده‌ی SNI',
   'Checks dozens of server names on your network and keeps the clean ones for Free WARP: a WARP tunnel that shows one of them gets through. Takes a few minutes.':
     'ده‌ها اسم سرور را روی شبکه‌ی شما بررسی می‌کند و اسم‌های تمیز را برای WARP رایگان نگه می‌دارد: تونل WARP با این اسم‌ها از فیلترینگ رد می‌شود. چند دقیقه طول می‌کشد.',
   'Find names': 'پیدا کردن اسم‌ها',
-  'Bridge is connected. The finder disconnects first, because it tests WARP on your own network.':
-    'Bridge وصل است. یابنده اول اتصال را قطع می‌کند، چون WARP را روی اینترنت خودتان تست می‌کند.',
-  'Bridge stays connected: the test runs past the VPN, on your own network.': 'Bridge وصل می‌ماند: تست از کنار VPN و روی اینترنت خودتان انجام می‌شود.',
-  'Bridge stays connected: the finder runs past the VPN, on your own network.': 'Bridge وصل می‌ماند: یابنده از کنار VPN و روی اینترنت خودتان کار می‌کند.',
-  'Bridge started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.':
-    'Bridge خودش این را شروع کرد: از اسم‌هایش تعداد کمی هنوز رد می‌شوند، پس در حالی که وصل هستید اسم تازه پیدا می‌کند.',
+  'Bulldozer is connected. The finder disconnects first, because it tests WARP on your own network.':
+    'Bulldozer وصل است. یابنده اول اتصال را قطع می‌کند، چون WARP را روی اینترنت خودتان تست می‌کند.',
+  'Bulldozer stays connected: the test runs past the VPN, on your own network.': 'Bulldozer وصل می‌ماند: تست از کنار VPN و روی اینترنت خودتان انجام می‌شود.',
+  'Bulldozer stays connected: the finder runs past the VPN, on your own network.': 'Bulldozer وصل می‌ماند: یابنده از کنار VPN و روی اینترنت خودتان کار می‌کند.',
+  'Bulldozer started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.':
+    'Bulldozer خودش این را شروع کرد: از اسم‌هایش تعداد کمی هنوز رد می‌شوند، پس در حالی که وصل هستید اسم تازه پیدا می‌کند.',
   'Free WARP already uses this name.': 'WARP رایگان همین الان از این اسم استفاده می‌کند.',
   'Your own names to include (optional)': 'اسم‌های خودتان که بررسی شوند (اختیاری)',
   '"{name}" is not a site name': '«{name}» اسم سایت نیست',
@@ -782,19 +782,19 @@ export const fa: Record<string, string> = {
   "Last time's way didn't answer; looking for another": 'راه دفعه‌ی قبل جواب نداد؛ در حال پیدا کردن راه دیگر',
   'Connecting the fastest way the speed finder found': 'اتصال با سریع‌ترین راهی که یابنده پیدا کرد',
   "The fastest way didn't answer; looking for another": 'سریع‌ترین راه جواب نداد؛ دنبال راه دیگری می‌گردیم',
-  'Follow Bridge on Telegram': 'Bridge را در تلگرام دنبال کنید',
+  'Follow Bulldozer on Telegram': 'Bulldozer را در تلگرام دنبال کنید',
   'News, new versions, and new ways through the filtering reach the channel first.': 'خبرها، نسخه‌های جدید و راه‌های تازه‌ی عبور از فیلترینگ، اول در کانال گذاشته می‌شوند.',
   'Not now': 'فعلاً نه',
   'Join the channel': 'عضویت در کانال',
   'Telegram channel': 'کانال تلگرام',
   'Made by': 'سازنده',
-  'Bridge by m4hdisa: github.com/m4hdisa/Bridge-app. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'Bridge ساخته‌ی m4hdisa: github.com/m4hdisa/Bridge-app. نرم‌افزار آزاد با مجوز GPL-3.0 و شرط‌های افزوده (ADDITIONAL-TERMS.md): هر نسخه‌ی کپی باید همین نام سازنده را نگه دارد و نام و آیکون خودش را داشته باشد.',
-  'Let Bridge choose': 'انتخاب با Bridge',
+  'Based on Bridge by m4hdisa: https://github.com/m4hdisa/Bridge-app — Bulldozer is a changed version of Bridge, not the official Bridge. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'Based on Bridge by m4hdisa: https://github.com/m4hdisa/Bridge-app — بولدوزر نسخه‌ی تغییریافته‌ی Bridge است، نه Bridge رسمی. نرم‌افزار آزاد با مجوز GPL-3.0 و شرط‌های افزوده (ADDITIONAL-TERMS.md): هر نسخه‌ی کپی باید همین اعتبار را نگه دارد و نام و آیکون خودش را داشته باشد.',
+  'Let Bulldozer choose': 'انتخاب با Bulldozer',
   'Copy report': 'کپی گزارش',
   'Report copied': 'گزارش کپی شد',
   'Test again': 'تست دوباره',
   'Free WARP now uses {name}': 'WARP رایگان حالا از {name} استفاده می‌کند',
-  'Bridge chooses the server name again': 'اسم سرور دوباره با انتخاب Bridge است',
+  'Bulldozer chooses the server name again': 'اسم سرور دوباره با انتخاب Bulldozer است',
   "Your own internet doesn't work right now, so WARP can't be tested": 'اینترنت خود شما الان کار نمی‌کند، پس WARP را نمی‌شود تست کرد',
   'Disconnect first: the test runs on your own network, not through the VPN': 'اول اتصال را قطع کنید: تست روی اینترنت خودتان انجام می‌شود، نه از داخل VPN',
   'Already testing or finding WARP configs': 'تست یا پیدا کردن کانفیگ WARP از قبل در جریان است',
@@ -846,7 +846,7 @@ export const fa: Record<string, string> = {
   'Wrong or expired code. Use the code from the latest email from Mozilla.': 'کد اشتباه یا منقضی است. کد آخرین ایمیل موزیلا را وارد کنید.',
   'Wrong code. Use the current code from your authenticator app.': 'کد اشتباه است. کد فعلی برنامه‌ی احراز هویت را وارد کنید.',
   'The sign-in took too long. Try again.': 'ورود بیش از حد طول کشید. دوباره امتحان کنید.',
-  'Bridge could not reach Mozilla. Check your connection and try again.': 'Bridge به موزیلا نرسید. اتصال را بررسی کنید و دوباره امتحان کنید.',
+  'Bulldozer could not reach Mozilla. Check your connection and try again.': 'Bulldozer به موزیلا نرسید. اتصال را بررسی کنید و دوباره امتحان کنید.',
   'Mozilla’s bot check refused the sign-in from this network. Try again later or from another network.':
     'بررسی ضدربات موزیلا ورود از این شبکه را رد کرد. بعداً یا از شبکه‌ی دیگری امتحان کنید.',
   'Sign in to Firefox VPN': 'ورود به Firefox VPN',
@@ -870,13 +870,13 @@ export const fa: Record<string, string> = {
   'Tries every way until one works': 'همه‌ی راه‌ها را امتحان می‌کند تا یکی جواب بدهد',
   'Wherever it can': 'هر جا که بشود',
   'Whichever works': 'هر راهی که جواب بدهد',
-  'What Bridge tried': 'راه‌هایی که Bridge امتحان کرد',
+  'What Bulldozer tried': 'راه‌هایی که Bulldozer امتحان کرد',
   'Nothing connects? Try every way': 'هیچ‌کدام وصل نمی‌شود؟ همه‌ی راه‌ها را امتحان کن',
   'Try every way': 'امتحان همه‌ی راه‌ها',
   'Trying every way': 'در حال امتحان همه‌ی راه‌ها',
   'Trying every way: {name}': 'در حال امتحان همه‌ی راه‌ها: {name}',
-  'Bridge starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, Bridge looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.':
-    'Bridge از راهی شروع می‌کند که قبلاً روی همین شبکه جواب داده، بعد راه‌های رایگان، سرورهای خودتان، بهترین کانفیگ‌های عمومی و راه‌هایی که پایین آماده کرده‌اید را امتحان می‌کند. اگر راه فعلی از کار بیفتد، بدون قطع کردن برنامه‌ها دنبال راه دیگری می‌گردد. وقتی روی راه کندی باشد، هر چند دقیقه نگاه می‌کند که راه سریع‌تری باز شده یا نه. محل خروج و آی‌پی شما هر لحظه ممکن است عوض شود، برای همین شاید بعضی سایت‌ها دوباره از شما ورود بخواهند.',
+  'Bulldozer starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, Bulldozer looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.':
+    'Bulldozer از راهی شروع می‌کند که قبلاً روی همین شبکه جواب داده، بعد راه‌های رایگان، سرورهای خودتان، بهترین کانفیگ‌های عمومی و راه‌هایی که پایین آماده کرده‌اید را امتحان می‌کند. اگر راه فعلی از کار بیفتد، بدون قطع کردن برنامه‌ها دنبال راه دیگری می‌گردد. وقتی روی راه کندی باشد، هر چند دقیقه نگاه می‌کند که راه سریع‌تری باز شده یا نه. محل خروج و آی‌پی شما هر لحظه ممکن است عوض شود، برای همین شاید بعضی سایت‌ها دوباره از شما ورود بخواهند.',
   'No way got through. Check that your internet works at all, or set up one more way on the Free page.': 'هیچ راهی جواب نداد. ببینید اینترنت اصلاً وصل است یا نه، یا در صفحه‌ی رایگان راه دیگری آماده کنید.',
   'Psiphon through a friend': 'سایفون از طریق دوست',
   'Google relay': 'رله‌ی گوگل',
@@ -896,7 +896,7 @@ export const fa: Record<string, string> = {
   'Someone you trust outside Iran installs Conduit, made by Psiphon, on a phone or computer that stays on (conduit.psiphon.ca).':
     'کسی که به او اعتماد دارید و خارج از ایران است، برنامه‌ی Conduit (ساخته‌ی سایفون) را روی گوشی یا کامپیوتری که روشن می‌ماند نصب می‌کند (conduit.psiphon.ca).',
   'In Conduit they share their personal pairing link and send it to you.': 'در Conduit لینک جفت‌سازی شخصی را می‌سازد و برای شما می‌فرستد.',
-  'Paste the link here. Bridge then goes only through that person, not through strangers.': 'لینک را اینجا بچسبانید. Bridge فقط از طریق همان آدم وصل می‌شود، نه غریبه‌ها.',
+  'Paste the link here. Bulldozer then goes only through that person, not through strangers.': 'لینک را اینجا بچسبانید. Bulldozer فقط از طریق همان آدم وصل می‌شود، نه غریبه‌ها.',
   'Pairing link': 'لینک جفت‌سازی',
   "Your friend's connection carries your traffic but can't read it; sites see Psiphon's servers. Set this up while the internet is open: the link may not reach you later. Not made or endorsed by Psiphon.":
     'ترافیک شما از اینترنت دوستتان رد می‌شود ولی او نمی‌تواند آن را بخواند؛ سایت‌ها سرورهای سایفون را می‌بینند. این را تا اینترنت باز است انجام دهید، چون بعداً شاید لینک به دستتان نرسد. سایفون این راه را نساخته و تأیید نکرده است.',
@@ -907,12 +907,12 @@ export const fa: Record<string, string> = {
     'در script.google.com پروژه‌ی تازه‌ای بسازید، متن داخلش را پاک کنید و اسکریپت را بچسبانید. بهتر است حساب گوگلی باشد که برای کار دیگری استفاده نمی‌کنید.',
   'Press Deploy, then New deployment, and choose Web app. Set “Execute as” to Me and “Who has access” to Anyone. Google asks you to allow it.':
     'دکمه‌ی Deploy و بعد New deployment را بزنید و Web app را انتخاب کنید. «Execute as» را روی Me و «Who has access» را روی Anyone بگذارید. گوگل از شما اجازه می‌خواهد.',
-  'Paste the address Google shows. With several deployments, paste them all: Bridge shares the work between them.': 'آدرسی را که گوگل نشان می‌دهد بچسبانید. اگر چند تا ساخته‌اید همه را با هم بچسبانید؛ Bridge کار را بینشان تقسیم می‌کند.',
+  'Paste the address Google shows. With several deployments, paste them all: Bulldozer shares the work between them.': 'آدرسی را که گوگل نشان می‌دهد بچسبانید. اگر چند تا ساخته‌اید همه را با هم بچسبانید؛ Bulldozer کار را بینشان تقسیم می‌کند.',
   'Address from Google': 'آدرس گوگل',
   '{n} deployment(s) saved': '{n} آدرس ذخیره شده',
-  'Let Windows trust the certificate that Bridge makes on this computer. Without it, browsers refuse the pages.': 'بگذارید ویندوز به گواهی‌ای که Bridge روی همین کامپیوتر می‌سازد اعتماد کند. بدون آن مرورگر صفحه‌ها را باز نمی‌کند.',
-  "With this certificate, Bridge's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards.":
-    'با این گواهی، رله‌ی Bridge رمز همه‌ی صفحه‌ها را روی همین کامپیوتر باز می‌کند و گوگل هم آن‌ها را می‌بیند. کلید گواهی از این کامپیوتر بیرون نمی‌رود، ولی اگر برنامه‌ای آن را بدزدد می‌تواند ترافیک شما را بخواند. فقط وقتی راه دیگری نیست از آن استفاده کنید، نه برای بانک و رمزهای مهم، و بعد گواهی را حذف کنید.',
+  'Let Windows trust the certificate that Bulldozer makes on this computer. Without it, browsers refuse the pages.': 'بگذارید ویندوز به گواهی‌ای که Bulldozer روی همین کامپیوتر می‌سازد اعتماد کند. بدون آن مرورگر صفحه‌ها را باز نمی‌کند.',
+  "With this certificate, Bulldozer's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards.":
+    'با این گواهی، رله‌ی Bulldozer رمز همه‌ی صفحه‌ها را روی همین کامپیوتر باز می‌کند و گوگل هم آن‌ها را می‌بیند. کلید گواهی از این کامپیوتر بیرون نمی‌رود، ولی اگر برنامه‌ای آن را بدزدد می‌تواند ترافیک شما را بخواند. فقط وقتی راه دیگری نیست از آن استفاده کنید، نه برای بانک و رمزهای مهم، و بعد گواهی را حذف کنید.',
   'Certificate removed': 'گواهی حذف شد',
   'Remove the certificate': 'حذف گواهی',
   'Windows trusts the certificate now': 'ویندوز حالا به گواهی اعتماد دارد',
@@ -920,8 +920,8 @@ export const fa: Record<string, string> = {
   "Web pages in browsers only: no calls, games or Telegram's app. Google allows about 20,000 requests a day per account, which is a few hours of browsing. Google's terms don't allow using scripts to get around limits, and Google may close the script or the account.":
     'فقط صفحه‌های وب در مرورگر باز می‌شود؛ تماس، بازی و برنامه‌ی تلگرام کار نمی‌کند. گوگل برای هر حساب حدود ۲۰ هزار درخواست در روز اجازه می‌دهد که چند ساعت وب‌گردی است. قوانین گوگل دور زدن محدودیت‌ها با اسکریپت را مجاز نمی‌داند و ممکن است اسکریپت یا حساب را ببندد.',
   'DNS servers that reach yours': 'سرورهای DNS که به سرور شما می‌رسند',
-  'Bridge asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.':
-    'Bridge از سرورهای DNS اپراتورهای ایران می‌پرسد کدامشان هنوز پرسش‌ها را به سرور شما می‌رسانند. این کار را روی همان اینترنتی که استفاده می‌کنید انجام دهید، و هر وقت تونل قطع شد دوباره.',
+  'Bulldozer asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.':
+    'Bulldozer از سرورهای DNS اپراتورهای ایران می‌پرسد کدامشان هنوز پرسش‌ها را به سرور شما می‌رسانند. این کار را روی همان اینترنتی که استفاده می‌کنید انجام دهید، و هر وقت تونل قطع شد دوباره.',
   'Asking…': 'در حال پرسیدن…',
   'Find them': 'پیدا کردن',
   'Look further (a few minutes)': 'جست‌وجوی بیشتر (چند دقیقه)',
@@ -947,7 +947,7 @@ export const fa: Record<string, string> = {
   'The tunnel name has to be a domain, such as t.example.com': 'اسم تونل باید یک دامنه باشد، مثل t.example.com',
   "The key isn't right; copy it again from the server": 'کلید درست نیست؛ دوباره از سرور کپی کنید',
   "This isn't the address Google shows after Deploy": 'این آدرسی نیست که گوگل بعد از Deploy نشان می‌دهد',
-  'Copy the script first: it holds a key that Bridge needs': 'اول اسکریپت را کپی کنید؛ کلیدی دارد که Bridge لازم دارد',
+  'Copy the script first: it holds a key that Bulldozer needs': 'اول اسکریپت را کپی کنید؛ کلیدی دارد که Bulldozer لازم دارد',
   "Windows didn't take the certificate": 'ویندوز گواهی را قبول نکرد',
   'Windows still has the certificate; remove it again': 'گواهی هنوز در ویندوز هست؛ دوباره حذفش کنید',
   'Set up the DNS tunnel first': 'اول تونل DNS را آماده کنید',
@@ -960,14 +960,14 @@ export const fa: Record<string, string> = {
   Prepare: 'آماده کن',
   'Last done {when}': 'آخرین بار {when}',
   'Brings every way in up to date, and saves a kit to take along.': 'همه‌ی راه‌ها را به‌روز می‌کند و بسته‌ای برای همراه بردن می‌سازد.',
-  'Bridge is ready for a shutdown': 'Bridge برای روزهای قطعی آماده است',
-  'Bridge is already preparing': 'Bridge همین حالا در حال آماده شدن است',
+  'Bulldozer is ready for a shutdown': 'Bulldozer برای روزهای قطعی آماده است',
+  'Bulldozer is already preparing': 'Bulldozer همین حالا در حال آماده شدن است',
   'Updating your subscriptions…': 'در حال به‌روز کردن ساب‌ها…',
   'Looking for new public configs…': 'در حال پیدا کردن کانفیگ‌های عمومی تازه…',
   'Testing Tor bridges…': 'در حال تست پل‌های تور…',
   'Looking for DNS servers that reach yours…': 'در حال جست‌وجوی سرورهای DNS که به سرور شما می‌رسند…',
   'Testing your servers…': 'در حال تست سرورهای شما…',
-  'Downloading the Bridge installer…': 'در حال دانلود فایل نصب Bridge…',
+  'Downloading the Bulldozer installer…': 'در حال دانلود فایل نصب Bulldozer…',
   '{ok} of your {of} servers answer': '{ok} تا از {of} سرور شما جواب می‌دهد',
   'No servers of your own': 'سروری از خودتان ندارید',
   '{ok} of {of} public configs answer': '{ok} تا از {of} کانفیگ عمومی جواب می‌دهد',
@@ -977,30 +977,30 @@ export const fa: Record<string, string> = {
   'Set up: {list}': 'آماده: {list}',
   'None of the ways below is set up': 'هیچ‌کدام از راه‌های پایین آماده نشده',
   'A kit to take along': 'بسته برای همراه بردن',
-  'Bridge writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.':
-    'Bridge دو فایل و فایل نصب خودش را در پوشه‌ای که انتخاب می‌کنید (مثلاً روی فلش) ذخیره می‌کند: یکی برای خودتان با سرورها و راه‌هایی که آماده کرده‌اید، و یکی برای دوستان که چیزی از شما در آن نیست. روی کامپیوتر دیگر، فایل را از همین‌جا باز کنید.',
+  'Bulldozer writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.':
+    'Bulldozer دو فایل و فایل نصب خودش را در پوشه‌ای که انتخاب می‌کنید (مثلاً روی فلش) ذخیره می‌کند: یکی برای خودتان با سرورها و راه‌هایی که آماده کرده‌اید، و یکی برای دوستان که چیزی از شما در آن نیست. روی کامپیوتر دیگر، فایل را از همین‌جا باز کنید.',
   'Save the kit…': 'ذخیره‌ی بسته…',
   'Open a kit…': 'باز کردن بسته…',
   'The kit is saved': 'بسته ذخیره شد',
-  "The kit is saved, but Bridge's installer couldn't be downloaded": 'بسته ذخیره شد، ولی فایل نصب Bridge دانلود نشد',
+  "The kit is saved, but Bulldozer's installer couldn't be downloaded": 'بسته ذخیره شد، ولی فایل نصب Bulldozer دانلود نشد',
   'Whoever has your own file can use your servers. Give others only the one for friends.': 'هر کس فایل خودتان را داشته باشد می‌تواند از سرورهایتان استفاده کند. به دیگران فقط فایل دوستان را بدهید.',
-  "This isn't a Bridge kit": 'این فایل بسته‌ی Bridge نیست',
+  "This isn't a Bulldozer kit": 'این فایل بسته‌ی Bulldozer نیست',
   '{n} server(s)': '{n} سرور',
   '{n} public config(s)': '{n} کانفیگ عمومی',
   '{n} Tor bridge(s)': '{n} پل تور',
   'Taken from the kit: {list}': 'از بسته اضافه شد: {list}',
   'There was nothing new in this kit': 'چیز تازه‌ای در این بسته نبود',
-  'Bridge is busy; try again in a moment': 'Bridge مشغول است؛ کمی بعد دوباره امتحان کنید',
+  'Bulldozer is busy; try again in a moment': 'Bulldozer مشغول است؛ کمی بعد دوباره امتحان کنید',
 
   // A server on Cloudflare
   'Your own server on Cloudflare': 'سرور شخصی روی Cloudflare',
-  'Free, made by Bridge in a few clicks. Works as long as Cloudflare opens.': 'رایگان، و Bridge آن را با چند کلیک می‌سازد. تا وقتی Cloudflare باز شود کار می‌کند.',
+  'Free, made by Bulldozer in a few clicks. Works as long as Cloudflare opens.': 'رایگان، و Bulldozer آن را با چند کلیک می‌سازد. تا وقتی Cloudflare باز شود کار می‌کند.',
   'Make one': 'ساختن',
   "Make a free account on cloudflare.com. One you use for nothing else is wiser: Cloudflare's terms don't allow VPNs on it, and it may close the account.":
     'در cloudflare.com یک حساب رایگان بسازید. بهتر است حسابی باشد که برای کار دیگری لازمش ندارید: قوانین Cloudflare اجازه‌ی VPN نمی‌دهد و ممکن است حساب را ببندد.',
   'Under My Profile, API Tokens, press Create Token and take the template “Edit Cloudflare Workers”. Choose your account, and all its domains if you have any.':
     'در My Profile، بخش API Tokens، دکمه‌ی Create Token را بزنید و قالب «Edit Cloudflare Workers» را بردارید. حساب خودتان را انتخاب کنید و اگر دامنه دارید، همه‌ی دامنه‌هایش را.',
-  'Paste the token. Bridge uses it once and does not keep it; afterwards you can delete it on that page.': 'توکن را اینجا بچسبانید. Bridge یک بار از آن استفاده می‌کند و نگهش نمی‌دارد؛ بعد از آن می‌توانید در همان صفحه پاکش کنید.',
+  'Paste the token. Bulldozer uses it once and does not keep it; afterwards you can delete it on that page.': 'توکن را اینجا بچسبانید. Bulldozer یک بار از آن استفاده می‌کند و نگهش نمی‌دارد؛ بعد از آن می‌توانید در همان صفحه پاکش کنید.',
   'Cloudflare token': 'توکن Cloudflare',
   'Your own domain (optional)': 'دامنه‌ی خودتان (اختیاری)',
   'Optional: a name under a domain that is already on this Cloudflare account. Without one the server gets a workers.dev address, which many providers in Iran block.':
@@ -1020,16 +1020,16 @@ export const fa: Record<string, string> = {
   // Free, auto; your configs through a free way; 1VPN; Firefox VPN sign-in
   'Free, auto': 'رایگان، خودکار',
   'Tries the free ways in turn': 'راه‌های رایگان را به‌نوبت امتحان می‌کند',
-  'Bridge picks the free way that works': 'Bridge راه رایگانی را که کار کند انتخاب می‌کند',
-  'Picked by Bridge': 'انتخاب Bridge',
+  'Bulldozer picks the free way that works': 'Bulldozer راه رایگانی را که کار کند انتخاب می‌کند',
+  'Picked by Bulldozer': 'انتخاب Bulldozer',
   'Tried in this order': 'به این ترتیب امتحان می‌شوند',
   'Now: {name}': 'الان: {name}',
   'In use: {name}': 'در حال استفاده: {name}',
   'Auto: trying {name}': 'خودکار: امتحان {name}',
-  'Bridge tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.':
-    'Bridge راه‌های رایگان را یکی‌یکی، هر کدام با لوکیشن و رله‌ی خودش، امتحان می‌کند و روی اولین راهی که وصل شود می‌ماند. دفعه‌ی بعد همان راه اول امتحان می‌شود. Firefox VPN هیچ‌وقت خودکار استفاده نمی‌شود، چون از حجم ماهانه‌ی شما در موزیلا کم می‌کند.',
+  'Bulldozer tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.':
+    'Bulldozer راه‌های رایگان را یکی‌یکی، هر کدام با لوکیشن و رله‌ی خودش، امتحان می‌کند و روی اولین راهی که وصل شود می‌ماند. دفعه‌ی بعد همان راه اول امتحان می‌شود. Firefox VPN هیچ‌وقت خودکار استفاده نمی‌شود، چون از حجم ماهانه‌ی شما در موزیلا کم می‌کند.',
   'None of the free ways connected ({names})': 'هیچ‌کدام از راه‌های رایگان وصل نشد ({names})',
-  'No free way is installed; reinstall Bridge': 'هیچ راه رایگانی نصب نیست؛ Bridge را دوباره نصب کنید',
+  'No free way is installed; reinstall Bulldozer': 'هیچ راه رایگانی نصب نیست؛ Bulldozer را دوباره نصب کنید',
   'Your configs go through': 'کانفیگ‌های شما از داخل',
   "The free way connects first, then your config connects inside it, so your server is reached even where it is filtered. Sites see your server's address. Most free ways carry TCP only, so configs that need UDP (Hysteria, TUIC, WireGuard) may not connect through them.":
     'اول راه رایگان وصل می‌شود، بعد کانفیگ شما از داخل آن وصل می‌شود؛ پس سرور شما حتی اگر فیلتر باشد در دسترس است. سایت‌ها آدرس سرور شما را می‌بینند. بیشتر راه‌های رایگان فقط TCP را رد می‌کنند، پس کانفیگ‌هایی که UDP لازم دارند (Hysteria، TUIC، WireGuard) ممکن است از داخلشان وصل نشوند.',
@@ -1039,15 +1039,15 @@ export const fa: Record<string, string> = {
   'Connecting your config through {name}': 'در حال اتصال کانفیگ شما از داخل {name}',
   "{name} didn't connect, so your configs couldn't go through it. Pick another way, or Straight.": '{name} وصل نشد، پس کانفیگ‌های شما از داخلش نرفتند. راه دیگری یا «مستقیم» را انتخاب کنید.',
   "1VPN's free locations. No account.": 'لوکیشن‌های رایگان 1VPN. بدون حساب.',
-  "The free locations of 1VPN's open-source browser extension, in many countries. Bridge tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time.":
-    'لوکیشن‌های رایگان افزونه‌ی متن‌باز مرورگر 1VPN، در کشورهای زیاد. Bridge سرورهایش را امتحان می‌کند و سریع‌ترین را نگه می‌دارد. ساخته یا تأییدشده‌ی 1VPN نیست و 1VPN ممکن است هر زمان جلوی کارکردنش را بگیرد.',
+  "The free locations of 1VPN's open-source browser extension, in many countries. Bulldozer tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time.":
+    'لوکیشن‌های رایگان افزونه‌ی متن‌باز مرورگر 1VPN، در کشورهای زیاد. Bulldozer سرورهایش را امتحان می‌کند و سریع‌ترین را نگه می‌دارد. ساخته یا تأییدشده‌ی 1VPN نیست و 1VPN ممکن است هر زمان جلوی کارکردنش را بگیرد.',
   'Show password': 'نمایش رمز',
   'Hide password': 'پنهان کردن رمز',
 
   // Proton VPN, with the user's own account (the wording of the Android app)
   'Proton VPN with your own Proton account; the free plan is enough.': 'Proton VPN با حساب Proton خودتان؛ حساب رایگان کافی است.',
-  "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bridge keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bridge carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton.":
-    'سرورهای WireGuard ‏Proton VPN، با حساب Proton خودتان؛ حساب رایگان محدودیت حجم ندارد. Bridge فقط ورود را نگه می‌دارد و رمز شما را هرگز ذخیره نمی‌کند. WireGuard در بسیاری از شبکه‌های اینجا مسدود است، پس وقتی روی اینترنت خودتان جواب ندهد، Bridge آن را از راه WARP یا رله‌ای که در «پیشرفته» انتخاب می‌کنید می‌برد. ساخته یا تأییدشده‌ی Proton نیست.',
+  "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bulldozer keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bulldozer carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton.":
+    'سرورهای WireGuard ‏Proton VPN، با حساب Proton خودتان؛ حساب رایگان محدودیت حجم ندارد. Bulldozer فقط ورود را نگه می‌دارد و رمز شما را هرگز ذخیره نمی‌کند. WireGuard در بسیاری از شبکه‌های اینجا مسدود است، پس وقتی روی اینترنت خودتان جواب ندهد، Bulldozer آن را از راه WARP یا رله‌ای که در «پیشرفته» انتخاب می‌کنید می‌برد. ساخته یا تأییدشده‌ی Proton نیست.',
   'Needs a Proton account': 'حساب Proton می‌خواهد',
   'E-mail or user name': 'ایمیل یا نام کاربری',
   'Sign in to Proton': 'ورود به Proton',
@@ -1073,9 +1073,9 @@ export const fa: Record<string, string> = {
   'Wrong e-mail or password.': 'ایمیل یا رمز اشتباه است.',
   "Proton's check didn't pass. Try again.": 'بررسی Proton رد شد. دوباره امتحان کنید.',
   "Proton didn't accept this app right now. Try again later.": 'Proton الان این برنامه را نپذیرفت. بعداً دوباره امتحان کنید.',
-  "None of Bridge's ways reached Proton from this network.": 'هیچ‌کدام از راه‌های Bridge از این شبکه به Proton نرسید.',
+  "None of Bulldozer's ways reached Proton from this network.": 'هیچ‌کدام از راه‌های Bulldozer از این شبکه به Proton نرسید.',
   'Signing in took too long. Try again.': 'ورود خیلی طول کشید. دوباره امتحان کنید.',
-  'Proton VPN (bridge-proton.exe) is missing; reinstall Bridge': 'Proton VPN ‏(bridge-proton.exe) پیدا نشد؛ Bridge را دوباره نصب کنید',
+  'Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer': 'Proton VPN ‏(bulldozer-proton.exe) پیدا نشد؛ Bulldozer را دوباره نصب کنید',
   'Proton VPN only with your own account signed in.': 'Proton VPN فقط وقتی با حساب خودتان وارد شده باشید.',
   'Connecting to Proton VPN': 'در حال اتصال به Proton VPN',
   "Reaching Proton's site through another way": 'رسیدن به سایت Proton از راه دیگر',
@@ -1090,7 +1090,7 @@ export const fa: Record<string, string> = {
   'Show all ({n})': 'نمایش همه ({n})',
   'Show fewer': 'نمایش کمتر',
   'Your own configs and subscriptions. The free ways to connect are on the Free page.': 'کانفیگ‌ها و اشتراک‌های خودتان. راه‌های رایگان اتصال در صفحه‌ی رایگان است.',
-  'Bridge uses whichever of your configs answers fastest, and moves when it stops.': 'Bridge از کانفیگی استفاده می‌کند که سریع‌تر جواب می‌دهد، و اگر قطع شد سراغ بعدی می‌رود.',
+  'Bulldozer uses whichever of your configs answers fastest, and moves when it stops.': 'Bulldozer از کانفیگی استفاده می‌کند که سریع‌تر جواب می‌دهد، و اگر قطع شد سراغ بعدی می‌رود.',
   'A config can have its own relay instead: pick it, then Advanced in its details.': 'هر کانفیگ می‌تواند رله‌ی خودش را داشته باشد: انتخابش کنید، بعد در جزئیاتش «پیشرفته».',
   'Goes through {name} (its own relay)': 'از راه {name} (رله‌ی خودش)',
   'Goes through {name}': 'از راه {name}',

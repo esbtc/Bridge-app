@@ -1,11 +1,11 @@
-// Discord activity ("Rich Presence"): shows Bridge's connection status on the user's Discord
+// Discord activity ("Rich Presence"): shows Bulldozer's connection status on the user's Discord
 // profile. Talks to the Discord desktop app on this PC over its local named pipe
 // (\\?\pipe\discord-ipc-N), so nothing goes over the internet. The protocol is small: each
 // message is an opcode and a length (both little-endian int32) followed by JSON.
 import { randomUUID } from 'node:crypto'
 import { connect, type Socket } from 'node:net'
 
-/** Bridge's application in the Discord developer portal; Discord shows its name ("Bridge"). Not a secret. */
+/** Bulldozer's application in the Discord developer portal; Discord shows its name ("Bulldozer"). Not a secret. */
 export const DISCORD_CLIENT_ID = '1566522030793433279'
 
 /** How often to look for Discord again while it isn't running. */

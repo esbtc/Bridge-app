@@ -1,11 +1,11 @@
 // Fake backend so the UI can run in a normal browser (npm run dev:ui).
 // Nothing here touches the network or the system.
-import type { AppState, BridgeApi, DnsFound, EmergencyTry, FirefoxInfo, CoreStatus, LogLine, OwnWaysInfo, PrepareInfo, ProtonInfo, SpeedTestStatus, TrafficStats, UpdateStatus, WarpDiagnosis, WarpFastWay, WarpNameResult, WarpSpeedFind } from '../../shared/types'
+import type { AppState, BulldozerApi, DnsFound, EmergencyTry, FirefoxInfo, CoreStatus, LogLine, OwnWaysInfo, PrepareInfo, ProtonInfo, SpeedTestStatus, TrafficStats, UpdateStatus, WarpDiagnosis, WarpFastWay, WarpNameResult, WarpSpeedFind } from '../../shared/types'
 import { bestWay, OWN_KINDS, WAY_NAMES, waysToTest, type FreeKind, type Hop, type OwnKind, type Relay, type WayTest, type WayTry } from '../../shared/ways'
 
 type Listener<T> = (v: T) => void
 
-export function createMockBridge(): BridgeApi {
+export function createMockBulldozer(): BulldozerApi {
   const state: AppState = {
     servers: [
       { id: 's1', name: 'Germany Reality', protocol: 'vless', server: '1.2.3.4', port: 443, link: '', outbound: { type: 'vless' }, latency: 182 },
@@ -34,7 +34,7 @@ export function createMockBridge(): BridgeApi {
       { id: 'r2', name: 'Telegram.exe', path: 'C:\\Users\\me\\AppData\\Roaming\\Telegram Desktop\\Telegram.exe', action: 'proxy', enabled: true },
       { id: 'r3', name: 'steam.exe', path: 'C:\\Program Files (x86)\\Steam\\steam.exe', action: 'direct', enabled: false }
     ],
-    settings: { mode: 'per-app', bypassIran: true, mixedPort: 2080, lanShare: false, lanPassword: '', strictRoute: true, dnsMode: 'fakeip', tunStack: 'mixed', tunMtu: 0, testUrl: 'https://www.gstatic.com/generate_204', logLevel: 'info', autoPing: true, cutoffWays: localStorage.getItem('bridge.mockCutoff') === '1', autoServer: false, showInDiscord: true, language: localStorage.getItem('bridge.mockLang') === 'fa' ? 'fa' : 'en', buttonStyle: 'dashboard', warpPsiphon: '', through: '' }
+    settings: { mode: 'per-app', bypassIran: true, mixedPort: 2080, lanShare: false, lanPassword: '', strictRoute: true, dnsMode: 'fakeip', tunStack: 'mixed', tunMtu: 0, testUrl: 'https://www.gstatic.com/generate_204', logLevel: 'info', autoPing: true, cutoffWays: localStorage.getItem('bulldozer.mockCutoff') === '1', autoServer: false, showInDiscord: true, language: localStorage.getItem('bulldozer.mockLang') === 'fa' ? 'fa' : 'en', buttonStyle: 'dashboard', warpPsiphon: '', through: '' }
   }
   let status: CoreStatus = { state: 'stopped' }
   const logs: LogLine[] = [{ time: Date.now(), level: 'info', text: 'Mock backend: running in the browser, nothing is real.' }]
@@ -44,7 +44,7 @@ export function createMockBridge(): BridgeApi {
     state: 'latest',
     current: '0.7.9',
     checkedAt: Date.now(),
-    update: { version: '0.8.0', title: 'Bridge 0.8.0', notes: '', pageUrl: 'https://github.com/m4hdisa/Bridge-app/releases', installerUrl: 'https://example.com/Bridge.Setup.0.8.0.exe' }
+    update: { version: '0.8.0', title: 'Bulldozer 0.8.0', notes: '', pageUrl: 'https://github.com/esbtc/Bridge-app/releases', installerUrl: 'https://example.com/Bulldozer.Setup.0.8.0.exe' }
   }
   const setUpdate = (u: UpdateStatus) => {
     update = u
@@ -68,7 +68,7 @@ export function createMockBridge(): BridgeApi {
   const wayListeners = new Set<Listener<WayTest>>()
   let wayTest: WayTest | undefined
   let wayStopped = false
-  let torBridges: string[] = []
+  let torBulldozers: string[] = []
   const firefox: FirefoxInfo = {
     installed: true,
     accounts: [],
@@ -141,7 +141,7 @@ export function createMockBridge(): BridgeApi {
   const follow = () => {
     if (status.state !== 'running') return
     const s = state.servers.find((x) => x.id === state.selectedServerId)
-    setStatus({ ...status, serverId: s?.id, hops: s?.way && (!s.way.hops.length ? [{ kind: 'opera' }] : s.way.hops.length === 1 && s.way.relay !== 'none' && localStorage.getItem('bridge.mockRelay') ? [{ kind: s.way.hops[0].kind === 'warp' ? 'opera' : 'warp' }, ...s.way.hops] : s.way.hops), warp: s?.engine === 'aether' || undefined, exit: undefined })
+    setStatus({ ...status, serverId: s?.id, hops: s?.way && (!s.way.hops.length ? [{ kind: 'opera' }] : s.way.hops.length === 1 && s.way.relay !== 'none' && localStorage.getItem('bulldozer.mockRelay') ? [{ kind: s.way.hops[0].kind === 'warp' ? 'opera' : 'warp' }, ...s.way.hops] : s.way.hops), warp: s?.engine === 'aether' || undefined, exit: undefined })
     setTimeout(() => status.state === 'running' && setStatus({ ...status, exit: { ip: '203.0.113.24', countryCode: 'DE', country: 'Germany', city: 'Frankfurt am Main' } }), 1200)
   }
   const ownWays: OwnWaysInfo = {}
@@ -470,11 +470,11 @@ export function createMockBridge(): BridgeApi {
             { code: 'us-or', country: 'US', name: 'Oregon' }
           ]
     },
-    getTorBridges: async () => ({ own: torBridges }),
-    setTorBridges: async (text) => ({ own: (torBridges = text.split('\n').map((l) => l.trim()).filter(Boolean)) }),
-    testTorBridges: async () => {
+    getTorBulldozers: async () => ({ own: torBulldozers }),
+    setTorBulldozers: async (text) => ({ own: (torBulldozers = text.split('\n').map((l) => l.trim()).filter(Boolean)) }),
+    testTorBulldozers: async () => {
       await wait(1500)
-      return { own: torBridges, answered: [{ line: 'obfs4 192.0.2.4:443 AAAA', ms: 180 }, { line: 'webtunnel 192.0.2.9:443 BBBB', ms: 420 }] }
+      return { own: torBulldozers, answered: [{ line: 'obfs4 192.0.2.4:443 AAAA', ms: 180 }, { line: 'webtunnel 192.0.2.9:443 BBBB', ms: 420 }] }
     },
     // The pretend network: VeePN is blocked, Tor gets cut, WARP inside Opera is best.
     testWays: async () => {
@@ -684,8 +684,8 @@ export function createMockBridge(): BridgeApi {
         if (status.state !== 'starting') return
         x.state = kind === 'opera' ? 'on' : 'failed'
       }
-      // A single way tries its relays one after the other (localStorage "bridge.mockRelay").
-      const tried: [string, Hop[] | undefined][] = single?.hops.length === 1 && single.relay !== 'none' && localStorage.getItem('bridge.mockRelay')
+      // A single way tries its relays one after the other (localStorage "bulldozer.mockRelay").
+      const tried: [string, Hop[] | undefined][] = single?.hops.length === 1 && single.relay !== 'none' && localStorage.getItem('bulldozer.mockRelay')
         ? [[`Connecting to ${WAY_NAMES[single.hops[0].kind as 'tor']}`, single.hops], ...(['warp', 'opera'] as const).filter((k) => k !== single.hops[0].kind).map((kind): [string, Hop[]] => [`Switching the relay: connecting ${WAY_NAMES[single.hops[0].kind as 'tor']} through ${WAY_NAMES[kind]}`, [{ kind }, ...single.hops]])]
         : anyWay ? [['Starting the VPN adapter', [{ kind: 'opera' }]]] : [single?.hops.length === 1 ? `Connecting to ${WAY_NAMES[single.hops[0].kind as 'tor']}` : 'Checking your network', 'Starting the VPN adapter'].map((p) => [p, single?.hops])
       for (const [progress, hops] of tried) {
@@ -694,8 +694,8 @@ export function createMockBridge(): BridgeApi {
         // Cancelled (Disconnect while connecting), like the real app.
         if (status.state !== 'starting') return
       }
-      // A server whose name says "Fail" (or localStorage "bridge.mockFail") shows the failed-connect state.
-      if (state.servers.find((s) => s.id === state.selectedServerId)?.name.includes('Fail') || localStorage.getItem('bridge.mockFail')) {
+      // A server whose name says "Fail" (or localStorage "bulldozer.mockFail") shows the failed-connect state.
+      if (state.servers.find((s) => s.id === state.selectedServerId)?.name.includes('Fail') || localStorage.getItem('bulldozer.mockFail')) {
         setStatus({ state: 'stopped', error: 'Free WARP could not connect on this network. Gool: no working gateway within 75 s; MASQUE over HTTP/2: stopped (exit code 1)' })
         throw new Error('Free WARP could not connect on this network')
       }
@@ -708,9 +708,9 @@ export function createMockBridge(): BridgeApi {
         proxyPort: 2080,
         lan: state.settings.lanShare ? { addresses: ['192.168.1.20'], port: 2081 } : undefined,
         warp: state.servers.find((s) => s.id === state.selectedServerId)?.engine === 'aether' || undefined,
-        // Through Firefox VPN: localStorage "bridge.mockFirefox" = all shows it with all the traffic inside.
-        warpFirefox: state.servers.find((s) => s.id === state.selectedServerId)?.engine === 'aether' && state.settings.warpPsiphon === 'firefox' ? (localStorage.getItem('bridge.mockFirefox') === 'all' ? 'all' : 'start') : undefined,
-        firefoxPsiphon: state.servers.find((s) => s.id === state.selectedServerId)?.firefox?.psiphon ? (localStorage.getItem('bridge.mockFirefox') === 'failed' ? 'failed' : 'on') : undefined,
+        // Through Firefox VPN: localStorage "bulldozer.mockFirefox" = all shows it with all the traffic inside.
+        warpFirefox: state.servers.find((s) => s.id === state.selectedServerId)?.engine === 'aether' && state.settings.warpPsiphon === 'firefox' ? (localStorage.getItem('bulldozer.mockFirefox') === 'all' ? 'all' : 'start') : undefined,
+        firefoxPsiphon: state.servers.find((s) => s.id === state.selectedServerId)?.firefox?.psiphon ? (localStorage.getItem('bulldozer.mockFirefox') === 'failed' ? 'failed' : 'on') : undefined,
         hops: tried[tried.length - 1][1],
         emergency: anyWay ? emergency : undefined,
         otherTunnels: ['EZConnect (Wintun Userspace Tunnel)'],
@@ -748,8 +748,8 @@ export function createMockBridge(): BridgeApi {
     checkHealth: async () => {
       await wait(600)
       const now = Date.now()
-      // localStorage "bridge.mockHealthy" keeps the server healthy (for screenshots).
-      const down = status.health?.server?.ok && !localStorage.getItem('bridge.mockHealthy')
+      // localStorage "bulldozer.mockHealthy" keeps the server healthy (for screenshots).
+      const down = status.health?.server?.ok && !localStorage.getItem('bulldozer.mockHealthy')
       setStatus({
         ...status,
         health: {

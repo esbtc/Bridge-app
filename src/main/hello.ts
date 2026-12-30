@@ -1,4 +1,4 @@
-// Hidden name: bridge-hello.exe (native/hello), a small local relay between aether.exe and
+// Hidden name: bulldozer-hello.exe (native/hello), a small local relay between aether.exe and
 // Cloudflare's WARP gateways. It sends the tunnel's first message so that the firewall can't read
 // the server name in it, while Cloudflare can, so the tunnel doesn't depend on a clean name. Each
 // tunnel gets a relay of its own, which ends with it.
@@ -20,9 +20,9 @@ export interface HelloRelay {
 }
 
 export async function startHelloRelay(exe: string | undefined, style: HelloStyle): Promise<HelloRelay> {
-  if (!exe || !existsSync(exe)) throw new Error('bridge-hello.exe not found; reinstall Bridge')
+  if (!exe || !existsSync(exe)) throw new Error('bulldozer-hello.exe not found; reinstall Bulldozer')
   const port = await freePort()
-  // Its stdin stays open: it ends by itself when Bridge does.
+  // Its stdin stays open: it ends by itself when Bulldozer does.
   const child = spawn(exe, ['relay', String(port), String(style)], { windowsHide: true })
   child.stdin.on('error', () => undefined)
   child.stderr.resume()
@@ -30,7 +30,7 @@ export async function startHelloRelay(exe: string | undefined, style: HelloStyle
     const fail = (why: string) => {
       clearTimeout(timer)
       child.kill()
-      reject(new Error(`bridge-hello.exe did not start (${why})`))
+      reject(new Error(`bulldozer-hello.exe did not start (${why})`))
     }
     const timer = setTimeout(() => fail('no answer'), RELAY_READY_MS)
     child.once('error', (e) => fail(e.message))
@@ -50,7 +50,7 @@ export interface NetworkId {
 }
 
 /**
- * A short code for the internet connection in use, so Bridge can remember what works on each. The
+ * A short code for the internet connection in use, so Bulldozer can remember what works on each. The
  * router's hardware address tells two networks with the same addresses apart; without one (dial-up,
  * a SIM modem) it is the adapter. Only a hash is kept.
  */

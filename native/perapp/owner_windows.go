@@ -94,7 +94,7 @@ func programPath(pid uint32) (string, error) {
 	if err == nil {
 		return path, nil
 	}
-	// Bridge usually runs without administrator rights, and then can't open programs that run as
+	// Bulldozer usually runs without administrator rights, and then can't open programs that run as
 	// administrator or as a Windows service. Windows names any program without opening it, too.
 	if path, err2 := imagePath(pid); err2 == nil {
 		return path, nil

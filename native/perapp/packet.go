@@ -26,7 +26,7 @@ const (
 	tcpACK = 0x10
 )
 
-// ParseFrame reads the headers of a frame, or says it isn't TCP or UDP Bridge can handle.
+// ParseFrame reads the headers of a frame, or says it isn't TCP or UDP Bulldozer can handle.
 func ParseFrame(b []byte) (Frame, bool) {
 	if len(b) < 14 {
 		return Frame{}, false

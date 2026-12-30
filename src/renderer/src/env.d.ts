@@ -1,8 +1,8 @@
-import type { BridgeApi } from '../../shared/types'
+import type { BulldozerApi } from '../../shared/types'
 
 declare global {
   interface Window {
-    bridge: BridgeApi
+    bulldozer: BulldozerApi
   }
 }
 

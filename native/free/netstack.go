@@ -1,7 +1,7 @@
 package main
 
 // Connections inside an OpenVPN tunnel: gVisor's TCP/IP stack turns them into the packets the tunnel
-// carries, so Windows gets no network adapter and nothing but Bridge uses the tunnel.
+// carries, so Windows gets no network adapter and nothing but Bulldozer uses the tunnel.
 
 import (
 	"bufio"

@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 /** Whether a card is folded, remembered per card between visits. Until it is folded or unfolded by hand, `start` says. */
 export function useFolded(id: string, start = false): [boolean, (folded?: boolean) => void] {
-  const key = `bridge.folded.${id}`
+  const key = `bulldozer.folded.${id}`
   const [chosen, choose] = useState(() => localStorage.getItem(key))
   const folded = chosen === null ? start : chosen === '1'
   return [

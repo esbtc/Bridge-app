@@ -32,7 +32,7 @@ const fail = (m: string, e: unknown) => {
   console.log(`  FAIL ${m}\n       ${String(e instanceof Error ? e.message : e).split('\n').join('\n       ')}`)
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'bridge-xraytest-'))
+const dir = mkdtempSync(join(tmpdir(), 'bulldozer-xraytest-'))
 function check(name: string, config: object) {
   const file = join(dir, name.replace(/\W+/g, '_') + '.json')
   writeFileSync(file, JSON.stringify(config, null, 2))

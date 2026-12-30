@@ -41,7 +41,7 @@ function viaProxy(port: number): Promise<void> {
 
 async function main() {
   console.log(`process: ${self}`)
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-match-'))
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-match-'))
   const appRulesDir = join(dir, 'app-rules')
   const port = 20000 + Math.floor(Math.random() * 20000)
   const config = buildConfig({
@@ -52,7 +52,7 @@ async function main() {
     appRulesDir
   }) as { inbounds: { type: string }[] }
   config.inbounds = config.inbounds.filter((i) => i.type !== 'tun')
-  // Stands in for the TUN adapter: a plain inbound that follows the app rules. (Bridge's own
+  // Stands in for the TUN adapter: a plain inbound that follows the app rules. (Bulldozer's own
   // local proxy, mixed-in, always uses the VPN in Per-App mode.)
   const testPort = port + 2
   config.inbounds.push({ type: 'mixed', tag: 'test-in', listen: '127.0.0.1', listen_port: testPort } as { type: string })
@@ -76,8 +76,8 @@ async function main() {
     { label: 'live change, different case path -> proxy', rules: rule(self.toUpperCase(), 'proxy'), expect: 'proxy' },
     { label: 'live change, other app only -> this app direct', rules: rule('C:\\Other\\app.exe', 'proxy'), expect: 'none' },
     { label: 'live change, rule disabled -> direct', rules: [{ ...rule(self, 'proxy')[0], enabled: false }], expect: 'none' },
-    { label: "unlisted app using Bridge's local proxy -> proxy", rules: rule('C:\\Other\\app.exe', 'proxy'), expect: 'proxy', viaLocalProxy: true },
-    { label: "app set to Direct using Bridge's local proxy -> direct", rules: rule(self, 'direct'), expect: 'direct', viaLocalProxy: true }
+    { label: "unlisted app using Bulldozer's local proxy -> proxy", rules: rule('C:\\Other\\app.exe', 'proxy'), expect: 'proxy', viaLocalProxy: true },
+    { label: "app set to Direct using Bulldozer's local proxy -> direct", rules: rule(self, 'direct'), expect: 'direct', viaLocalProxy: true }
   ]
   for (const step of steps) {
     if (step.rules) {

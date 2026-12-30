@@ -1,5 +1,5 @@
-appId: app.bridge.client
-productName: Bridge
+appId: io.github.esbtc.bulldozer
+productName: Bulldozer
 copyright: Copyright (C) 2026 m4hdisa. GPL-3.0-or-later
 directories:
   output: dist
@@ -58,7 +58,7 @@ nsis:
   createDesktopShortcut: true
   # The optional Per-App driver page (see build/installer.nsh).
   include: build/installer.nsh
-  shortcutName: Bridge
-  # What updates download (latest.yml points here); people install with "Bridge Setup <version>.exe",
-  # Bridge's own window around this installer (scripts/build-setup.mjs).
-  artifactName: Bridge-Update-${version}.${ext}
+  shortcutName: Bulldozer
+  # What updates download (latest.yml points here); people install with "Bulldozer Setup <version>.exe",
+  # Bulldozer's own window around this installer (scripts/build-setup.mjs).
+  artifactName: Bulldozer-Update-${version}.${ext}

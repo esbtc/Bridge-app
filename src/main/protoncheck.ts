@@ -1,18 +1,18 @@
-// Proton's own check that a person is signing in (its captcha), on Proton's page, in a window of Bridge's
+// Proton's own check that a person is signing in (its captcha), on Proton's page, in a window of Bulldozer's
 // own. The page goes through the same way in as the sign-in (`proxyPort`): Proton's site is filtered in
 // Iran, and its token only counts from the address that asked for it. The window has a session of its
-// own, kept only in memory, so nothing of it stays and nothing else in Bridge goes through that proxy.
+// own, kept only in memory, so nothing of it stays and nothing else in Bulldozer goes through that proxy.
 //
 // The page posts its answer as a message to the window:
-// HUMAN_VERIFICATION_SUCCESS with the token, CLOSE, or ERROR. Bridge listens for those messages in the
+// HUMAN_VERIFICATION_SUCCESS with the token, CLOSE, or ERROR. Bulldozer listens for those messages in the
 // page and hands them over through the page's console, with a mark of its own.
 import { BrowserWindow, dialog, session } from 'electron'
 import type { ProtonCheckAnswer } from './proton'
 
-const MARK = 'BRIDGE-PROTON-HV '
+const MARK = 'BULLDOZER-PROTON-HV '
 const PARTITION = 'proton-check'
 
-/** Runs in Proton's page once it has loaded: every message to the window goes to the console with Bridge's mark. */
+/** Runs in Proton's page once it has loaded: every message to the window goes to the console with Bulldozer's mark. */
 const LISTEN = `(() => {
   if (window.__bridgeHv) return
   window.__bridgeHv = true
@@ -76,7 +76,7 @@ export async function showProtonCheck(url: string, proxyPort: number | undefined
     show: false,
     webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false }
   })
-  // The page's title would replace Bridge's words.
+  // The page's title would replace Bulldozer's words.
   win.on('page-title-updated', (e) => e.preventDefault())
   // Links on the page (Proton's terms, for one) would leave the way in: they don't open.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -102,7 +102,7 @@ export async function showProtonCheck(url: string, proxyPort: number | undefined
     const aborted = () => finish()
     signal.addEventListener('abort', aborted)
 
-    // What the page did, in Bridge's log: an empty window says nothing by itself.
+    // What the page did, in Bulldozer's log: an empty window says nothing by itself.
     const started = Date.now()
     const secs = () => Math.round((Date.now() - started) / 1000)
     let drawn = false
@@ -168,7 +168,7 @@ export async function showProtonCheck(url: string, proxyPort: number | undefined
 
     // Not embedded, as in Proton's own Linux app: solved as a full page, the check records its answer on
     // Proton's token, which the program then sends back. (embed=true kept the answer in the page, and
-    // Proton refused it.) theme 1 is dark, like Bridge.
+    // Proton refused it.) theme 1 is dark, like Bulldozer.
     const page = `${url}${url.includes('?') ? '&' : '?'}theme=1&vpn=true`
     win.loadURL(page).catch(() => {
       // A page that didn't load still shows Chromium's error in the window; closing it asks as always.

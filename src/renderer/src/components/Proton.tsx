@@ -21,7 +21,7 @@ import { Alert, AlertDescription } from '@/components/ui/misc'
 const PROTON_SIGNUP = 'https://account.proton.me/signup?plan=free&product=vpn'
 
 /** What the sign-in goes through, kept for next time. */
-const SIGN_IN_VIA = 'bridge.protonSignInVia'
+const SIGN_IN_VIA = 'bulldozer.protonSignInVia'
 
 /** Who is signed in to Proton VPN, and where a sign-in stands, kept up to date. */
 export function useProtonInfo(): ProtonInfo | undefined {
@@ -52,7 +52,7 @@ function protonWhy(step: Extract<ProtonStep, { state: 'failed' }>): string {
     case 5005:
       return t("Proton didn't accept this app right now. Try again later.")
     case -1:
-      return t("None of Bridge's ways reached Proton from this network.")
+      return t("None of Bulldozer's ways reached Proton from this network.")
     case -2:
       return t('Signing in took too long. Try again.')
     default:
@@ -124,7 +124,7 @@ function ProtonAccount({ info, run, servers }: { info?: ProtonInfo; run: PagePro
     if (step.state !== 'code') setCode('')
   }, [step.state, info?.user])
 
-  if (info && !info.installed) return <p className="text-warning text-xs">{t('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')}</p>
+  if (info && !info.installed) return <p className="text-warning text-xs">{t('Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer')}</p>
 
   if (info?.user) {
     // The account's name reads left to right inside the sentence in either language.

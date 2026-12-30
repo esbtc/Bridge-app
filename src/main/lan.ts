@@ -6,11 +6,11 @@ import { networkInterfaces } from 'node:os'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
-const RULE = 'Bridge LAN sharing'
+const RULE = 'Bulldozer LAN sharing'
 
 const isLanIpv4 = (ip: string) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)
 /** Adapters that lead to programs on this computer, not to other devices. */
-const VIRTUAL = /^bridge$|vethernet|virtualbox|vmware|wsl|docker|loopback/i
+const VIRTUAL = /^(bulldozer|bridge)$|vethernet|virtualbox|vmware|wsl|docker|loopback/i
 
 /** This computer's addresses on its local networks; `not`: adapters of other VPNs. 192.168 first, as home networks have it. */
 export function lanAddresses(not: string[] = [], interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): string[] {
@@ -48,4 +48,5 @@ export async function allowLan(program: string): Promise<boolean> {
 /** Takes that rule away once sharing is turned off. */
 export async function forgetLan(): Promise<void> {
   await netsh('delete', 'rule', `name=${RULE}`).catch(() => undefined)
+  await netsh('delete', 'rule', 'name=Bridge LAN sharing').catch(() => undefined)
 }

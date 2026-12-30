@@ -27,9 +27,9 @@ export interface BuildOptions {
   appRulesDir: string
   /** How Direct traffic resolves names (see pickDirectDns). Falls back to sing-box's "local" resolver. */
   localDns?: DirectDns
-  /** Local port of Bridge's DNS relay (see dnsrelay.ts), which then answers instead of `localDns`. */
+  /** Local port of Bulldozer's DNS relay (see dnsrelay.ts), which then answers instead of `localDns`. */
   dnsRelayPort?: number
-  /** Exe paths whose traffic always goes direct, e.g. Bridge's own xray.exe. */
+  /** Exe paths whose traffic always goes direct, e.g. Bulldozer's own xray.exe. */
   bypassProcesses?: string[]
   /** The DNS tunnel's program: the DNS questions it asks are the tunnel itself, so they go out as they are. */
   dnsProcess?: string
@@ -42,7 +42,7 @@ export interface BuildOptions {
   otherInterface?: string
   /**
    * Local SOCKS port whose traffic always goes through the VPN, whatever the mode or app
-   * rules. Bridge uses it for its own checks (e.g. looking up the VPN's exit location).
+   * rules. Bulldozer uses it for its own checks (e.g. looking up the VPN's exit location).
    */
   probePort?: number
   /**
@@ -79,7 +79,7 @@ export const SITES_INBOUND = 'sites-in'
 /**
  * sing-box's mode while the server in use carries TCP only (Opera, VeePN, Tor, Psiphon): QUIC is then
  * refused at once and not offered to browsers. Left alone they keep trying it, and YouTube and
- * Instagram never open. It is a mode so it can follow the server when Bridge switches without a restart.
+ * Instagram never open. It is a mode so it can follow the server when Bulldozer switches without a restart.
  */
 export const TCP_ONLY_MODE = 'tcp-only'
 export const NORMAL_MODE = 'rule'
@@ -260,7 +260,7 @@ export function buildConfig(o: BuildOptions): Json {
     inbounds.unshift({
       type: 'tun',
       tag: 'tun-in',
-      interface_name: 'Bridge',
+      interface_name: 'Bulldozer',
       address: o.noIpv6 ? ['172.19.0.1/30'] : ['172.19.0.1/30', 'fdfe:dcba:9876::1/126'],
       mtu: settings.tunMtu >= 1280 && settings.tunMtu <= DEFAULT_TUN_MTU ? settings.tunMtu : DEFAULT_TUN_MTU,
       auto_route: true,
@@ -268,7 +268,7 @@ export function buildConfig(o: BuildOptions): Json {
       // specific, so all traffic still enters the TUN, but Windows' real default route stays
       // on Wi-Fi / Ethernet. Tools that look up "the" default route to find the internet
       // (EZConnect / WireSock, WireGuard clients) then still find the real adapter instead of
-      // Bridge's gateway-less tunnel; with a 0.0.0.0/0 route they failed to connect.
+      // Bulldozer's gateway-less tunnel; with a 0.0.0.0/0 route they failed to connect.
       route_address: o.noIpv6 ? ['0.0.0.0/1', '128.0.0.0/1'] : ['0.0.0.0/1', '128.0.0.0/1', '::/1', '8000::/1'],
       // Strict mode blocks port 53 outside the adapter, so without DNS-over-HTTPS Direct apps couldn't resolve names.
       strict_route: settings.strictRoute && o.localDns?.type === 'https',
@@ -331,7 +331,7 @@ export function buildConfig(o: BuildOptions): Json {
   if (o.redirect) routeRules.push({ inbound: o.redirect.ports.map((_, i) => appsInbound(i)), outbound: 'proxy' })
   if (settings.mode === 'per-app') {
     routeRules.push({ rule_set: ['apps-proxy'], outbound: 'proxy' })
-    // Apps pointed at Bridge's local proxy on purpose (e.g. Telegram's proxy setting) want
+    // Apps pointed at Bulldozer's local proxy on purpose (e.g. Telegram's proxy setting) want
     // the VPN even when they aren't in the app list. Apps set to Direct / Block still win.
     routeRules.push({ inbound: o.lanListen ? ['mixed-in', 'lan-in'] : ['mixed-in'], outbound: 'proxy' })
   }

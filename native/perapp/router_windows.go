@@ -21,7 +21,7 @@ import (
 
 // Router watches every packet leaving the computer's main network adapter (through the Windows
 // Packet Filter driver). A connection from a program the rules name is turned around to a local
-// proxy (see Proxy), which carries it through Bridge's SOCKS inbound; everything else passes
+// proxy (see Proxy), which carries it through Bulldozer's SOCKS inbound; everything else passes
 // untouched, so no other program notices anything. Built on the driver maker's Go library
 // (github.com/wiresock/ndisapi-go, MIT) and its ProxiFyre example.
 type Router struct {

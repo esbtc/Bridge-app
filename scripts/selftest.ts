@@ -91,7 +91,7 @@ const fail = (msg: string, err: unknown) => {
   console.log(`  FAIL ${msg}\n       ${String(err instanceof Error ? err.message : err).split('\n').join('\n       ')}`)
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'bridge-selftest-'))
+const dir = mkdtempSync(join(tmpdir(), 'bulldozer-selftest-'))
 function check(name: string, config: object) {
   const file = join(dir, name.replace(/\W+/g, '_') + '.json')
   writeFileSync(file, JSON.stringify(config, null, 2))
@@ -186,12 +186,12 @@ for (const mode of ['tun', 'per-app', 'proxy-only'] as const) {
 }
 {
   const v4 = (address: string, internal = false) => ({ address, family: 'IPv4' as const, internal, netmask: '255.255.255.0', mac: '00:00:00:00:00:00', cidr: null })
-  const got = lanAddresses(['Other VPN'], { 'Ethernet 2': [v4('10.0.0.5')], 'Wi-Fi': [v4('192.168.1.20')], Bridge: [v4('172.19.0.1')], 'Other VPN': [v4('10.8.0.2')], 'vEthernet (WSL)': [v4('172.20.0.1')], Public: [v4('203.0.113.7')], Lo: [v4('127.0.0.1', true)] })
+  const got = lanAddresses(['Other VPN'], { 'Ethernet 2': [v4('10.0.0.5')], 'Wi-Fi': [v4('192.168.1.20')], Bulldozer: [v4('172.19.0.1')], 'Other VPN': [v4('10.8.0.2')], 'vEthernet (WSL)': [v4('172.20.0.1')], Public: [v4('203.0.113.7')], Lo: [v4('127.0.0.1', true)] })
   if (got.join() === '192.168.1.20,10.0.0.5') ok('only addresses other devices can reach are shown for sharing over LAN')
   else fail('LAN addresses', got.join())
 }
 check('FakeIP DNS mode', buildConfig({ server: profiles[0], settings: { ...settings, dnsMode: 'fakeip' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules') }))
-check('explicit local DNS server', buildConfig({ server: profiles[0], settings, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), localDns: { type: 'https', server: '1.1.1.1' }, defaultInterface: 'Wi-Fi', bypassProcesses: ['C:\\Program Files\\Bridge\\resources\\xray\\xray.exe'] }))
+check('explicit local DNS server', buildConfig({ server: profiles[0], settings, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), localDns: { type: 'https', server: '1.1.1.1' }, defaultInterface: 'Wi-Fi', bypassProcesses: ['C:\\Program Files\\Bulldozer\\resources\\xray\\xray.exe'] }))
 check('latency test config', buildTestConfig(profiles, { port: 19091, secret: 'x' }))
 const v4Only = buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), noIpv6: true })
 check('IPv4-only TUN adapter', v4Only)
@@ -247,7 +247,7 @@ check('Per-App config without TUN', redirected)
   else fail('apps-in rule order', JSON.stringify(rules))
   if (rules.some((r) => JSON.stringify(r.inbound) === '["block-in"]' && r.action === 'reject')) ok('blocked apps are refused')
   else fail('block-in', 'no reject rule')
-  if (rules.some((r) => JSON.stringify(r.inbound) === '["dns-in"]' && r.action === 'hijack-dns')) ok("Windows' DNS lookups are answered by Bridge")
+  if (rules.some((r) => JSON.stringify(r.inbound) === '["dns-in"]' && r.action === 'hijack-dns')) ok("Windows' DNS lookups are answered by Bulldozer")
   else fail('dns-in', 'not hijacked')
   {
     // Only sites on the VPN get fake addresses (the Per-App driver sends those to the sites inbound), for 1 second.
@@ -277,14 +277,14 @@ check('Per-App config without TUN', redirected)
     else fail('normalizeSite', JSON.stringify(wrong.map(([i]) => [i, normalizeSite(i)])))
   }
 
-  const pf = buildPerAppConfig({ ports: [19101, 19103], blockPort: 19102, sitesPort: 19104, user: 'u', password: 'p', rules: redirectRules, exclude: ['C:\\Bridge\\Bridge.exe'] }) as {
+  const pf = buildPerAppConfig({ ports: [19101, 19103], blockPort: 19102, sitesPort: 19104, user: 'u', password: 'p', rules: redirectRules, exclude: ['C:\\Bulldozer\\Bulldozer.exe'] }) as {
     user: string
     password: string
     proxies: { apps: string[]; port: number }[]
     exclude: string[]
     sites: { range: string; port: number }
   }
-  if (pf.sites?.range === '198.18.0.0/15' && pf.sites.port === 19104) ok('bridge-perapp.exe sends fake addresses to the sites inbound')
+  if (pf.sites?.range === '198.18.0.0/15' && pf.sites.port === 19104) ok('bulldozer-perapp.exe sends fake addresses to the sites inbound')
   else fail('Per-App sites', JSON.stringify(pf.sites))
   const [block, discord, telegram] = pf.proxies
   if (block?.port === 19102 && block.apps.join() === 'C:\\Tools\\Spy.exe') ok('Block is the first rule, to the refusing port')
@@ -292,12 +292,12 @@ check('Per-App config without TUN', redirected)
   if (pf.proxies.length === 3 && discord?.port === 19101 && telegram?.port === 19103 && telegram.apps[0].endsWith('Telegram.exe'))
     ok('each VPN app has its own inbound, so the traffic table can name it; Direct and disabled apps are not named at all')
   else fail('Per-App VPN rules', JSON.stringify(pf.proxies))
-  if (pf.user === 'u' && pf.password === 'p') ok("bridge-perapp.exe gets the inbounds' password")
+  if (pf.user === 'u' && pf.password === 'p') ok("bulldozer-perapp.exe gets the inbounds' password")
   else fail('Per-App password', JSON.stringify(pf))
   const shared = appSlots([...redirectRules, { id: 'f', name: 'x.exe', path: 'C:\\X\\x.exe', action: 'proxy', enabled: true }], 2)
   if (shared.map((s) => s.slot).join() === '0,1,1') ok('apps beyond the inbounds share the last one')
   else fail('appSlots overflow', JSON.stringify(shared))
-  if (pf.exclude.join() === 'C:\\Bridge\\Bridge.exe') ok("Bridge's own programs are excluded")
+  if (pf.exclude.join() === 'C:\\Bulldozer\\Bulldozer.exe') ok("Bulldozer's own programs are excluded")
   else fail('Per-App excludes', pf.exclude.join())
   const names: [string, string][] = [
     ['C:\\Users\\me\\AppData\\Local\\Discord\\app-1.0.9187\\Discord.exe', 'C:\\Users\\me\\AppData\\Local\\Discord\\app-'],
@@ -318,7 +318,7 @@ const ipv6Cases: [string, Record<string, NetworkInterfaceInfo[]>, boolean][] = [
   ['private only', { 'Wi-Fi': [addr('fd12:3456::1')] }, false],
   ['Teredo', { 'Teredo Tunneling Pseudo-Interface': [addr('2001:0:2851:782c::1')] }, false],
   ['6to4', { 'Wi-Fi': [addr('2002:cb00:7101::1')] }, false],
-  ["Bridge's own adapter", { Bridge: [addr('2001:db8::1')] }, false],
+  ["Bulldozer's own adapter", { Bulldozer: [addr('2001:db8::1')] }, false],
   ['real address', { 'Wi-Fi': [addr('fe80::1'), addr('2a01:5ec0:1000::1')] }, true]
 ]
 for (const [label, interfaces, want] of ipv6Cases) {
@@ -635,10 +635,10 @@ console.log('MTU finder')
 
     console.log('\nPreparing for a shutdown:')
     {
-      const refused = (x: string) => { try { readKit(x); return false } catch (e) { return String(e).includes("isn't a Bridge kit") } }
-      same('a kit: another file is refused, with words', [refused('hello'), refused('null'), refused('{"bridgeKit":2}'), refused('[]')], [true, true, true, true])
+      const refused = (x: string) => { try { readKit(x); return false } catch (e) { return String(e).includes("isn't a Bulldozer kit") } }
+      same('a kit: another file is refused, with words', [refused('hello'), refused('null'), refused('{"bulldozerKit":2}'), refused('[]')], [true, true, true, true])
       const obfs4 = `obfs4 1.2.3.4:443 ${'A'.repeat(40)} cert=abc iat-mode=0`
-      const kit = readKit(JSON.stringify({ bridgeKit: 1, for: 'anyone', madeAt: 'x', servers: ['trojan://a@b.example:443', 7, 'no link', 'x'.repeat(9000)], subscriptions: [{ url: 'file:///c:/x', links: [] }, null, { name: 5, url: 'https://s.example/a', links: ['ss://x', {}] }], publicConfigs: 'x', bridges: [obfs4, 'ClientTransportPlugin obfs4 exec C:\\x.exe'], ownBridges: [obfs4 + '\nExtORPort 1'] }))
+      const kit = readKit(JSON.stringify({ bulldozerKit: 1, for: 'anyone', madeAt: 'x', servers: ['trojan://a@b.example:443', 7, 'no link', 'x'.repeat(9000)], subscriptions: [{ url: 'file:///c:/x', links: [] }, null, { name: 5, url: 'https://s.example/a', links: ['ss://x', {}] }], publicConfigs: 'x', bridges: [obfs4, 'ClientTransportPlugin obfs4 exec C:\\x.exe'], ownBridges: [obfs4 + '\nExtORPort 1'] }))
       same('a kit: only what has the right shape is taken', [kit.for, kit.madeAt, kit.servers, kit.subscriptions, kit.publicConfigs, kit.bridges, kit.ownBridges], ['friends', 0, ['trojan://a@b.example:443'], [{ name: '5', url: 'https://s.example/a', links: ['ss://x'] }], [], [obfs4], [obfs4]])
 
       const { createServer: http } = await import('node:http')
@@ -655,7 +655,7 @@ console.log('MTU finder')
       })
       await new Promise<void>((r) => site.listen(0, '127.0.0.1', r))
       const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`
-      const dir2 = mkdtempSync(join(tmpdir(), 'bridge-dl-'))
+      const dir2 = mkdtempSync(join(tmpdir(), 'bulldozer-dl-'))
       const file = join(dir2, 'a.exe')
       const failed = (p: Promise<unknown>) => p.then(() => 'no', (e: Error) => e.message)
       const { createHash } = await import('node:crypto')
@@ -769,7 +769,7 @@ console.log('MTU finder')
       same('emergency mode: a slow one does not hold the next up, and is closed once another won', [raced?.way.name, stopped], ['psiphon', ['warp']])
     }
     {
-      // Two parts of Bridge can end the same program at once (disconnecting while a connect gives up on it).
+      // Two parts of Bulldozer can end the same program at once (disconnecting while a connect gives up on it).
       const child = spawn(process.execPath, ['-e', 'setInterval(() => 0, 1000)'], { stdio: 'ignore' })
       await new Promise((r) => child.once('spawn', r))
       const both = Promise.all([killProcess(child), killProcess(child)]).then(() => 'ended')
@@ -780,7 +780,7 @@ console.log('MTU finder')
     const longest = proxyCleanupCommand(65535)
     if (longest.length <= 260) ok(`fits Windows' RunOnce limit (${longest.length} of 260 characters)`)
     else fail('RunOnce limit', String(longest.length))
-    const key = 'HKCU:\\Software\\BridgeSelftest'
+    const key = 'HKCU:\\Software\\BulldozerSelftest'
     const ps = (script: string) => execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true }).trim()
     // Windows hands a RunOnce value to the command line as it is, so it runs here the same way.
     const atSignIn = (port: number) => spawnSync('cmd.exe', ['/c', proxyCleanupCommand(port, key)], { windowsVerbatimArguments: true, windowsHide: true })
@@ -790,8 +790,8 @@ console.log('MTU finder')
       if (ps(`(Get-ItemProperty '${key}').ProxyEnable`) === '1') ok('leaves a proxy alone that is not on its port')
       else fail('other proxy', 'turned off')
       atSignIn(2080)
-      if (ps(`(Get-ItemProperty '${key}').ProxyEnable`) === '0') ok("turns off Bridge's own proxy")
-      else fail("Bridge's proxy", 'still on')
+      if (ps(`(Get-ItemProperty '${key}').ProxyEnable`) === '0') ok("turns off Bulldozer's own proxy")
+      else fail("Bulldozer's proxy", 'still on')
     } finally {
       ps(`Remove-Item -Path '${key}' -Recurse -ErrorAction SilentlyContinue`)
     }

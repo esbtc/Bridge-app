@@ -18,7 +18,7 @@ async function main() {
   for (const ip of ['203.0.113.10', '104.16.0.1', '1.1.1.1']) check(!isBogusAddress(ip), `${ip} accepted`)
 
   console.log('Resolver')
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-resolve-'))
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-resolve-'))
   const logs: string[] = []
   const resolver = new ServerResolver(join(dir, 'cache.json'), (t) => logs.push(t))
   const r = await resolver.resolve('example.com')

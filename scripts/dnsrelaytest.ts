@@ -77,7 +77,7 @@ function askUdp(port: number, name: string): Promise<number> {
 }
 
 async function runSingBox(relayPort: number, boundTo: string | undefined): Promise<{ child: ChildProcess; dnsPort: number; dir: string }> {
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-dnsrelay-'))
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-dnsrelay-'))
   const dnsPort = await freePort()
   const config = {
     log: { level: 'error' },
@@ -170,7 +170,7 @@ void (async () => {
   console.log('Every direct server silent, the VPN still works')
   const [dead1, dead2] = await Promise.all([stallingWay('1.1.1.1', 0), stallingWay('8.8.8.8', 0)])
   const socksPort = await freePort()
-  const socksDir = mkdtempSync(join(tmpdir(), 'bridge-dnsrelay-'))
+  const socksDir = mkdtempSync(join(tmpdir(), 'bulldozer-dnsrelay-'))
   const socksFile = join(socksDir, 'config.json')
   writeFileSync(socksFile, JSON.stringify({ log: { level: 'error' }, inbounds: [{ type: 'socks', listen: '127.0.0.1', listen_port: socksPort }], outbounds: [{ type: 'direct', tag: 'direct' }] }))
   const socks = spawn(join(__dirname, '..', 'resources', 'core', 'sing-box.exe'), ['run', '-c', socksFile], { windowsHide: true })

@@ -13,7 +13,7 @@ func TestRules(t *testing.T) {
 			{Apps: []string{`Telegram.exe`}, Port: 9002},
 			{Apps: []string{" ", ""}, Port: 9003},
 		},
-		Exclude: []string{`C:\Program Files\Bridge\resources\core\sing-box.exe`},
+		Exclude: []string{`C:\Program Files\Bulldozer\resources\core\sing-box.exe`},
 	})
 	cases := map[string]uint16{
 		`C:\Users\me\AppData\Local\Discord\app-1.0.9187\Discord.exe`: 9001,
@@ -21,7 +21,7 @@ func TestRules(t *testing.T) {
 		`D:\Apps\Telegram Desktop\Telegram.exe`:                      9002,
 		`C:\Games\Blocked\game.exe`:                                  9000,
 		`C:\Windows\System32\svchost.exe`:                            0,
-		`C:\Program Files\Bridge\resources\core\sing-box.exe`:        0,
+		`C:\Program Files\Bulldozer\resources\core\sing-box.exe`:        0,
 		``: 0,
 	}
 	for path, want := range cases {

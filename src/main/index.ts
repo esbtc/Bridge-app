@@ -1,8 +1,8 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, powerMonitor, shell, Tray } from 'electron'
 import { networkInterfaces } from 'node:os'
-import { readFileSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { Core } from './core'
 import { DiscordPresence, type DiscordActivity } from './discord'
 import { fetcherVia, fetchTextVia, lookupExit } from './geo'
@@ -34,20 +34,34 @@ if (!app.requestSingleInstanceLock()) app.quit()
 
 const resourcesDir = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources')
 const dataDir = app.getPath('userData')
+/**
+ * Bulldozer is Bridge renamed, so its data folder moved (%APPDATA%\Bridge -> %APPDATA%\Bulldozer).
+ * First run only: if Bulldozer has no state yet and Bridge's folder is there, copy it over —
+ * servers, subscriptions, settings and the WARP account identity come along. The Bridge folder
+ * is left exactly as it was; nothing is deleted, and Bridge itself keeps working.
+ */
+try {
+  const bridgeDataDir = join(dirname(dataDir), 'Bridge')
+  if (!existsSync(join(dataDir, 'state.json')) && existsSync(join(bridgeDataDir, 'state.json'))) {
+    cpSync(bridgeDataDir, dataDir, { recursive: true, force: false, errorOnExist: false })
+  }
+} catch {
+  // A failed copy only means starting fresh; the old folder is untouched either way.
+}
 const store = new Store(join(dataDir, 'state.json'))
-const perAppHelper = join(resourcesDir, 'perapp', 'bridge-perapp.exe')
-const helloHelper = join(resourcesDir, 'hello', 'bridge-hello.exe')
-const freeHelper = join(resourcesDir, 'free', 'bridge-free.exe')
+const perAppHelper = join(resourcesDir, 'perapp', 'bulldozer-perapp.exe')
+const helloHelper = join(resourcesDir, 'hello', 'bulldozer-hello.exe')
+const freeHelper = join(resourcesDir, 'free', 'bulldozer-free.exe')
 const torExe = join(resourcesDir, 'tor', 'tor.exe')
-const lanternExe = join(resourcesDir, 'lantern', 'bridge-lantern.exe')
-const protonExe = join(resourcesDir, 'proton', 'bridge-proton.exe')
+const lanternExe = join(resourcesDir, 'lantern', 'bulldozer-lantern.exe')
+const protonExe = join(resourcesDir, 'proton', 'bulldozer-proton.exe')
 const core = new Core({
   singBox: join(resourcesDir, 'core', 'sing-box.exe'),
   xray: join(resourcesDir, 'xray', 'xray.exe'),
   aether: join(resourcesDir, 'aether', 'aether.exe'),
   psiphon: join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'),
   perApp: perAppHelper,
-  fox: join(resourcesDir, 'fox', 'bridge-fox.exe'),
+  fox: join(resourcesDir, 'fox', 'bulldozer-fox.exe'),
   hello: helloHelper,
   free: freeHelper,
   ownways: join(resourcesDir, 'ownways'),
@@ -64,7 +78,7 @@ let tray: Tray | undefined
 let quitting = false
 
 /**
- * What changes many times a second. A hidden or minimized window skips it, so Bridge in the tray
+ * What changes many times a second. A hidden or minimized window skips it, so Bulldozer in the tray
  * doesn't redraw a page nobody sees; when the window shows again it asks for all of it once (resync).
  */
 const LIVE = new Set(['status', 'stats', 'logs'])
@@ -142,18 +156,18 @@ let exitLookedUpFor: number | undefined
 const discord = new DiscordPresence((text, level) => core.log(text, level))
 
 /** The app icon, from the public repo, so the activity shows it without uploading it to Discord. */
-const DISCORD_ICON = 'https://raw.githubusercontent.com/m4hdisa/Bridge-app/main/resources/icon.png'
-/** Cloudflare's own icon, shown small over the Bridge icon while on WARP. */
+const DISCORD_ICON = 'https://raw.githubusercontent.com/esbtc/Bridge-app/main/resources/icon.png'
+/** Cloudflare's own icon, shown small over the Bulldozer icon while on WARP. */
 const CLOUDFLARE_ICON = 'https://www.cloudflare.com/img/favicon/apple-touch-icon.png'
 /** Iran's flag as plain stripes, as the app shows it (resources/flag-ir.png); other countries come from flagcdn. */
-const IRAN_FLAG = 'https://raw.githubusercontent.com/m4hdisa/Bridge-app/main/resources/flag-ir.png'
+const IRAN_FLAG = 'https://raw.githubusercontent.com/esbtc/Bridge-app/main/resources/flag-ir.png'
 /** The fox the app shows for Firefox VPN (not Mozilla's logo), for when its exit isn't known yet. */
-const FOX_ICON = 'https://raw.githubusercontent.com/m4hdisa/Bridge-app/main/src/renderer/src/assets/emoji/fox.webp'
+const FOX_ICON = 'https://raw.githubusercontent.com/esbtc/Bridge-app/main/src/renderer/src/assets/emoji/fox.webp'
 const flagImage = (code: string) => (code.toUpperCase() === 'IR' ? IRAN_FLAG : `https://flagcdn.com/w80/${code.toLowerCase()}.png`)
 
 /**
- * What Discord shows while connecting or connected: the server Bridge is on, the mode, where
- * traffic exits (with that country's flag, small, over the Bridge icon) and for how long.
+ * What Discord shows while connecting or connected: the server Bulldozer is on, the mode, where
+ * traffic exits (with that country's flag, small, over the Bulldozer icon) and for how long.
  * The exit's IP address is never shown.
  */
 function discordActivity(): DiscordActivity | null {
@@ -200,10 +214,10 @@ function discordActivity(): DiscordActivity | null {
     timestamps: s.state === 'running' && s.startedAt ? { start: s.startedAt } : undefined,
     assets: {
       large_image: DISCORD_ICON,
-      large_text: `Bridge ${app.getVersion()}`,
+      large_text: `Bulldozer ${app.getVersion()}`,
       ...badge
     },
-    buttons: [{ label: 'Get Bridge', url: 'https://github.com/m4hdisa/Bridge-app/releases/latest' }]
+    buttons: [{ label: 'Get Bulldozer', url: 'https://github.com/esbtc/Bridge-app/releases/latest' }]
   }
 }
 
@@ -240,7 +254,7 @@ async function findExit(port: number, startedAt: number): Promise<void> {
   } else core.log('Could not look up the VPN exit location', 'warn')
 }
 
-// The server names the SNI finder goes through, from the list shared with Bridge for Android:
+// The server names the SNI finder goes through, from the list shared with Bulldozer for Android:
 // through the VPN while connected (it may be blocked otherwise), else on the user's own network.
 const sniList = new SniList(join(dataDir, 'core', 'sni-list.json'), join(resourcesDir, 'sni.txt'))
 async function refreshSniList(port = core.probePort): Promise<boolean> {
@@ -279,19 +293,19 @@ core.on('stats', (s: TrafficStats) => {
   downSpeed = s.downSpeed
   send('stats', s)
 })
-// The SNI finder Bridge runs by itself while connected (see Core.keepSniReserve).
+// The SNI finder Bulldozer runs by itself while connected (see Core.keepSniReserve).
 core.on('warpDiagnosis', (d) => send('warpDiagnosis', d))
 core.on('firefoxInfo', (i) => send('firefoxInfo', i))
 core.proton.onChange = (i) => send('protonInfo', i)
 core.proton.showCheck = (url, port, signal) => showProtonCheck(url, port, signal, win, store.state.settings.language === 'fa', (line) => core.log(line, 'warn'))
-// Free WARP found no way through: Bridge looks for server names that get through, and once it has
+// Free WARP found no way through: Bulldozer looks for server names that get through, and once it has
 // one, connects again, unless the user has done something else meanwhile.
 core.on('warpFailed', () => {
   const tried = store.state.selectedServerId
   void core.findWarpNamesAfterFailure().then((found) => {
     const still = store.state.servers.find((s) => s.id === store.state.selectedServerId)
     if (!found || core.status.state !== 'stopped' || store.state.selectedServerId !== tried || !still || !isWarp(still)) return
-    core.log('Free WARP: the SNI finder found a way that gets through, so Bridge connects again')
+    core.log('Free WARP: the SNI finder found a way that gets through, so Bulldozer connects again')
     void connect().catch((e) => core.log(`Free WARP: connecting again failed: ${e instanceof Error ? e.message : e}`, 'error'))
   })
 })
@@ -351,7 +365,7 @@ function addLinks(links: string[]): ImportResult {
     const received = servers.filter(isWarp)
     s.servers.push(...servers.filter((x) => !isWarp(x)))
     if (received.length) {
-      // Received WARP configs live under the Free WARP card, like the ones Bridge finds itself.
+      // Received WARP configs live under the Free WARP card, like the ones Bulldozer finds itself.
       let at = s.servers.findIndex((x) => isWarp(x) && !isWarpConfig(x))
       if (at < 0) s.servers.unshift(newWarpServer()), (at = 0)
       s.servers.splice(at + 1, 0, ...received)
@@ -550,7 +564,7 @@ function lowestLatency(servers: ServerProfile[], exclude?: string): ServerProfil
   return servers.filter((s) => s.id !== exclude && s.latency !== undefined && s.latency >= 0).sort((a, b) => a.latency! - b.latency!)[0]
 }
 
-/** The ways in that come with Bridge, which have no address to ping and are never Auto's choice. */
+/** The ways in that come with Bulldozer, which have no address to ping and are never Auto's choice. */
 const isBuiltIn = (s: ServerProfile) => isWarp(s) || isFirefox(s) || isWay(s)
 const ownServers = () => store.state.servers.filter((s) => !s.publicConfig)
 const publicServers = () => store.state.servers.filter((s) => s.publicConfig)
@@ -595,7 +609,7 @@ const WAY_FAILOVER_AFTER_MS = 22_000
 let failingSince = 0
 let lastCheckAt = 0
 let failingOver = false
-// Free WARP without Auto: after the same two failed checks, Bridge connects it again (a new tunnel,
+// Free WARP without Auto: after the same two failed checks, Bulldozer connects it again (a new tunnel,
 // and Psiphon again inside it), since a WARP tunnel the network dropped doesn't always come back by
 // itself. When that keeps failing, it waits longer before each next try.
 const WARP_RECOVERY_WAIT_MS = [0, 60_000, 120_000, 300_000, 600_000]
@@ -607,7 +621,7 @@ function recoverTunnel(name: string): void {
   failingOver = true
   warpRecoveries++
   warpRecoveredAt = Date.now()
-  core.log(`${name} stopped carrying traffic, so Bridge connects it again${warpRecoveries > 1 ? ` (try ${warpRecoveries})` : ''}`, 'warn')
+  core.log(`${name} stopped carrying traffic, so Bulldozer connects it again${warpRecoveries > 1 ? ` (try ${warpRecoveries})` : ''}`, 'warn')
   if (core.status.warp) core.markDeadWarpName()
   core.relayDied()
   void connect()
@@ -627,7 +641,7 @@ async function leaveSlowPublic(current: ServerProfile, slow: { why: string; ms: 
   // The user may have picked something else, or disconnected, meanwhile.
   if (core.status.state !== 'running' || core.status.serverId !== current.id || store.state.selectedServerId !== current.id) return
   const best = bestPublic(current.id)
-  if (!best || best.latency! > slow.ms / 2) return core.log('No other public config is clearly better now, so Bridge stays on this one')
+  if (!best || best.latency! > slow.ms / 2) return core.log('No other public config is clearly better now, so Bulldozer stays on this one')
   // Not by reconnecting: one that can't be switched to at once isn't worth an interruption.
   if (!(await core.switchServer(best).catch(() => false))) return
   store.update((st) => (st.selectedServerId = best.id))
@@ -644,10 +658,10 @@ const NETWORK_CHANGED_FAILOVER_MS = 5_000
 /** How long after a network change or waking the short wait applies. */
 const NETWORK_CHANGED_WINDOW_MS = 45_000
 let networkChangedAt = 0
-/** The computer's own network addresses (not Bridge's adapter), to see when it moves to another network. */
+/** The computer's own network addresses (not Bulldozer's adapter), to see when it moves to another network. */
 function networkSignature(): string {
   return Object.entries(networkInterfaces())
-    .filter(([name]) => !/^(Bridge|tun|utun|wintun|sing|wg|lo)|vEthernet|VMware|VirtualBox|Hyper-V|Tailscale|ZeroTier|Npcap|Loopback|Bluetooth|docker|WSL/i.test(name))
+    .filter(([name]) => !/^(Bulldozer|Bridge|tun|utun|wintun|sing|wg|lo)|vEthernet|VMware|VirtualBox|Hyper-V|Tailscale|ZeroTier|Npcap|Loopback|Bluetooth|docker|WSL/i.test(name))
     .flatMap(([, list]) => (list ?? []).filter((a) => !a.internal && a.family === 'IPv4' && !a.address.startsWith('169.254.')).map((a) => a.address))
     .sort()
     .join(',')
@@ -657,7 +671,7 @@ function networkChanged(why: string): void {
   networkChangedAt = Date.now()
   core.networkChanged()
   if (core.status.state !== 'running') return
-  core.log(`${why}: if the connection stops answering now, Bridge connects again within ${NETWORK_CHANGED_FAILOVER_MS / 1000} s`)
+  core.log(`${why}: if the connection stops answering now, Bulldozer connects again within ${NETWORK_CHANGED_FAILOVER_MS / 1000} s`)
   // Answers cached on the old network may point where this one can't reach.
   void flushDns()
 }
@@ -765,7 +779,7 @@ core.onWarpPeer = (id, peer, method) => {
 // ---------- updates ----------
 
 const UPDATE_CHECK_EVERY_MS = 6 * 3600_000
-const RELEASES_PAGE = 'https://github.com/m4hdisa/Bridge-app/releases/latest'
+const RELEASES_PAGE = 'https://github.com/esbtc/Bridge-app/releases/latest'
 let update: UpdateStatus = { state: 'idle', current: app.getVersion() }
 
 function setUpdate(u: UpdateStatus): void {
@@ -775,7 +789,7 @@ function setUpdate(u: UpdateStatus): void {
 
 /**
  * Asks a site on this network itself, then through the VPN when connected. `open`: the user waits for it, so
- * when neither answers Bridge also opens a way only for this.
+ * when neither answers Bulldozer also opens a way only for this.
  */
 async function reach<T>(what: string, open: boolean, use: (get: Fetcher, signal?: AbortSignal) => Promise<T>): Promise<T> {
   try {
@@ -790,7 +804,7 @@ async function reach<T>(what: string, open: boolean, use: (get: Fetcher, signal?
 
 /** Into `file`, going on over the next way where the last one stopped, and checked against GitHub's own hash. */
 async function downloadInstaller(r: Pick<Release, 'installerUrl' | 'size' | 'sha256'>, file: string, onProgress?: (fraction: number) => void): Promise<void> {
-  await reach('Bridge download', true, (get, signal) => downloadTo(r.installerUrl!, file, get, { size: r.size, sha256: r.sha256, signal, onProgress }))
+  await reach('Bulldozer download', true, (get, signal) => downloadTo(r.installerUrl!, file, get, { size: r.size, sha256: r.sha256, signal, onProgress }))
 }
 
 /** Background checks stay quiet on failure (no internet, GitHub blocked); the UI check shows the error. */
@@ -800,7 +814,7 @@ async function checkUpdate(quiet: boolean): Promise<void> {
   setUpdate({ ...update, state: 'checking', error: undefined })
   try {
     const result = await reach('Update check', !quiet, (get) => withTime(checkForUpdate(get), 15_000))
-    if (result.update && result.update.version !== before.update?.version) core.log(`Bridge ${result.update.version} is available (this is ${result.current})`)
+    if (result.update && result.update.version !== before.update?.version) core.log(`Bulldozer ${result.update.version} is available (this is ${result.current})`)
     setUpdate(result)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
@@ -817,7 +831,7 @@ async function installUpdate(): Promise<void> {
     return
   }
   setUpdate({ ...update, state: 'downloading', progress: 0, error: undefined })
-  const file = join(app.getPath('temp'), `Bridge-Setup-${u.version}.exe`)
+  const file = join(app.getPath('temp'), `Bulldozer-Setup-${u.version}.exe`)
   let shown = 0
   try {
     await downloadInstaller(u, file, (p) => {
@@ -830,7 +844,7 @@ async function installUpdate(): Promise<void> {
     throw new Error(`Update download failed: ${msg}`)
   }
   setUpdate({ ...update, state: 'installing', progress: 1 })
-  core.log(`Installing Bridge ${u.version}; Bridge restarts when it's done`)
+  core.log(`Installing Bulldozer ${u.version}; Bulldozer restarts when it's done`)
   await core.stop()
   runInstaller(file)
   quitting = true
@@ -858,7 +872,7 @@ async function refreshBridges(): Promise<void> {
 
 /** Brings every way in up to date while the internet is open. One part that fails doesn't hold up the others. */
 async function prepare(): Promise<PrepareInfo> {
-  if (preparing) throw new Error('Bridge is already preparing')
+  if (preparing) throw new Error('Bulldozer is already preparing')
   const step = async (name: NonNullable<AppState['preparing']>, work: () => Promise<unknown>) => {
     setPreparing(name)
     await work().catch((e) => core.log(`Preparing (${name}): ${e instanceof Error ? e.message : e}`, 'warn'))
@@ -885,14 +899,14 @@ async function prepare(): Promise<PrepareInfo> {
   return prepareInfo()
 }
 
-const KIT_MINE = 'Bridge - برای خودم (خصوصی).bridgekit'
-const KIT_FRIENDS = 'Bridge - برای دوستان.bridgekit'
+const KIT_MINE = 'Bulldozer - برای خودم (خصوصی).bulldozerkit'
+const KIT_FRIENDS = 'Bulldozer - برای دوستان.bulldozerkit'
 
 function makeKit(who: Kit['for']): Kit {
   const mine = who === 'me'
   const own = ownServers().filter((s) => !s.way && !isFirefox(s) && (!isWarp(s) || isWarpConfig(s)))
   return {
-    bridgeKit: 1,
+    bulldozerKit: 1,
     version: app.getVersion(),
     madeAt: Date.now(),
     for: who,
@@ -906,7 +920,7 @@ function makeKit(who: Kit['for']): Kit {
 }
 
 async function saveKit(): Promise<{ folder: string; installer: boolean } | undefined> {
-  if (preparing) throw new Error('Bridge is already preparing')
+  if (preparing) throw new Error('Bulldozer is already preparing')
   const fa = store.state.settings.language === 'fa'
   const r = await dialog.showOpenDialog(win!, { title: fa ? 'پوشه‌ای که بسته در آن ذخیره شود (مثلاً فلش)' : 'Where to save the kit (a USB stick, for example)', properties: ['openDirectory', 'createDirectory'] })
   if (r.canceled || !r.filePaths[0]) return undefined
@@ -919,12 +933,12 @@ async function saveKit(): Promise<{ folder: string; installer: boolean } | undef
   try {
     const latest = await reach('Installer for the kit', true, (get) => withTime(latestRelease(get), 15_000))
     if (latest.installerUrl) {
-      const name = `Bridge Setup ${latest.version}.exe`
+      const name = `Bulldozer Setup ${latest.version}.exe`
       await downloadInstaller(latest, join(folder, name))
       installer = name
     }
   } catch (e) {
-    core.log(`The kit is saved, but without Bridge's installer: ${e instanceof Error ? e.message : e}`, 'warn')
+    core.log(`The kit is saved, but without Bulldozer's installer: ${e instanceof Error ? e.message : e}`, 'warn')
   } finally {
     setPreparing(undefined)
   }
@@ -965,7 +979,7 @@ function importKit(text: string): KitResult {
 
 // ---------- connect ----------
 
-/** What is left of cleaning up after a previous run when Bridge starts (see app.whenReady). */
+/** What is left of cleaning up after a previous run when Bulldozer starts (see app.whenReady). */
 let startupCleanup: Promise<void> = Promise.resolve()
 
 async function connect(): Promise<void> {
@@ -1188,7 +1202,7 @@ async function selectWay(hops: Hop[], relay?: Relay, chain = hops.length > 1): P
   if (!unchanged) await connectToPicked()
 }
 
-/** A hop from the window, with nothing in it that Bridge doesn't know. */
+/** A hop from the window, with nothing in it that Bulldozer doesn't know. */
 function cleanHop(h: Hop): Hop {
   const location = /^[A-Za-z0-9_-]{1,32}$/.test(String(h?.location ?? '')) ? String(h.location) : undefined
   return { kind: h?.kind, location, serverId: h?.kind === 'server' ? String(h.serverId ?? '') : undefined }
@@ -1252,9 +1266,9 @@ handle('getPrepareInfo', () => prepareInfo())
 handle('prepare', () => prepare())
 handle('saveKit', () => saveKit())
 handle('openKit', async () => {
-  const r = await dialog.showOpenDialog(win!, { title: 'Bridge', filters: [{ name: 'Bridge kit', extensions: ['bridgekit'] }], properties: ['openFile'] })
+  const r = await dialog.showOpenDialog(win!, { title: 'Bulldozer', filters: [{ name: 'Bulldozer kit', extensions: ['bulldozerkit', 'bridgekit'] }], properties: ['openFile'] })
   if (r.canceled || !r.filePaths[0]) return undefined
-  if (statSync(r.filePaths[0]).size > KIT_MAX_BYTES) throw new Error("This isn't a Bridge kit")
+  if (statSync(r.filePaths[0]).size > KIT_MAX_BYTES) throw new Error("This isn't a Bulldozer kit")
   return importKit(readFileSync(r.filePaths[0], 'utf8'))
 })
 handle('findDns', (near: boolean) => core.own.findDns(!!near, (f) => send('dnsFound', f)))
@@ -1293,9 +1307,9 @@ handle('protonSignOut', async () => {
   if (entry && core.status.serverId === entry.id && core.status.state !== 'stopped') await core.stop()
   core.proton.signOut()
 })
-handle('getTorBridges', () => ({ own: core.free.ownBridges }))
-handle('setTorBridges', (text: string) => ({ own: core.free.setOwnBridges(String(text ?? '')) }))
-handle('testTorBridges', async () => {
+handle('getTorBulldozers', () => ({ own: core.free.ownBridges }))
+handle('setTorBulldozers', (text: string) => ({ own: core.free.setOwnBridges(String(text ?? '')) }))
+handle('testTorBulldozers', async () => {
   const answered = await core.free.testBridges()
   return { own: core.free.ownBridges, answered }
 })
@@ -1308,7 +1322,7 @@ handle('testWays', async () => {
   // Proton VPN, likewise, only for someone signed in to it with their own account; and only by itself.
   const test = await core.testWays(waysToTest(firefox, core.proton.installed && !!core.proton.user), (t) => send('wayTest', t))
   const best = test.best === undefined ? undefined : test.tries[test.best]
-  // Not when Bridge was told to connect meanwhile: that choice stays.
+  // Not when Bulldozer was told to connect meanwhile: that choice stays.
   if (best && core.status.state === 'stopped') await useHops(best.hops)
   return test
 })
@@ -1528,7 +1542,7 @@ function createWindow(): void {
     height: 700,
     minWidth: 860,
     minHeight: 560,
-    title: 'Bridge',
+    title: 'Bulldozer',
     icon: iconPath(),
     autoHideMenuBar: true,
     show: false,
@@ -1562,10 +1576,10 @@ function updateTray(): void {
   const running = core.status.state === 'running'
   const server = store.state.servers.find((s) => s.id === store.state.selectedServerId)
   const fa = store.state.settings.language === 'fa'
-  tray.setToolTip(running ? (fa ? `Bridge: وصل (${server?.name ?? ''})` : `Bridge: connected (${server?.name ?? ''})`) : fa ? 'Bridge: قطع' : 'Bridge: disconnected')
+  tray.setToolTip(running ? (fa ? `Bulldozer: وصل (${server?.name ?? ''})` : `Bulldozer: connected (${server?.name ?? ''})`) : fa ? 'Bulldozer: قطع' : 'Bulldozer: disconnected')
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: fa ? 'باز کردن Bridge' : 'Open Bridge', click: showWindow },
+      { label: fa ? 'باز کردن Bulldozer' : 'Open Bulldozer', click: showWindow },
       { type: 'separator' },
       running
         ? { label: fa ? 'قطع اتصال' : 'Disconnect', click: () => void core.stop() }
@@ -1599,7 +1613,7 @@ app.whenReady().then(async () => {
   })()
   // Engines left running go before the window opens: anything the user starts there could start one of them.
   const leftover = await stopLeftoverEngines(engines).catch(() => 0)
-  if (leftover) core.log(`Stopped ${leftover} engine program(s) a previous run of Bridge left running`, 'warn')
+  if (leftover) core.log(`Stopped ${leftover} engine program(s) a previous run of Bulldozer left running`, 'warn')
   createWindow()
   tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }))
   tray.on('click', showWindow)
@@ -1609,10 +1623,10 @@ app.whenReady().then(async () => {
   // user pressing Update or Test.
   setTimeout(() => void refreshDueSubscriptions().then(() => autoPing('startup')), 10_000)
   setInterval(() => void refreshDueSubscriptions().then(() => autoPing('every 10 minutes')), AUTO_PING_EVERY_MS)
-  // Look for a new Bridge shortly after start and then a few times a day.
+  // Look for a new Bulldozer shortly after start and then a few times a day.
   setTimeout(() => void checkUpdate(true), 20_000)
   setInterval(() => void checkUpdate(true), UPDATE_CHECK_EVERY_MS)
-  // Bridges for Iran, kept for the day their own site doesn't open.
+  // Bulldozers for Iran, kept for the day their own site doesn't open.
   setTimeout(() => void refreshBridges(), 60_000)
   setInterval(() => void refreshBridges(), UPDATE_CHECK_EVERY_MS)
 })
@@ -1621,7 +1635,7 @@ app.on('before-quit', (e) => {
   quitting = true
   discord.dispose()
   void core.firefox.quit()
-  // A sign-in still going ends with Bridge: its program and its way in.
+  // A sign-in still going ends with Bulldozer: its program and its way in.
   core.proton.cancel()
   if (core.status.state !== 'stopped') {
     e.preventDefault()

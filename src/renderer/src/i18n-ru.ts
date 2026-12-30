@@ -7,7 +7,7 @@ export const ru: Record<string, string> = {
   Apps: 'Приложения',
   Logs: 'Журнал',
   Settings: 'Настройки',
-  Bridge: 'Bridge',
+  Bulldozer: 'Bulldozer',
   'Loading…': 'Загрузка…',
   'Collapse sidebar': 'Свернуть боковую панель',
   'Expand sidebar': 'Развернуть боковую панель',
@@ -21,10 +21,10 @@ export const ru: Record<string, string> = {
   'Free servers shared online, tested on your network.': 'Бесплатные серверы из открытого доступа, проверенные в вашей сети.',
 
   // Servers: the free ways, the advanced connection and the full test
-  'Pick how Bridge connects: a free way, one tunnel inside another, or a server of your own.': 'Выберите, как подключается Bridge: бесплатный способ, туннель внутри туннеля или собственный сервер.',
+  'Pick how Bulldozer connects: a free way, one tunnel inside another, or a server of your own.': 'Выберите, как подключается Bulldozer: бесплатный способ, туннель внутри туннеля или собственный сервер.',
   'For another country, use Psiphon, Opera or VeePN.': 'Чтобы выйти в другой стране, используйте Psiphon, Opera или VeePN.',
   'Made to get around filtering, with the country of your choice. No account.': 'Создан для обхода блокировок, со страной на ваш выбор. Без аккаунта.',
-  "On networks where Psiphon doesn't answer by itself, Bridge reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time.": 'В сетях, где Psiphon сам не отвечает, Bridge подключается к нему через WARP, Opera, VeePN или Tor. Ваш трафик проходит через сеть Psiphon. Не создано и не одобрено Psiphon, который может в любой момент это прекратить.',
+  "On networks where Psiphon doesn't answer by itself, Bulldozer reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time.": 'В сетях, где Psiphon сам не отвечает, Bulldozer подключается к нему через WARP, Opera, VeePN или Tor. Ваш трафик проходит через сеть Psiphon. Не создано и не одобрено Psiphon, который может в любой момент это прекратить.',
   "Calls and games that need UDP don't work.": 'Звонки и игры, которым нужен UDP, не работают.',
   'Getting the locations…': 'Получение локаций…',
   'Copied {text}': 'Скопировано: {text}',
@@ -70,25 +70,25 @@ export const ru: Record<string, string> = {
   "VeePN's free locations. No account.": 'Бесплатные локации VeePN. Без аккаунта.',
   'Private and hard to block, but slower.': 'Приватный и трудно блокируемый, но медленнее.',
   "Lantern's own free network, 512 MB a day. No account.": 'Собственная бесплатная сеть Lantern, 512 МБ в день. Без аккаунта.',
-  "Bridge runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern.":
-    'Bridge запускает открытое ядро клиента Lantern (radiance, GPL-3.0) без изменений; Lantern получает свои серверы собственными способами обхода блокировок. Работает только на вашем собственном интернете, а не внутри другого туннеля. Lantern даёт каждому устройству 512 МБ в день бесплатно; когда лимит закончится, выберите другой способ до его обновления. Не создано и не одобрено Lantern.',
+  "Bulldozer runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern.":
+    'Bulldozer запускает открытое ядро клиента Lantern (radiance, GPL-3.0) без изменений; Lantern получает свои серверы собственными способами обхода блокировок. Работает только на вашем собственном интернете, а не внутри другого туннеля. Lantern даёт каждому устройству 512 МБ в день бесплатно; когда лимит закончится, выберите другой способ до его обновления. Не создано и не одобрено Lantern.',
   'Connecting to Lantern': 'Подключение к Lantern',
   'Servers that volunteers around the world lend for free, mostly in Japan and Korea. No account; calls and games work too.':
     'Серверы, которые волонтёры по всему миру предоставляют бесплатно, в основном в Японии и Корее. Без аккаунта; звонки и игры тоже работают.',
-  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bridge tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
-    'VPN Gate — исследовательский проект Университета Цукубы в Японии: волонтёры запускают его серверы на своём интернете. Bridge пробует сразу несколько, оставляет самый быстрый и переходит к следующему, если один перестаёт работать; внутри другого туннеля использует те, что работают по TCP. Каждый сервер принадлежит волонтёру, который может записывать, кто и когда подключался: не используйте его для чего-то личного. Не создано и не одобрено проектом VPN Gate.',
-  "Bridge signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time.":
-    'Bridge входит как гость, как это делает браузер Opera, пробует все серверы и оставляет самый быстрый; если один сбоит, его заменяет следующий. Если вход в Opera заблокирован в вашей сети, Bridge входит через Tor. Не создано и не одобрено Opera, которая может в любой момент это прекратить.',
-  "The free locations of VeePN's browser extension. Bridge tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time.":
-    'Бесплатные локации браузерного расширения VeePN. Bridge пробует все серверы и оставляет самый быстрый. Если вход в VeePN заблокирован в вашей сети, Bridge входит через Tor. Не создано и не одобрено VeePN, который может в любой момент это прекратить.',
-  'Traffic passes three relays, so no single one knows both you and the site. Bridge tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.':
-    'Трафик проходит через три узла, поэтому ни один из них не знает одновременно и вас, и сайт. Bridge параллельно пробует Tor напрямую, через проверенные мосты и через snowflake и оставляет первый способ, который пропускает трафик; в следующий раз начинает с него. Некоторые сайты отказывают пользователям Tor или задают им дополнительные вопросы. Не одобрено Tor Project.',
+  "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bulldozer tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project.":
+    'VPN Gate — исследовательский проект Университета Цукубы в Японии: волонтёры запускают его серверы на своём интернете. Bulldozer пробует сразу несколько, оставляет самый быстрый и переходит к следующему, если один перестаёт работать; внутри другого туннеля использует те, что работают по TCP. Каждый сервер принадлежит волонтёру, который может записывать, кто и когда подключался: не используйте его для чего-то личного. Не создано и не одобрено проектом VPN Gate.',
+  "Bulldozer signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time.":
+    'Bulldozer входит как гость, как это делает браузер Opera, пробует все серверы и оставляет самый быстрый; если один сбоит, его заменяет следующий. Если вход в Opera заблокирован в вашей сети, Bulldozer входит через Tor. Не создано и не одобрено Opera, которая может в любой момент это прекратить.',
+  "The free locations of VeePN's browser extension. Bulldozer tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time.":
+    'Бесплатные локации браузерного расширения VeePN. Bulldozer пробует все серверы и оставляет самый быстрый. Если вход в VeePN заблокирован в вашей сети, Bulldozer входит через Tor. Не создано и не одобрено VeePN, который может в любой момент это прекратить.',
+  'Traffic passes three relays, so no single one knows both you and the site. Bulldozer tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.':
+    'Трафик проходит через три узла, поэтому ни один из них не знает одновременно и вас, и сайт. Bulldozer параллельно пробует Tor напрямую, через проверенные мосты и через snowflake и оставляет первый способ, который пропускает трафик; в следующий раз начинает с него. Некоторые сайты отказывают пользователям Tor или задают им дополнительные вопросы. Не одобрено Tor Project.',
   'Tor bridges': 'Мосты Tor',
   'Leave this empty to use the ones the Tor Project suggests for Iran. Your own go one per line.': 'Оставьте пустым, чтобы использовать мосты, которые Tor Project рекомендует для Ирана. Свои мосты — по одному на строку.',
   Save: 'Сохранить',
   'Test bridges': 'Проверить мосты',
   '{n} bridge(s) saved': 'Сохранено мостов: {n}',
-  'Bridge uses the suggested bridges': 'Bridge использует рекомендуемые мосты',
+  'Bulldozer uses the suggested bridges': 'Bulldozer использует рекомендуемые мосты',
   'No bridge answered on this network. Tor still tries its other ways.': 'В этой сети не ответил ни один мост. Tor всё равно попробует другие способы.',
   Europe: 'Европа',
   Americas: 'Америка',
@@ -121,7 +121,7 @@ export const ru: Record<string, string> = {
   'Full test': 'Полный тест',
   'Disconnect first: the test opens each way on your own internet.': 'Сначала отключитесь: тест открывает каждый способ на вашем собственном интернете.',
   'Disconnect first: the full test opens each way on your own internet': 'Сначала отключитесь: полный тест открывает каждый способ на вашем собственном интернете',
-  'Bridge is already running another test': 'Bridge уже выполняет другой тест',
+  'Bulldozer is already running another test': 'Bulldozer уже выполняет другой тест',
   'Opening the best one again, to be sure…': 'Ещё раз открываем лучший способ для надёжности…',
   'Testing: {n} of {total} done': 'Тестирование: выполнено {n} из {total}',
   'Last test {when}. Best: {name}': 'Последний тест {when}. Лучший: {name}',
@@ -166,9 +166,9 @@ export const ru: Record<string, string> = {
   "What's new": 'Что нового',
   'Install and restart': 'Установить и перезапустить',
   'Install update': 'Установить обновление',
-  'Installing, Bridge will reopen…': 'Установка, Bridge откроется заново…',
-  'Updating to Bridge {version}… {pct}%': 'Обновление до Bridge {version}… {pct}%',
-  'Bridge {version} is available: install and restart': 'Доступен Bridge {version}: установить и перезапустить',
+  'Installing, Bulldozer will reopen…': 'Установка, Bulldozer откроется заново…',
+  'Updating to Bulldozer {version}… {pct}%': 'Обновление до Bulldozer {version}… {pct}%',
+  'Bulldozer {version} is available: install and restart': 'Доступен Bulldozer {version}: установить и перезапустить',
   Close: 'Закрыть',
 
   // Connection status
@@ -217,7 +217,7 @@ export const ru: Record<string, string> = {
   'Sets the Windows proxy; browsers and apps that respect it use the VPN. No admin rights needed.': 'Настраивает прокси Windows; браузеры и приложения, которые его учитывают, используют VPN. Права администратора не нужны.',
   'Only runs a local SOCKS5 / HTTP proxy. Nothing on the system changes; point apps at it yourself. No admin rights needed.': 'Только запускает локальный прокси SOCKS5 / HTTP. В системе ничего не меняется; направьте приложения на него сами. Права администратора не нужны.',
   '{mode} needs administrator rights': 'Для режима {mode} нужны права администратора',
-  'Bridge creates a network adapter in this mode. Restart Bridge as administrator, or switch to System Proxy / Proxy only.': 'В этом режиме Bridge создаёт сетевой адаптер. Перезапустите Bridge от имени администратора или переключитесь на «Системный прокси» / «Только прокси».',
+  'Bulldozer creates a network adapter in this mode. Restart Bulldozer as administrator, or switch to System Proxy / Proxy only.': 'В этом режиме Bulldozer создаёт сетевой адаптер. Перезапустите Bulldozer от имени администратора или переключитесь на «Системный прокси» / «Только прокси».',
   'Restart as admin': 'Перезапустить от администратора',
 
   // Dashboard controls
@@ -238,17 +238,17 @@ export const ru: Record<string, string> = {
   'Local SOCKS5 / HTTP proxy': 'Локальный прокси SOCKS5 / HTTP',
   'Copy address': 'Копировать адрес',
   'Another VPN or game tool is active': 'Активен другой VPN или игровой инструмент',
-  '{tools}. Bridge keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.':
-    '{tools}. Bridge держит свой трафик на реальном адаптере. Приложения, которые должен передавать этот инструмент (например, Discord для EZConnect), переключите на «Другой VPN» на странице «Приложения».',
+  '{tools}. Bulldozer keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.':
+    '{tools}. Bulldozer держит свой трафик на реальном адаптере. Приложения, которые должен передавать этот инструмент (например, Discord для EZConnect), переключите на «Другой VPN» на странице «Приложения».',
 
-  'Bridge\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bridge reconnects.': 'Настройки Bridge по умолчанию могут мешать таким инструментам. Если что-то работает неправильно, включите совместимые настройки; Bridge переподключится.',
+  'Bulldozer\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bulldozer reconnects.': 'Настройки Bulldozer по умолчанию могут мешать таким инструментам. Если что-то работает неправильно, включите совместимые настройки; Bulldozer переподключится.',
   'Use compatible settings': 'Совместимые настройки',
 
   // Connection health
   'Connection health': 'Состояние подключения',
   'A real request every second through the VPN, and every few seconds around it.': 'Реальный запрос каждую секунду через VPN и каждые несколько секунд в обход него.',
   'Live': 'В реальном времени',
-  'Bridge is now looking for server names that get through on your network, and connects again when it finds one.': 'Bridge ищет имена серверов, которые проходят в вашей сети, и переподключится, когда найдёт подходящее.',
+  'Bulldozer is now looking for server names that get through on your network, and connects again when it finds one.': 'Bulldozer ищет имена серверов, которые проходят в вашей сети, и переподключится, когда найдёт подходящее.',
   Paused: 'Приостановлено',
   'Checking…': 'Проверка…',
   'Check now': 'Проверить сейчас',
@@ -283,8 +283,8 @@ export const ru: Record<string, string> = {
   'VPN + Direct': 'VPN + напрямую',
 
   // Servers
-  'Subscriptions and configs. The highlighted server is the one Bridge connects to.': 'Подписки и конфиги. Выделенный сервер — тот, к которому подключается Bridge.',
-  'Auto is on: Bridge uses the server with the best ping (highlighted). Picking a server here turns Auto off.': 'Включён режим «Авто»: Bridge использует сервер с лучшим пингом (выделен). Если выбрать сервер здесь, «Авто» отключится.',
+  'Subscriptions and configs. The highlighted server is the one Bulldozer connects to.': 'Подписки и конфиги. Выделенный сервер — тот, к которому подключается Bulldozer.',
+  'Auto is on: Bulldozer uses the server with the best ping (highlighted). Picking a server here turns Auto off.': 'Включён режим «Авто»: Bulldozer использует сервер с лучшим пингом (выделен). Если выбрать сервер здесь, «Авто» отключится.',
   'Test all': 'Проверить все',
   'Testing…': 'Проверка…',
   Testing: 'Проверка',
@@ -365,7 +365,7 @@ export const ru: Record<string, string> = {
   Name: 'Название',
   '(optional, taken from the panel otherwise)': '(необязательно, иначе берётся из панели)',
   'https://…': 'https://…',
-  'Bridge downloads it now and keeps it up to date automatically.': 'Bridge загрузит её сейчас и будет обновлять автоматически.',
+  'Bulldozer downloads it now and keeps it up to date automatically.': 'Bulldozer загрузит её сейчас и будет обновлять автоматически.',
   Cancel: 'Отмена',
   Add: 'Добавить',
   'Adding…': 'Добавление…',
@@ -391,8 +391,8 @@ export const ru: Record<string, string> = {
   'Found a way. Giving HTTP/3 and WireGuard, the fastest, a few seconds': 'Путь найден. Даём несколько секунд самым быстрым — HTTP/3 и WireGuard',
   'No way through yet; trying WireGuard': 'Пути пока нет; пробуем WireGuard',
   'HTTP/3 over IPv6': 'HTTP/3 по IPv6',
-  "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bridge couldn't find one by itself": 'Этот адрес — веб-страница, а не подписка. Если это панель, скопируйте ссылку на подписку внутри неё; Bridge не смог найти её сам',
-  "This subscription only has WireGuard (WARP) configs, which Bridge doesn't import. Use Bridge's Free WARP instead": 'В этой подписке только конфиги WireGuard (WARP), которые Bridge не импортирует. Используйте вместо них бесплатный WARP в Bridge',
+  "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bulldozer couldn't find one by itself": 'Этот адрес — веб-страница, а не подписка. Если это панель, скопируйте ссылку на подписку внутри неё; Bulldozer не смог найти её сам',
+  "This subscription only has WireGuard (WARP) configs, which Bulldozer doesn't import. Use Bulldozer's Free WARP instead": 'В этой подписке только конфиги WireGuard (WARP), которые Bulldozer не импортирует. Используйте вместо них бесплатный WARP в Bulldozer',
   'WARP + Psiphon': 'WARP + Psiphon',
   'Exit country': 'Страна выхода',
   'Any country': 'Любая страна',
@@ -428,7 +428,7 @@ export const ru: Record<string, string> = {
   'full speed, HTTP/3': 'полная скорость, HTTP/3',
   'Only the start of the connection goes through Psiphon in this country; then the tunnel moves to your own internet, so it runs at full speed while the exit stays there. Needs UDP (HTTP/3), and connecting can take up to three minutes.':
     'Через Psiphon в этой стране идёт только начало подключения; затем туннель переходит на ваш собственный интернет, поэтому работает на полной скорости, а выход остаётся там. Нужен UDP (HTTP/3), подключение может занять до трёх минут.',
-  "If it doesn't get through on your network at the time, Bridge connects with Fastest instead.": 'Если в вашей сети в этот момент не пройдёт, Bridge подключится способом «Самый быстрый».',
+  "If it doesn't get through on your network at the time, Bulldozer connects with Fastest instead.": 'Если в вашей сети в этот момент не пройдёт, Bulldozer подключится способом «Самый быстрый».',
   'Starting Psiphon in {country} for the handshake (up to three minutes)': 'Запуск Psiphon в стране {country} для установки связи (до трёх минут)',
   'Connecting with Fastest instead': 'Подключаемся способом «Самый быстрый»',
   'Connecting with an exit in {country} at full speed': 'Подключение с выходом в стране {country} на полной скорости',
@@ -442,8 +442,8 @@ export const ru: Record<string, string> = {
   'WARP+ key removed': 'Ключ WARP+ удалён',
   'Free WARP is using your WARP+ key on this account. Saved configs from before need Find again only if they stop connecting. Removing the key frees its place among your five devices.':
     'Бесплатный WARP использует ваш ключ WARP+ в этом аккаунте. Ранее сохранённые конфиги нужно искать заново, только если они перестанут подключаться. Удаление ключа освобождает его место среди ваших пяти устройств.',
-  'Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bridge does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.':
-    'Есть подписка WARP+? В приложении 1.1.1.1 откройте «Меню», «Аккаунт», «Ключ» и скопируйте ключ сюда. Он передаётся только Cloudflare, Bridge его не хранит. Один ключ работает максимум на пяти устройствах, а ключи из генераторов или реферальных программ обычно не работают. WARP+ может быть быстрее, но не делает WARP устойчивее к блокировкам.',
+  'Have a WARP+ subscription? In the 1.1.1.1 app, open Menu, Account, Key and copy your key here. It goes only to Cloudflare and Bulldozer does not keep it. One key works on up to five devices, and keys from generators or referrals usually fail. WARP+ can be faster, but it does not make WARP harder to block.':
+    'Есть подписка WARP+? В приложении 1.1.1.1 откройте «Меню», «Аккаунт», «Ключ» и скопируйте ключ сюда. Он передаётся только Cloudflare, Bulldozer его не хранит. Один ключ работает максимум на пяти устройствах, а ключи из генераторов или реферальных программ обычно не работают. WARP+ может быть быстрее, но не делает WARP устойчивее к блокировкам.',
   "That doesn't look like a WARP+ key. It has three groups of eight letters and digits, like AAAAAAAA-BBBBBBBB-CCCCCCCC": 'Это не похоже на ключ WARP+. Он состоит из трёх групп по восемь букв и цифр, например AAAAAAAA-BBBBBBBB-CCCCCCCC',
   "This key has no WARP+ on it: Cloudflare accepted it, but its account has no WARP+ data. Every 1.1.1.1 account has a key, even a free one. Your Free WARP account hasn't changed": 'На этом ключе нет WARP+: Cloudflare его принял, но в его аккаунте нет трафика WARP+. Ключ есть у каждого аккаунта 1.1.1.1, даже бесплатного. Ваш бесплатный аккаунт WARP не изменился',
   'Public configs': 'Публичные конфиги',
@@ -454,8 +454,8 @@ export const ru: Record<string, string> = {
   'I understand, find configs': 'Я понимаю, найти конфиги',
   'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.':
     'Никто не знает, кто управляет этими серверами. Они видят ваш IP-адрес и сайты, которые вы открываете, и любой из них может принадлежать тому, кто следит за пользователями. Используйте их, чтобы выйти в интернет и для обычного сёрфинга, но не для входа в аккаунты, банкинга и всего конфиденциального.',
-  'Bridge downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.':
-    'Bridge загружает публичные списки с GitHub, проверяет около 400 конфигов в вашей сети и оставляет {n} лучших: быстрых, стабильных и открывающих заблокированные сайты. Это занимает до 5 минут и расходует до 125 МБ.',
+  'Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.':
+    'Bulldozer загружает публичные списки с GitHub, проверяет около 400 конфигов в вашей сети и оставляет {n} лучших: быстрых, стабильных и открывающих заблокированные сайты. Это занимает до 5 минут и расходует до 125 МБ.',
   'Downloading the public lists…': 'Загрузка публичных списков…',
   'The lists are blocked on this network. Downloading them through WARP…': 'Списки заблокированы в этой сети. Загружаем их через WARP…',
   'Testing {n} configs on your network…': 'Проверка {n} конфигов в вашей сети…',
@@ -494,7 +494,7 @@ export const ru: Record<string, string> = {
   'For Hamrah-e Aval (MCI) too, and faster than HTTP/2. Needs IPv6 and UDP.': 'Тоже для Hamrah-e Aval (MCI) и быстрее, чем HTTP/2. Нужны IPv6 и UDP.',
   'As fast as HTTP/3 and shows no server name. Gets through on Irancell, usually not on Hamrah-e Aval. Needs UDP.': 'Так же быстр, как HTTP/3, и не показывает имя сервера. Проходит на Irancell, обычно не на Hamrah-e Aval. Нужен UDP.',
   'Saved configs': 'Сохранённые конфиги',
-  'Disconnect to find configs: Bridge tests every way on your own network.': 'Отключитесь, чтобы искать конфиги: Bridge проверяет каждый способ в вашей собственной сети.',
+  'Disconnect to find configs: Bulldozer tests every way on your own network.': 'Отключитесь, чтобы искать конфиги: Bulldozer проверяет каждый способ в вашей собственной сети.',
   'Tests every way through your network, looks for several gateways, measures the speed of each (about 10 MB per config) and saves them fastest first. Connecting to a saved config skips the search, so it takes seconds. Got a link from someone? Copy it, then choose Add servers, Links from clipboard.':
     'Проверяет каждый способ в вашей сети, ищет несколько шлюзов, измеряет скорость каждого (около 10 МБ на конфиг) и сохраняет их, начиная с самого быстрого. Подключение к сохранённому конфигу пропускает поиск и занимает секунды. Получили ссылку от кого-то? Скопируйте её и выберите «Добавить серверы», «Ссылки из буфера обмена».',
   'Find configs': 'Найти конфиги',
@@ -513,19 +513,19 @@ export const ru: Record<string, string> = {
   'System Proxy mode': 'Режим «Системный прокси»',
   'Proxy only mode': 'Режим «Только прокси»',
   'Install the Per-App driver': 'Установите драйвер Per-App',
-  'Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with Bridge, so nothing is downloaded and no other app is installed; Windows asks for permission once.':
-    'Без него Per-App пропускает все приложения через VPN-адаптер, поэтому подключение или отключение может обрывать игры и другие приложения, не идущие через VPN. Драйвер (Windows Packet Filter) входит в состав Bridge, поэтому ничего не загружается и никакие другие приложения не устанавливаются; Windows один раз попросит разрешение.',
+  'Without it, Per-App passes every app through the VPN adapter, so connecting or disconnecting can cut games and other apps that are not on the VPN. The driver (Windows Packet Filter) comes with Bulldozer, so nothing is downloaded and no other app is installed; Windows asks for permission once.':
+    'Без него Per-App пропускает все приложения через VPN-адаптер, поэтому подключение или отключение может обрывать игры и другие приложения, не идущие через VPN. Драйвер (Windows Packet Filter) входит в состав Bulldozer, поэтому ничего не загружается и никакие другие приложения не устанавливаются; Windows один раз попросит разрешение.',
   'Install driver': 'Установить драйвер',
   'Installing…': 'Установка…',
   'The driver is not installed. Try again, or see Logs.': 'Драйвер не установлен. Попробуйте снова или загляните в журнал.',
   'Per-App driver installed. It is used from the next connection.': 'Драйвер Per-App установлен. Он будет использоваться со следующего подключения.',
   'Every app uses the VPN, except the ones set to Direct, Other VPN or Block here.': 'Все приложения используют VPN, кроме тех, для которых здесь выбрано «Напрямую», «Другой VPN» или «Блокировать».',
   'Rules apply to apps that use the Windows proxy. Switch to Per-App on the Dashboard for full per-app control.': 'Правила действуют для приложений, использующих прокси Windows. Для полного контроля переключитесь на Per-App на панели.',
-  'Rules apply to apps you point at Bridge’s local proxy. Switch to Per-App for full per-app control.': 'Правила действуют для приложений, направленных на локальный прокси Bridge. Для полного контроля переключитесь на Per-App.',
-  'Through Bridge’s VPN server': 'Через VPN-сервер Bridge',
+  'Rules apply to apps you point at Bulldozer’s local proxy. Switch to Per-App for full per-app control.': 'Правила действуют для приложений, направленных на локальный прокси Bulldozer. Для полного контроля переключитесь на Per-App.',
+  'Through Bulldozer’s VPN server': 'Через VPN-сервер Bulldozer',
   'Your normal internet (Wi-Fi / Ethernet)': 'Ваш обычный интернет (Wi-Fi / Ethernet)',
   'Other VPN': 'Другой VPN',
-  'Handed to another VPN / game tool running next to Bridge (e.g. EZConnect)': 'Передаётся другому VPN / игровому инструменту, работающему рядом с Bridge (например, EZConnect)',
+  'Handed to another VPN / game tool running next to Bulldozer (e.g. EZConnect)': 'Передаётся другому VPN / игровому инструменту, работающему рядом с Bulldozer (например, EZConnect)',
   Block: 'Блокировать',
   'No network at all': 'Без доступа к сети',
   Rules: 'Правила',
@@ -571,7 +571,7 @@ export const ru: Record<string, string> = {
   'Logs appear when you connect.': 'Записи появятся после подключения.',
 
   // Settings
-  "Changes reconnect Bridge if it's connected.": 'Если Bridge подключён, изменения вызовут переподключение.',
+  "Changes reconnect Bulldozer if it's connected.": 'Если Bulldozer подключён, изменения вызовут переподключение.',
   Language: 'Язык',
   Appearance: 'Внешний вид',
   'App language': 'Язык приложения',
@@ -593,13 +593,13 @@ export const ru: Record<string, string> = {
   "Chinese sites go directly": "Китайские сайты идут напрямую",
   ".cn domains and China's IP / domain lists skip the VPN.": "Домены .cn и китайские списки IP-адресов и доменов идут мимо VPN.",
   Discord: 'Discord',
-  'Bridge talks to the Discord app on this PC only; nothing is sent anywhere else.': 'Bridge общается только с приложением Discord на этом компьютере; больше никуда ничего не отправляется.',
+  'Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.': 'Bulldozer общается только с приложением Discord на этом компьютере; больше никуда ничего не отправляется.',
   'Show in Discord': 'Показывать в Discord',
   "While connected, your Discord profile shows the server you're on, the mode, where traffic exits (with its flag) and for how long. Your IP address isn't shown. Friends will see that you use a VPN.":
     'Пока вы подключены, в профиле Discord видно, к какому серверу вы подключены, режим, где выходит трафик (с флагом) и как долго. Ваш IP-адрес не показывается. Друзья увидят, что вы используете VPN.',
   'Keeping ping results fresh. Pick “Auto” in the server list on the Dashboard to always use the best one.': 'Поддерживает результаты пинга актуальными. Выберите «Авто» в списке серверов на панели, чтобы всегда использовать лучший.',
   'Ping servers automatically': 'Пинговать серверы автоматически',
-  'Tests every server when Bridge starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'Проверяет все серверы при запуске Bridge, после обновления подписок и каждые 10 минут. Расходует немного трафика на каждом сервере.',
+  'Tests every server when Bulldozer starts, after subscription updates and every 10 minutes. Uses a little traffic on each server.': 'Проверяет все серверы при запуске Bulldozer, после обновления подписок и каждые 10 минут. Расходует немного трафика на каждом сервере.',
   'DNS and compatibility': 'DNS и совместимость',
   'For Per-App and Full VPN. The defaults suit a PC with no other VPN or game tool open. If you use one, like EZConnect, choose Real IPs and turn Strict mode off.': 'Для Per-App и «Полного VPN». Значения по умолчанию подходят для компьютера без другого VPN или игрового инструмента. Если вы используете такой, например EZConnect, выберите «Реальные IP» и отключите строгий режим.',
   'DNS mode': 'Режим DNS',
@@ -607,11 +607,11 @@ export const ru: Record<string, string> = {
   'FakeIP (default)': 'FakeIP (по умолчанию)',
   'Real IPs (for other tools)': 'Реальные IP (для других инструментов)',
   'Strict mode': 'Строгий режим',
-  "Blocks DNS outside Bridge's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'Блокирует DNS вне адаптера Bridge, чтобы предотвратить утечки и подменённые ответы. Отключите, если открыт другой VPN или игровой инструмент.',
+  "Blocks DNS outside Bulldozer's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'Блокирует DNS вне адаптера Bulldozer, чтобы предотвратить утечки и подменённые ответы. Отключите, если открыт другой VPN или игровой инструмент.',
   'Local proxy': 'Локальный прокси',
   'For other devices on your network': 'Для других устройств в вашей сети',
   'Share with other devices': 'Раздавать другим устройствам',
-  "Phones, TVs and computers on the same modem or cable use this computer's VPN while Bridge is connected.": 'Телефоны, телевизоры и компьютеры, подключённые к тому же модему или кабелю, используют VPN этого компьютера, пока Bridge подключён.',
+  "Phones, TVs and computers on the same modem or cable use this computer's VPN while Bulldozer is connected.": 'Телефоны, телевизоры и компьютеры, подключённые к тому же модему или кабелю, используют VPN этого компьютера, пока Bulldozer подключён.',
   'Share over LAN': 'Раздавать по LAN',
   "Works in every mode. Only devices on your own network get in, and they can't reach this computer's files or your modem through it.": 'Работает в любом режиме. Подключиться могут только устройства из вашей сети, и через это они не получат доступа к файлам этого компьютера или к модему.',
   "Turn it on if people you don't know use this network. Not every device can enter one: Android's Wi-Fi settings can't.": 'Включите, если этой сетью пользуются незнакомые люди. Не на каждом устройстве можно ввести пароль: в настройках Wi-Fi Android нельзя.',
@@ -633,7 +633,7 @@ export const ru: Record<string, string> = {
   'Debug is very detailed; use it only while chasing a problem.': 'Debug очень подробный; используйте его только при поиске проблемы.',
   "Info leaves out the line for each connection apps open; Debug shows them and more. Use Debug only while chasing a problem.": 'Info не показывает строку для каждого соединения, которое открывают приложения; Debug показывает их и многое другое. Используйте Debug только при поиске проблемы.',
   'About and updates': 'О программе и обновления',
-  'Bridge looks for a new version on GitHub when it starts and a few times a day.': 'Bridge ищет новую версию на GitHub при запуске и несколько раз в день.',
+  'Bulldozer looks for a new version on GitHub when it starts and a few times a day.': 'Bulldozer ищет новую версию на GitHub при запуске и несколько раз в день.',
   'Check for updates': 'Проверить обновления',
   'Update now': 'Обновить сейчас',
   Install: 'Установить',
@@ -647,10 +647,10 @@ export const ru: Record<string, string> = {
   'Checking for updates…': 'Проверка обновлений…',
   'You have the latest version (checked {when}).': 'У вас последняя версия (проверено {when}).',
   'just now': 'только что',
-  'Bridge {version} is available. Installing closes Bridge for a moment and opens it again; your servers and settings stay.':
-    'Доступен Bridge {version}. Установка ненадолго закроет Bridge и откроет его снова; ваши серверы и настройки сохранятся.',
-  'Downloading Bridge {version}… {pct}%': 'Загрузка Bridge {version}… {pct}%',
-  'Installing; Bridge will reopen by itself.': 'Установка; Bridge откроется сам.',
+  'Bulldozer {version} is available. Installing closes Bulldozer for a moment and opens it again; your servers and settings stay.':
+    'Доступен Bulldozer {version}. Установка ненадолго закроет Bulldozer и откроет его снова; ваши серверы и настройки сохранятся.',
+  'Downloading Bulldozer {version}… {pct}%': 'Загрузка Bulldozer {version}… {pct}%',
+  'Installing; Bulldozer will reopen by itself.': 'Установка; Bulldozer откроется сам.',
   'Could not check for updates.': 'Не удалось проверить обновления.',
   'Not checked yet.': 'Ещё не проверялось.',
 
@@ -680,7 +680,7 @@ export const ru: Record<string, string> = {
   'Find MTU': 'Найти MTU',
   'Finds the largest packet your network carries. Worth trying when ping looks fine but sites hang or calls break up.': 'Находит максимальный размер пакета, который пропускает ваша сеть. Стоит попробовать, когда пинг в порядке, но сайты зависают или звонки прерываются.',
   'Largest packet on this network: {size} bytes (tested against {target}).': 'Максимальный пакет в этой сети: {size} байт (проверено на {target}).',
-  'Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bridge reconnects to apply it.': 'Ваша линия пропускает пакеты меньше обычного. Может помочь MTU адаптера {size}; запустите тест скорости до и после. Для применения Bridge переподключится.',
+  'Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bulldozer reconnects to apply it.': 'Ваша линия пропускает пакеты меньше обычного. Может помочь MTU адаптера {size}; запустите тест скорости до и после. Для применения Bulldozer переподключится.',
   'Use {size}': 'Использовать {size}',
   'Full-size packets get through, so nothing needs changing.': 'Пакеты полного размера проходят, менять ничего не нужно.',
   'The adapter MTU is set to {size}.': 'MTU адаптера установлен на {size}.',
@@ -688,7 +688,7 @@ export const ru: Record<string, string> = {
   'VPN adapter': 'VPN-адаптер',
   'For Per-App and Full VPN. Use the speed test on the Tools page to compare.': 'Для Per-App и «Полного VPN». Для сравнения используйте тест скорости на странице «Инструменты».',
   'Network stack': 'Сетевой стек',
-  'How the adapter hands traffic to Bridge. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.': 'Как адаптер передаёт трафик в Bridge. Какой быстрее, зависит от компьютера, поэтому меняйте его, только если тест скорости показывает, что адаптер снижает скорость.',
+  'How the adapter hands traffic to Bulldozer. Which one is fastest depends on the PC, so change it only if the speed test says the adapter is costing speed.': 'Как адаптер передаёт трафик в Bulldozer. Какой быстрее, зависит от компьютера, поэтому меняйте его, только если тест скорости показывает, что адаптер снижает скорость.',
   'Mixed (default)': 'Mixed (по умолчанию)',
   'MTU': 'MTU',
   'Empty is automatic (9000), which suits most networks. Find MTU on the Tools page measures your line. Allowed: 1280 to 9000.': 'Пусто — автоматически (9000), что подходит для большинства сетей. «Найти MTU» на странице «Инструменты» измеряет вашу линию. Допустимо: от 1280 до 9000.',
@@ -707,7 +707,7 @@ export const ru: Record<string, string> = {
   'Finds where WARP is blocked on your network and which server names get through, then uses the best one. Takes about three minutes.': 'Определяет, где WARP блокируется в вашей сети и какие имена серверов проходят, затем использует лучшее. Занимает около трёх минут.',
   'Server name:': 'Имя сервера:',
   'chosen by you': 'выбрано вами',
-  'chosen by Bridge': 'выбрано Bridge',
+  'chosen by Bulldozer': 'выбрано Bulldozer',
   'The firewall can let a WARP tunnel connect and cut it seconds later, depending on the server name the tunnel shows it. So each name gets a real tunnel, kept busy for half a minute.': 'Фаервол может позволить туннелю WARP подключиться и оборвать его через несколько секунд — в зависимости от имени сервера, которое показывает туннель. Поэтому для каждого имени открывается настоящий туннель и полминуты держится под нагрузкой.',
   'No test yet.': 'Теста ещё не было.',
   'Your internet': 'Ваш интернет',
@@ -724,7 +724,7 @@ export const ru: Record<string, string> = {
   'Reachable ({ms} ms)': 'Доступен ({ms} мс)',
   Blocked: 'Заблокирован',
   'Gets through': 'Проходит',
-  'Blocked: Bridge uses HTTP/2, which is slower': 'Заблокирован: Bridge использует HTTP/2, он медленнее',
+  'Blocked: Bulldozer uses HTTP/2, which is slower': 'Заблокирован: Bulldozer использует HTTP/2, он медленнее',
   'Server names': 'Имена серверов',
   'Testing… {ok} of {n} answered': 'Проверка… ответили {ok} из {n}',
   'Works over IPv6, connects in {s} s': 'Работает по IPv6, подключается за {s} с',
@@ -738,19 +738,19 @@ export const ru: Record<string, string> = {
   'No name got through here. The firewall may be blocking WARP itself now: try a location through Psiphon, or one of your own servers.': 'Здесь не прошло ни одно имя. Возможно, фаервол сейчас блокирует сам WARP: попробуйте локацию через Psiphon или один из своих серверов.',
   Stopped: 'Остановлено',
   'Your own server name': 'Своё имя сервера',
-  'A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; Bridge keeps it until you choose another.':
-    'Сайт на Cloudflare, который фаервол не блокирует. Сначала проверьте его или сразу используйте; Bridge будет использовать его, пока вы не выберете другое.',
+  'A site on Cloudflare that the firewall keeps open. Test it first, or use it straight away; Bulldozer keeps it until you choose another.':
+    'Сайт на Cloudflare, который фаервол не блокирует. Сначала проверьте его или сразу используйте; Bulldozer будет использовать его, пока вы не выберете другое.',
   'Type a site name, like example.com': 'Введите имя сайта, например example.com',
   'SNI finder': 'Поиск SNI',
   'Checks dozens of server names on your network and keeps the clean ones for Free WARP: a WARP tunnel that shows one of them gets through. Takes a few minutes.':
     'Проверяет десятки имён серверов в вашей сети и оставляет «чистые» для бесплатного WARP: туннель WARP, показывающий одно из них, проходит. Занимает несколько минут.',
   'Find names': 'Найти имена',
-  'Bridge is connected. The finder disconnects first, because it tests WARP on your own network.':
-    'Bridge подключён. Поиск сначала отключит его, потому что проверяет WARP в вашей собственной сети.',
-  'Bridge stays connected: the test runs past the VPN, on your own network.': 'Bridge остаётся подключённым: тест идёт в обход VPN, в вашей собственной сети.',
-  'Bridge stays connected: the finder runs past the VPN, on your own network.': 'Bridge остаётся подключённым: поиск идёт в обход VPN, в вашей собственной сети.',
-  'Bridge started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.':
-    'Bridge запустил это сам: проходит мало имён серверов, поэтому он ищет новые, пока вы остаётесь подключены.',
+  'Bulldozer is connected. The finder disconnects first, because it tests WARP on your own network.':
+    'Bulldozer подключён. Поиск сначала отключит его, потому что проверяет WARP в вашей собственной сети.',
+  'Bulldozer stays connected: the test runs past the VPN, on your own network.': 'Bulldozer остаётся подключённым: тест идёт в обход VPN, в вашей собственной сети.',
+  'Bulldozer stays connected: the finder runs past the VPN, on your own network.': 'Bulldozer остаётся подключённым: поиск идёт в обход VPN, в вашей собственной сети.',
+  'Bulldozer started this by itself: few of its server names still get through, so it looks for new ones while you stay connected.':
+    'Bulldozer запустил это сам: проходит мало имён серверов, поэтому он ищет новые, пока вы остаётесь подключены.',
   'Free WARP already uses this name.': 'Бесплатный WARP уже использует это имя.',
   'Your own names to include (optional)': 'Свои имена для проверки (необязательно)',
   '"{name}" is not a site name': '«{name}» — не имя сайта',
@@ -782,19 +782,19 @@ export const ru: Record<string, string> = {
   "Last time's way didn't answer; looking for another": 'Прошлый способ не ответил; ищем другой',
   'Connecting the fastest way the speed finder found': 'Подключаемся самым быстрым способом, найденным поиском скорости',
   "The fastest way didn't answer; looking for another": 'Самый быстрый способ не ответил; ищем другой',
-  'Follow Bridge on Telegram': 'Следите за Bridge в Telegram',
+  'Follow Bulldozer on Telegram': 'Следите за Bulldozer в Telegram',
   'News, new versions, and new ways through the filtering reach the channel first.': 'Новости, новые версии и новые способы обхода блокировок появляются в канале первыми.',
   'Not now': 'Не сейчас',
   'Join the channel': 'Подписаться на канал',
   'Telegram channel': 'Канал в Telegram',
   'Made by': 'Автор',
-  'Bridge by m4hdisa: github.com/m4hdisa/Bridge-app. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'Bridge от m4hdisa: github.com/m4hdisa/Bridge-app. Свободное ПО под лицензией GPL-3.0 с дополнительными условиями (ADDITIONAL-TERMS.md): копия должна сохранять это указание авторства и иметь собственное название и значок.',
-  'Let Bridge choose': 'Пусть выберет Bridge',
+  'Based on Bridge by m4hdisa: https://github.com/m4hdisa/Bridge-app — Bulldozer is a changed version of Bridge, not the official Bridge. Free software under the GPL-3.0 with added terms (ADDITIONAL-TERMS.md): a copy must keep this credit and have its own name and icon.': 'Based on Bridge by m4hdisa: https://github.com/m4hdisa/Bridge-app — Bulldozer является изменённой версией Bridge, а не официальным Bridge. Свободное ПО под лицензией GPL-3.0 с дополнительными условиями (ADDITIONAL-TERMS.md): копия должна сохранять это указание авторства и иметь собственное название и значок.',
+  'Let Bulldozer choose': 'Пусть выберет Bulldozer',
   'Copy report': 'Копировать отчёт',
   'Report copied': 'Отчёт скопирован',
   'Test again': 'Проверить снова',
   'Free WARP now uses {name}': 'Бесплатный WARP теперь использует {name}',
-  'Bridge chooses the server name again': 'Bridge снова выбирает имя сервера',
+  'Bulldozer chooses the server name again': 'Bulldozer снова выбирает имя сервера',
   "Your own internet doesn't work right now, so WARP can't be tested": 'Ваш собственный интернет сейчас не работает, поэтому проверить WARP нельзя',
   'Disconnect first: the test runs on your own network, not through the VPN': 'Сначала отключитесь: тест идёт в вашей собственной сети, а не через VPN',
   'Already testing or finding WARP configs': 'Тест или поиск конфигов WARP уже выполняется',
@@ -846,7 +846,7 @@ export const ru: Record<string, string> = {
   'Wrong or expired code. Use the code from the latest email from Mozilla.': 'Неверный или устаревший код. Используйте код из последнего письма от Mozilla.',
   'Wrong code. Use the current code from your authenticator app.': 'Неверный код. Используйте текущий код из приложения-аутентификатора.',
   'The sign-in took too long. Try again.': 'Вход занял слишком много времени. Попробуйте снова.',
-  'Bridge could not reach Mozilla. Check your connection and try again.': 'Bridge не удалось связаться с Mozilla. Проверьте подключение и попробуйте снова.',
+  'Bulldozer could not reach Mozilla. Check your connection and try again.': 'Bulldozer не удалось связаться с Mozilla. Проверьте подключение и попробуйте снова.',
   'Mozilla’s bot check refused the sign-in from this network. Try again later or from another network.':
     'Защита Mozilla от ботов отклонила вход из этой сети. Попробуйте позже или из другой сети.',
   'Sign in to Firefox VPN': 'Вход в Firefox VPN',
@@ -870,13 +870,13 @@ export const ru: Record<string, string> = {
   'Tries every way until one works': 'Пробует все способы, пока один не сработает',
   'Wherever it can': 'Где получится',
   'Whichever works': 'Любой рабочий',
-  'What Bridge tried': 'Что пробовал Bridge',
+  'What Bulldozer tried': 'Что пробовал Bulldozer',
   'Nothing connects? Try every way': 'Ничего не подключается? Попробуйте все способы',
   'Try every way': 'Попробовать все способы',
   'Trying every way': 'Пробуем все способы',
   'Trying every way: {name}': 'Пробуем все способы: {name}',
-  'Bridge starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, Bridge looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.':
-    'Bridge начинает с того, что раньше работало в этой сети, затем пробует бесплатные способы, ваши серверы, лучшие публичные конфиги и способы, настроенные ниже. Когда текущий перестаёт передавать трафик, Bridge ищет другой, а ваши приложения остаются на связи. На медленном способе он каждые несколько минут проверяет, не открылся ли снова более быстрый. Выход, а с ним и ваш IP-адрес, может смениться в любой момент: некоторые сайты могут попросить войти заново.',
+  'Bulldozer starts with what worked on this network before, then tries the free ways, your own servers, the best public configs and the ways you set up below. When the one in use stops carrying traffic, Bulldozer looks for another while your apps stay connected. On a slow way it checks every few minutes whether a faster one opens again. The exit, and with it your IP address, can change at any moment: some sites may ask you to sign in again.':
+    'Bulldozer начинает с того, что раньше работало в этой сети, затем пробует бесплатные способы, ваши серверы, лучшие публичные конфиги и способы, настроенные ниже. Когда текущий перестаёт передавать трафик, Bulldozer ищет другой, а ваши приложения остаются на связи. На медленном способе он каждые несколько минут проверяет, не открылся ли снова более быстрый. Выход, а с ним и ваш IP-адрес, может смениться в любой момент: некоторые сайты могут попросить войти заново.',
   'No way got through. Check that your internet works at all, or set up one more way on the Free page.': 'Ни один способ не прошёл. Проверьте, работает ли интернет вообще, или настройте ещё один способ на странице бесплатных способов.',
   'Psiphon through a friend': 'Psiphon через друга',
   'Google relay': 'Ретранслятор Google',
@@ -896,7 +896,7 @@ export const ru: Record<string, string> = {
   'Someone you trust outside Iran installs Conduit, made by Psiphon, on a phone or computer that stays on (conduit.psiphon.ca).':
     'Тот, кому вы доверяете, за пределами Ирана устанавливает Conduit от Psiphon на телефон или компьютер, который всегда включён (conduit.psiphon.ca).',
   'In Conduit they share their personal pairing link and send it to you.': 'В Conduit он открывает доступ по своей личной ссылке для сопряжения и отправляет её вам.',
-  'Paste the link here. Bridge then goes only through that person, not through strangers.': 'Вставьте ссылку сюда. Тогда Bridge будет идти только через этого человека, а не через посторонних.',
+  'Paste the link here. Bulldozer then goes only through that person, not through strangers.': 'Вставьте ссылку сюда. Тогда Bulldozer будет идти только через этого человека, а не через посторонних.',
   'Pairing link': 'Ссылка для сопряжения',
   "Your friend's connection carries your traffic but can't read it; sites see Psiphon's servers. Set this up while the internet is open: the link may not reach you later. Not made or endorsed by Psiphon.":
     'Подключение друга передаёт ваш трафик, но не может его прочитать; сайты видят серверы Psiphon. Настройте это, пока интернет открыт: позже ссылка может до вас не дойти. Не создано и не одобрено Psiphon.',
@@ -907,12 +907,12 @@ export const ru: Record<string, string> = {
     'Откройте script.google.com, создайте новый проект, удалите его содержимое и вставьте скрипт. Разумнее использовать аккаунт Google, который больше ни для чего не нужен.',
   'Press Deploy, then New deployment, and choose Web app. Set “Execute as” to Me and “Who has access” to Anyone. Google asks you to allow it.':
     'Нажмите «Начать развертывание», затем «Новое развертывание» и выберите «Веб-приложение». Для «Запуск от имени» выберите «Я», для «Кто имеет доступ» — «Все». Google попросит разрешение.',
-  'Paste the address Google shows. With several deployments, paste them all: Bridge shares the work between them.': 'Вставьте адрес, который показывает Google. Если развертываний несколько, вставьте все: Bridge распределит работу между ними.',
+  'Paste the address Google shows. With several deployments, paste them all: Bulldozer shares the work between them.': 'Вставьте адрес, который показывает Google. Если развертываний несколько, вставьте все: Bulldozer распределит работу между ними.',
   'Address from Google': 'Адрес от Google',
   '{n} deployment(s) saved': 'Сохранено развертываний: {n}',
-  'Let Windows trust the certificate that Bridge makes on this computer. Without it, browsers refuse the pages.': 'Разрешите Windows доверять сертификату, который Bridge создаёт на этом компьютере. Без него браузеры отказываются открывать страницы.',
-  "With this certificate, Bridge's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards.":
-    'С этим сертификатом ретранслятор Bridge расшифровывает каждую страницу на этом компьютере, и Google тоже видит страницы. Ключ никогда не покидает этот компьютер, но программа, которая его украдёт, сможет читать ваш трафик. Используйте это, только когда ничего другого не работает, не для банкинга и важных паролей, а потом удалите сертификат.',
+  'Let Windows trust the certificate that Bulldozer makes on this computer. Without it, browsers refuse the pages.': 'Разрешите Windows доверять сертификату, который Bulldozer создаёт на этом компьютере. Без него браузеры отказываются открывать страницы.',
+  "With this certificate, Bulldozer's relay opens the encryption of every page on this computer, and Google sees the pages too. Its key never leaves this computer, but a program that steals it could read your traffic. Use this only when nothing else works, not for banking or important passwords, and remove the certificate afterwards.":
+    'С этим сертификатом ретранслятор Bulldozer расшифровывает каждую страницу на этом компьютере, и Google тоже видит страницы. Ключ никогда не покидает этот компьютер, но программа, которая его украдёт, сможет читать ваш трафик. Используйте это, только когда ничего другого не работает, не для банкинга и важных паролей, а потом удалите сертификат.',
   'Certificate removed': 'Сертификат удалён',
   'Remove the certificate': 'Удалить сертификат',
   'Windows trusts the certificate now': 'Теперь Windows доверяет сертификату',
@@ -920,8 +920,8 @@ export const ru: Record<string, string> = {
   "Web pages in browsers only: no calls, games or Telegram's app. Google allows about 20,000 requests a day per account, which is a few hours of browsing. Google's terms don't allow using scripts to get around limits, and Google may close the script or the account.":
     'Только веб-страницы в браузерах: без звонков, игр и приложения Telegram. Google разрешает около 20 000 запросов в день на аккаунт — это несколько часов сёрфинга. Условия Google запрещают использовать скрипты для обхода ограничений, и Google может закрыть скрипт или аккаунт.',
   'DNS servers that reach yours': 'DNS-серверы, которые доходят до вашего',
-  'Bridge asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.':
-    'Bridge спрашивает DNS-серверы иранских провайдеров, какие из них всё ещё передают запросы на ваш сервер. Делайте это в той сети, которой пользуетесь, и снова, когда туннель перестанет работать.',
+  'Bulldozer asks the DNS servers of Iranian providers which of them still pass questions on to your server. Do this on the network you use, and again when the tunnel stops.':
+    'Bulldozer спрашивает DNS-серверы иранских провайдеров, какие из них всё ещё передают запросы на ваш сервер. Делайте это в той сети, которой пользуетесь, и снова, когда туннель перестанет работать.',
   'Asking…': 'Опрос…',
   'Find them': 'Найти',
   'Look further (a few minutes)': 'Искать дальше (несколько минут)',
@@ -947,7 +947,7 @@ export const ru: Record<string, string> = {
   'The tunnel name has to be a domain, such as t.example.com': 'Имя туннеля должно быть доменом, например t.example.com',
   "The key isn't right; copy it again from the server": 'Ключ неверный; скопируйте его с сервера ещё раз',
   "This isn't the address Google shows after Deploy": 'Это не тот адрес, который Google показывает после развертывания',
-  'Copy the script first: it holds a key that Bridge needs': 'Сначала скопируйте скрипт: в нём ключ, который нужен Bridge',
+  'Copy the script first: it holds a key that Bulldozer needs': 'Сначала скопируйте скрипт: в нём ключ, который нужен Bulldozer',
   "Windows didn't take the certificate": 'Windows не принял сертификат',
   'Windows still has the certificate; remove it again': 'Сертификат всё ещё в Windows; удалите его снова',
   'Set up the DNS tunnel first': 'Сначала настройте DNS-туннель',
@@ -960,14 +960,14 @@ export const ru: Record<string, string> = {
   Prepare: 'Подготовить',
   'Last done {when}': 'Последний раз: {when}',
   'Brings every way in up to date, and saves a kit to take along.': 'Обновляет все способы и сохраняет набор, который можно взять с собой.',
-  'Bridge is ready for a shutdown': 'Bridge готов к отключению интернета',
-  'Bridge is already preparing': 'Bridge уже готовится',
+  'Bulldozer is ready for a shutdown': 'Bulldozer готов к отключению интернета',
+  'Bulldozer is already preparing': 'Bulldozer уже готовится',
   'Updating your subscriptions…': 'Обновление ваших подписок…',
   'Looking for new public configs…': 'Поиск новых публичных конфигов…',
   'Testing Tor bridges…': 'Проверка мостов Tor…',
   'Looking for DNS servers that reach yours…': 'Ищем DNS-серверы, которые доходят до вашего…',
   'Testing your servers…': 'Проверка ваших серверов…',
-  'Downloading the Bridge installer…': 'Загрузка установщика Bridge…',
+  'Downloading the Bulldozer installer…': 'Загрузка установщика Bulldozer…',
   '{ok} of your {of} servers answer': 'Отвечают {ok} из {of} ваших серверов',
   'No servers of your own': 'Нет собственных серверов',
   '{ok} of {of} public configs answer': 'Отвечают {ok} из {of} публичных конфигов',
@@ -977,30 +977,30 @@ export const ru: Record<string, string> = {
   'Set up: {list}': 'Настроено: {list}',
   'None of the ways below is set up': 'Ни один из способов ниже не настроен',
   'A kit to take along': 'Набор с собой',
-  'Bridge writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.':
-    'Bridge записывает два файла и свой установщик в выбранную вами папку, например на флешку: один файл для вас — с вашими серверами и настроенными способами, другой для друзей — без ваших данных. На другом компьютере откройте файл здесь.',
+  'Bulldozer writes two files and its installer to a folder you choose, such as a USB stick: one file for yourself with your servers and the ways you set up, and one for friends with nothing of yours in it. On another computer, open the file here.':
+    'Bulldozer записывает два файла и свой установщик в выбранную вами папку, например на флешку: один файл для вас — с вашими серверами и настроенными способами, другой для друзей — без ваших данных. На другом компьютере откройте файл здесь.',
   'Save the kit…': 'Сохранить набор…',
   'Open a kit…': 'Открыть набор…',
   'The kit is saved': 'Набор сохранён',
-  "The kit is saved, but Bridge's installer couldn't be downloaded": 'Набор сохранён, но установщик Bridge загрузить не удалось',
+  "The kit is saved, but Bulldozer's installer couldn't be downloaded": 'Набор сохранён, но установщик Bulldozer загрузить не удалось',
   'Whoever has your own file can use your servers. Give others only the one for friends.': 'Любой, у кого есть ваш личный файл, может пользоваться вашими серверами. Другим давайте только файл для друзей.',
-  "This isn't a Bridge kit": 'Это не набор Bridge',
+  "This isn't a Bulldozer kit": 'Это не набор Bulldozer',
   '{n} server(s)': 'Серверов: {n}',
   '{n} public config(s)': 'Публичных конфигов: {n}',
   '{n} Tor bridge(s)': 'Мостов Tor: {n}',
   'Taken from the kit: {list}': 'Взято из набора: {list}',
   'There was nothing new in this kit': 'В этом наборе не было ничего нового',
-  'Bridge is busy; try again in a moment': 'Bridge занят; попробуйте через минуту',
+  'Bulldozer is busy; try again in a moment': 'Bulldozer занят; попробуйте через минуту',
 
   // A server on Cloudflare
   'Your own server on Cloudflare': 'Ваш собственный сервер на Cloudflare',
-  'Free, made by Bridge in a few clicks. Works as long as Cloudflare opens.': 'Бесплатно, Bridge создаёт его в несколько кликов. Работает, пока открыт Cloudflare.',
+  'Free, made by Bulldozer in a few clicks. Works as long as Cloudflare opens.': 'Бесплатно, Bulldozer создаёт его в несколько кликов. Работает, пока открыт Cloudflare.',
   'Make one': 'Создать',
   "Make a free account on cloudflare.com. One you use for nothing else is wiser: Cloudflare's terms don't allow VPNs on it, and it may close the account.":
     'Создайте бесплатный аккаунт на cloudflare.com. Разумнее использовать аккаунт, который больше ни для чего не нужен: условия Cloudflare не разрешают использовать его для VPN, и он может закрыть аккаунт.',
   'Under My Profile, API Tokens, press Create Token and take the template “Edit Cloudflare Workers”. Choose your account, and all its domains if you have any.':
     'В разделе «My Profile», «API Tokens» нажмите «Create Token» и выберите шаблон «Edit Cloudflare Workers». Выберите свой аккаунт и все его домены, если они есть.',
-  'Paste the token. Bridge uses it once and does not keep it; afterwards you can delete it on that page.': 'Вставьте токен. Bridge использует его один раз и не хранит; после этого его можно удалить на той же странице.',
+  'Paste the token. Bulldozer uses it once and does not keep it; afterwards you can delete it on that page.': 'Вставьте токен. Bulldozer использует его один раз и не хранит; после этого его можно удалить на той же странице.',
   'Cloudflare token': 'Токен Cloudflare',
   'Your own domain (optional)': 'Ваш собственный домен (необязательно)',
   'Optional: a name under a domain that is already on this Cloudflare account. Without one the server gets a workers.dev address, which many providers in Iran block.':
@@ -1020,16 +1020,16 @@ export const ru: Record<string, string> = {
   // Free, auto; your configs through a free way; 1VPN; Firefox VPN sign-in
   'Free, auto': 'Бесплатно, авто',
   'Tries the free ways in turn': 'Пробует бесплатные способы по очереди',
-  'Bridge picks the free way that works': 'Bridge выбирает рабочий бесплатный способ',
-  'Picked by Bridge': 'Выбрано Bridge',
+  'Bulldozer picks the free way that works': 'Bulldozer выбирает рабочий бесплатный способ',
+  'Picked by Bulldozer': 'Выбрано Bulldozer',
   'Tried in this order': 'Порядок попыток',
   'Now: {name}': 'Сейчас: {name}',
   'In use: {name}': 'Используется: {name}',
   'Auto: trying {name}': 'Авто: пробуем {name}',
-  'Bridge tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.':
-    'Bridge пробует бесплатные способы один за другим, каждый со своей локацией и ретранслятором, и остаётся на первом, который подключится. Сработавший способ в следующий раз пробуется первым. Firefox VPN никогда не используется сам по себе, так как он расходует ваш месячный лимит в Mozilla.',
+  'Bulldozer tries the free ways one after another, each with its own location and relay, and stays on the first that connects. The one that worked is tried first next time. Firefox VPN is never used by itself, since it spends your monthly data with Mozilla.':
+    'Bulldozer пробует бесплатные способы один за другим, каждый со своей локацией и ретранслятором, и остаётся на первом, который подключится. Сработавший способ в следующий раз пробуется первым. Firefox VPN никогда не используется сам по себе, так как он расходует ваш месячный лимит в Mozilla.',
   'None of the free ways connected ({names})': 'Ни один бесплатный способ не подключился ({names})',
-  'No free way is installed; reinstall Bridge': 'Не установлено ни одного бесплатного способа; переустановите Bridge',
+  'No free way is installed; reinstall Bulldozer': 'Не установлено ни одного бесплатного способа; переустановите Bulldozer',
   'Your configs go through': 'Ваши конфиги идут через',
   "The free way connects first, then your config connects inside it, so your server is reached even where it is filtered. Sites see your server's address. Most free ways carry TCP only, so configs that need UDP (Hysteria, TUIC, WireGuard) may not connect through them.":
     'Сначала подключается бесплатный способ, затем внутри него — ваш конфиг, поэтому сервер доступен даже там, где он заблокирован. Сайты видят адрес вашего сервера. Большинство бесплатных способов передают только TCP, поэтому конфиги, которым нужен UDP (Hysteria, TUIC, WireGuard), могут через них не подключиться.',
@@ -1039,15 +1039,15 @@ export const ru: Record<string, string> = {
   'Connecting your config through {name}': 'Подключаем ваш конфиг через {name}',
   "{name} didn't connect, so your configs couldn't go through it. Pick another way, or Straight.": '{name} не подключился, поэтому ваши конфиги не смогли через него пройти. Выберите другой способ или «Напрямую».',
   "1VPN's free locations. No account.": 'Бесплатные локации 1VPN. Без аккаунта.',
-  "The free locations of 1VPN's open-source browser extension, in many countries. Bridge tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time.":
-    'Бесплатные локации открытого браузерного расширения 1VPN во многих странах. Bridge пробует их серверы и оставляет самый быстрый. Не создано и не одобрено 1VPN, который может в любой момент это прекратить.',
+  "The free locations of 1VPN's open-source browser extension, in many countries. Bulldozer tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time.":
+    'Бесплатные локации открытого браузерного расширения 1VPN во многих странах. Bulldozer пробует их серверы и оставляет самый быстрый. Не создано и не одобрено 1VPN, который может в любой момент это прекратить.',
   'Show password': 'Показать пароль',
   'Hide password': 'Скрыть пароль',
 
   // Proton VPN, with the user's own account (the wording of the Android app)
   'Proton VPN with your own Proton account; the free plan is enough.': 'Proton VPN с вашим собственным аккаунтом Proton; бесплатного тарифа достаточно.',
-  "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bridge keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bridge carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton.":
-    'Серверы WireGuard от Proton VPN с вашим собственным аккаунтом Proton; у бесплатного тарифа нет лимита трафика. Bridge хранит только данные входа, но никогда не ваш пароль. WireGuard блокируется во многих здешних сетях, поэтому, если он не отвечает на вашем собственном интернете, Bridge пропускает его через WARP или через ретранслятор, выбранный в разделе «Расширенные». Не создано и не одобрено Proton.',
+  "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bulldozer keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bulldozer carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton.":
+    'Серверы WireGuard от Proton VPN с вашим собственным аккаунтом Proton; у бесплатного тарифа нет лимита трафика. Bulldozer хранит только данные входа, но никогда не ваш пароль. WireGuard блокируется во многих здешних сетях, поэтому, если он не отвечает на вашем собственном интернете, Bulldozer пропускает его через WARP или через ретранслятор, выбранный в разделе «Расширенные». Не создано и не одобрено Proton.',
   'Needs a Proton account': 'Нужен аккаунт Proton',
   'E-mail or user name': 'Эл. почта или имя пользователя',
   'Sign in to Proton': 'Вход в Proton',
@@ -1073,9 +1073,9 @@ export const ru: Record<string, string> = {
   'Wrong e-mail or password.': 'Неверная эл. почта или пароль.',
   "Proton's check didn't pass. Try again.": 'Проверка Proton не пройдена. Попробуйте снова.',
   "Proton didn't accept this app right now. Try again later.": 'Proton сейчас не принял это приложение. Попробуйте позже.',
-  "None of Bridge's ways reached Proton from this network.": 'Ни один из способов Bridge не смог связаться с Proton из этой сети.',
+  "None of Bulldozer's ways reached Proton from this network.": 'Ни один из способов Bulldozer не смог связаться с Proton из этой сети.',
   'Signing in took too long. Try again.': 'Вход занял слишком много времени. Попробуйте снова.',
-  'Proton VPN (bridge-proton.exe) is missing; reinstall Bridge': 'Proton VPN (bridge-proton.exe) отсутствует; переустановите Bridge',
+  'Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer': 'Proton VPN (bulldozer-proton.exe) отсутствует; переустановите Bulldozer',
   'Proton VPN only with your own account signed in.': 'Proton VPN только при входе в ваш собственный аккаунт.',
   'Connecting to Proton VPN': 'Подключение к Proton VPN',
   "Reaching Proton's site through another way": 'Подключаемся к сайту Proton другим способом',
@@ -1090,7 +1090,7 @@ export const ru: Record<string, string> = {
   'Show all ({n})': 'Показать все ({n})',
   'Show fewer': 'Показать меньше',
   'Your own configs and subscriptions. The free ways to connect are on the Free page.': 'Ваши собственные конфиги и подписки. Бесплатные способы подключения — на странице бесплатных способов.',
-  'Bridge uses whichever of your configs answers fastest, and moves when it stops.': 'Bridge использует тот из ваших конфигов, который отвечает быстрее всех, и переключается, когда он перестаёт работать.',
+  'Bulldozer uses whichever of your configs answers fastest, and moves when it stops.': 'Bulldozer использует тот из ваших конфигов, который отвечает быстрее всех, и переключается, когда он перестаёт работать.',
   'A config can have its own relay instead: pick it, then Advanced in its details.': 'Вместо этого у конфига может быть свой ретранслятор: выберите конфиг, затем «Расширенные» в его подробностях.',
   'Goes through {name} (its own relay)': 'Идёт через {name} (свой ретранслятор)',
   'Goes through {name}': 'Идёт через {name}',

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { BridgeApi } from '../shared/types'
+import type { BulldozerApi } from '../shared/types'
 
 const invoke = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
 
@@ -11,7 +11,7 @@ function subscribe<T>(channel: string) {
   }
 }
 
-const api: BridgeApi = {
+const api: BulldozerApi = {
   getState: invoke('getState'),
   getStatus: invoke('getStatus'),
   getLogs: invoke('getLogs'),
@@ -73,9 +73,9 @@ const api: BridgeApi = {
   protonCancel: invoke('protonCancel'),
   protonSignOut: invoke('protonSignOut'),
   onProtonInfo: subscribe('protonInfo'),
-  getTorBridges: invoke('getTorBridges'),
-  setTorBridges: invoke('setTorBridges'),
-  testTorBridges: invoke('testTorBridges'),
+  getTorBulldozers: invoke('getTorBulldozers'),
+  setTorBulldozers: invoke('setTorBulldozers'),
+  testTorBulldozers: invoke('testTorBulldozers'),
   testWays: invoke('testWays'),
   stopWayTest: invoke('stopWayTest'),
   getWayTest: invoke('getWayTest'),
@@ -116,6 +116,6 @@ const api: BridgeApi = {
   installUpdate: invoke('installUpdate'),
   openUpdatePage: invoke('openUpdatePage'),
   onUpdate: subscribe('update')
-} as BridgeApi
+} as BulldozerApi
 
-contextBridge.exposeInMainWorld('bridge', api)
+contextBridge.exposeInMainWorld('bulldozer', api)

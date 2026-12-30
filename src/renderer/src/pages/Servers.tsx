@@ -57,7 +57,7 @@ export function Servers({ state, status, run }: PageProps) {
         title={t('Servers')}
         description={
           state.settings.autoServer
-            ? t('Auto is on: Bridge uses the server with the best ping (highlighted). Picking a server here turns Auto off.')
+            ? t('Auto is on: Bulldozer uses the server with the best ping (highlighted). Picking a server here turns Auto off.')
             : t('Your own configs and subscriptions. The free ways to connect are on the Free page.')
         }
         actions={
@@ -151,7 +151,7 @@ export function Servers({ state, status, run }: PageProps) {
   )
 }
 
-/** Auto: Bridge uses whichever of the user's own configs answers fastest (Settings.autoServer). */
+/** Auto: Bulldozer uses whichever of the user's own configs answers fastest (Settings.autoServer). */
 function AutoCard({ on, count, run }: { on: boolean; count: number; run: PageProps['run'] }) {
   return (
     <Card className={cn('h-full justify-center gap-0 py-0', on && 'border-brand/50')}>
@@ -162,7 +162,7 @@ function AutoCard({ on, count, run }: { on: boolean; count: number; run: PagePro
           </span>
           <div className="min-w-0">
             <div className="font-semibold tracking-[-0.01em]">{t('Auto')}</div>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('Bridge uses whichever of your configs answers fastest, and moves when it stops.')}</p>
+            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('Bulldozer uses whichever of your configs answers fastest, and moves when it stops.')}</p>
           </div>
         </div>
         {on ? (
@@ -716,7 +716,7 @@ function SubscriptionDialog({ open, onOpenChange, run }: { open: boolean; onOpen
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('Add subscription')}</DialogTitle>
-          <DialogDescription>{t('Bridge downloads it now and keeps it up to date automatically.')}</DialogDescription>
+          <DialogDescription>{t('Bulldozer downloads it now and keeps it up to date automatically.')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-2">

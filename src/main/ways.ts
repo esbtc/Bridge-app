@@ -2,7 +2,7 @@
 // as a local SOCKS5 port, for sing-box to use or for another tunnel to run inside or around (see openHop
 // in core.ts).
 //
-// Opera, VeePN, 1VPN and VPN Gate run in bridge-free.exe (native/free). Tor is the Tor Project's own tor.exe with its
+// Opera, VeePN, 1VPN and VPN Gate run in bulldozer-free.exe (native/free). Tor is the Tor Project's own tor.exe with its
 // lyrebird.exe for bridges. All are separate programs; none is made, sponsored or endorsed by the
 // companies and the project behind those networks.
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -39,7 +39,7 @@ export function isAutoFree(s: ServerProfile): boolean {
   return s.protocol === 'autofree'
 }
 
-/** Bridge tries every way itself and moves on when one is blocked (see emergency.ts). */
+/** Bulldozer tries every way itself and moves on when one is blocked (see emergency.ts). */
 export function isEmergency(s: ServerProfile): boolean {
   return s.protocol === 'emergency'
 }
@@ -80,7 +80,7 @@ export interface OpenOptions {
 }
 
 interface FreeEvent {
-  type: 'log' | 'locations' | 'ready' | 'error' | 'bridge'
+  type: 'log' | 'locations' | 'ready' | 'error' | 'bulldozer'
   text?: string
   warn?: boolean
   locations?: FreePlace[]
@@ -100,10 +100,10 @@ const TOR_INSIDE_MS = 90_000
 const TOR_STARTS: Record<TorWay, number> = { direct: 0, bridges: 2_000, snowflake: 10_000, meek: 25_000 }
 /** How long the way that worked last is tried alone. */
 const TOR_LAST_ALONE_MS = 12_000
-const TOR_BRIDGES_WANTED = 5
-const BRIDGES_FRESH_MS = 24 * 3600_000
+const TOR_BULLDOZERS_WANTED = 5
+const BULLDOZERS_FRESH_MS = 24 * 3600_000
 /** The Tor Project's own service for this: the bridges it suggests for a country. */
-const BRIDGES_URL = 'https://bridges.torproject.org/moat/circumvention/settings'
+const BULLDOZERS_URL = 'https://bridges.torproject.org/moat/circumvention/settings'
 
 /** straight to Tor, over obfs4/webtunnel bridges that answered, and over its two ways that look like other traffic. */
 type TorWay = 'direct' | 'bridges' | 'snowflake' | 'meek'
@@ -111,7 +111,7 @@ type TorWay = 'direct' | 'bridges' | 'snowflake' | 'meek'
 interface TorState {
   last?: TorWay
   fetchedAt?: number
-  /** Bridge lines from BRIDGES_URL. */
+  /** Bulldozer lines from BULLDOZERS_URL. */
   fetched?: string[]
   /** The ones that answered their last test, fastest first. */
   answered?: string[]
@@ -123,7 +123,7 @@ export function bridgeLines(text: string): string[] {
     ...new Set(
       text
         .split(/\r?\n/)
-        .map((l) => l.trim().replace(/^Bridge\s+/i, ''))
+        .map((l) => l.trim().replace(/^Bulldozer\s+/i, ''))
         .filter((l) => /^(obfs4|webtunnel|snowflake|meek_lite) (\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\]):\d{1,5}( [\x21-\x7e]+)+$/.test(l))
     )
   ]
@@ -144,7 +144,7 @@ export function torrc(o: { port: number; data: string; geoip: string; country?: 
     ...(o.country && /^[a-z]{2}$/i.test(o.country) ? [`ExitNodes {${o.country.toLowerCase()}}`, 'StrictNodes 1'] : []),
     // Tunnels that carry it may let only the web's ports out.
     ...(o.through ? [`Socks5Proxy 127.0.0.1:${o.through}`, 'ReachableAddresses *:443,*:80,*:8443,*:8080'] : []),
-    ...(o.bridges?.length ? ['UseBridges 1', 'ClientTransportPlugin obfs4,webtunnel,meek_lite,snowflake exec lyrebird.exe', ...o.bridges.map((b) => `Bridge ${b}`)] : []),
+    ...(o.bridges?.length ? ['UseBulldozers 1', 'ClientTransportPlugin obfs4,webtunnel,meek_lite,snowflake exec lyrebird.exe', ...o.bridges.map((b) => `Bulldozer ${b}`)] : []),
     ''
   ].join('\n')
 }
@@ -153,7 +153,7 @@ export class FreeWays {
   constructor(
     private readonly exe: string | undefined,
     private readonly torExe: string | undefined,
-    /** bridge-lantern.exe: Lantern's own client core (radiance), as a local proxy. */
+    /** bulldozer-lantern.exe: Lantern's own client core (radiance), as a local proxy. */
     private readonly lanternExe: string | undefined,
     private readonly dataDir: string,
     private readonly log: (text: string, level?: 'info' | 'warn' | 'error') => void,
@@ -180,14 +180,14 @@ export class FreeWays {
         for (const l of lines) if (l.trim()) onLine(l.trim())
       })
     }
-    // Writing to a program that has just ended must not bring Bridge down.
+    // Writing to a program that has just ended must not bring Bulldozer down.
     child.stdin?.on('error', () => undefined)
     child.on('error', (e) => this.log(`${exe}: ${e.message}`, 'error'))
     return child
   }
 
   private runFree(args: string[], tag: string, onEvent: (e: FreeEvent) => void): ChildProcess {
-    if (!this.exe || !existsSync(this.exe)) throw new Error('bridge-free.exe is missing; reinstall Bridge')
+    if (!this.exe || !existsSync(this.exe)) throw new Error('bulldozer-free.exe is missing; reinstall Bulldozer')
     return this.run(this.exe, args, (line) => {
       let e: FreeEvent
       try {
@@ -243,11 +243,11 @@ export class FreeWays {
       if (!(e instanceof SignInError) || o.through || o.cancelled() || !this.installed('tor')) throw e
       // Only signing in fails from here: do that one thing through Tor, then go straight to the servers.
       // Opera's API tells Iranian addresses it has no server, whatever the hour; its servers take them.
-      this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so Bridge signs in through Tor`, 'warn')
+      this.log(`${WAY_NAMES[kind]}: signing in from this network gives no server (${e.message}), so Bulldozer signs in through Tor`, 'warn')
       o.progress?.(`Signing in to ${WAY_NAMES[kind]} through Tor`)
       const tor = await this.openTor(undefined, { ...o, progress: undefined, apart: `sign-in-${kind}` }).catch((why: Error) => {
         if (o.cancelled()) throw why
-        this.log(`${WAY_NAMES[kind]}: Tor didn't open either (${why.message}), so Bridge goes on asking from here`, 'warn')
+        this.log(`${WAY_NAMES[kind]}: Tor didn't open either (${why.message}), so Bulldozer goes on asking from here`, 'warn')
       })
       if (!tor) return await this.startNetwork(kind, location, o, undefined, true)
       try {
@@ -345,9 +345,9 @@ export class FreeWays {
 
   /** Asks the Tor Project which bridges it suggests for Iran, at most once a day. `ask` is a fetch that may go through a tunnel. */
   async refreshBridges(ask: (url: string, init: RequestInit) => Promise<Response> = (u, i) => fetch(u, i)): Promise<void> {
-    if (Date.now() - (this.torState().fetchedAt ?? 0) < BRIDGES_FRESH_MS) return
+    if (Date.now() - (this.torState().fetchedAt ?? 0) < BULLDOZERS_FRESH_MS) return
     try {
-      const res = await ask(BRIDGES_URL, {
+      const res = await ask(BULLDOZERS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/vnd.api+json' },
         body: JSON.stringify({ country: 'ir', transports: ['obfs4', 'webtunnel', 'snowflake'] }),
@@ -363,19 +363,19 @@ export class FreeWays {
     }
   }
 
-  private testingBridges?: Promise<{ line: string; ms: number }[]>
+  private testingBulldozers?: Promise<{ line: string; ms: number }[]>
 
   /**
    * Tests the user's own bridges (or, without any, the suggested and shipped ones) with each bridge's real
    * handshake and returns the ones that answered, fastest first.
    */
   testBridges(): Promise<{ line: string; ms: number }[]> {
-    this.testingBridges ??= this.runBridgeTest().finally(() => (this.testingBridges = undefined))
-    return this.testingBridges
+    this.testingBulldozers ??= this.runBulldozerTest().finally(() => (this.testingBulldozers = undefined))
+    return this.testingBulldozers
   }
 
-  private async runBridgeTest(): Promise<{ line: string; ms: number }[]> {
-    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bridge')
+  private async runBulldozerTest(): Promise<{ line: string; ms: number }[]> {
+    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bulldozer')
     const own = this.ownBridges
     if (!own.length) await this.refreshBridges()
     const lines = (own.length ? own : [...(this.torState().fetched ?? []), ...this.shipped('obfs4')]).filter((l) => /^(obfs4|webtunnel) /.test(l))
@@ -385,7 +385,7 @@ export class FreeWays {
     writeFileSync(file, lines.join('\n'))
     const found: { line: string; ms: number }[] = []
     await new Promise<void>((resolve) => {
-      const child = this.runFree(['bridges', '--lyrebird', join(dirname(this.torExe!), 'lyrebird.exe'), '--file', file, '--dir', this.torDir, '--want', String(TOR_BRIDGES_WANTED)], 'tor', (e) => e.type === 'bridge' && e.text && found.push({ line: e.text, ms: e.ms ?? 0 }))
+      const child = this.runFree(['bridges', '--lyrebird', join(dirname(this.torExe!), 'lyrebird.exe'), '--file', file, '--dir', this.torDir, '--want', String(TOR_BULLDOZERS_WANTED)], 'tor', (e) => e.type === 'bulldozer' && e.text && found.push({ line: e.text, ms: e.ms ?? 0 }))
       child.once('close', () => resolve())
     })
     this.saveTorState({ answered: found.map((f) => f.line) })
@@ -397,7 +397,7 @@ export class FreeWays {
     const fetched = this.torState().fetched ?? []
     if (way === 'snowflake') return [...own, ...fetched, ...this.shipped('snowflake')].filter((l) => l.startsWith('snowflake ')).slice(0, 2)
     if (way === 'meek') return [...own, ...this.shipped('meek')].filter((l) => l.startsWith('meek_lite ')).slice(0, 1)
-    return (await this.testBridges()).slice(0, TOR_BRIDGES_WANTED).map((b) => b.line)
+    return (await this.testBridges()).slice(0, TOR_BULLDOZERS_WANTED).map((b) => b.line)
   }
 
   /**
@@ -409,13 +409,13 @@ export class FreeWays {
   /**
    * Lantern's own core, running as a local proxy: it fetches Lantern's servers (through its own ways
    * past filtering) and picks one itself. Without a relay it runs exactly as since 0.9.14. Inside a relay
-   * (`o.through`) it gets --through: its servers are dialled through the relay's local SOCKS (Bridge's
+   * (`o.through`) it gets --through: its servers are dialled through the relay's local SOCKS (Bulldozer's
    * small hook inside its core), and that run keeps its files in lantern-relay, copied from lantern at
    * each start and never copied back, so a relay can't change how Lantern runs without one.
    */
   /** Lantern's countries, as its helper reports them; saved for the next start, as with the other networks. */
   private lanternLine(line: string): boolean {
-    const found = line.match(/^BRIDGE-LANTERN PLACES (.+)$/)
+    const found = line.match(/^BULLDOZER-LANTERN PLACES (.+)$/)
     if (!found) return false
     try {
       const places = JSON.parse(found[1]) as FreePlace[]
@@ -431,7 +431,7 @@ export class FreeWays {
   }
 
   /**
-   * Test 0.9.13 saved Lantern's servers pointing at a relay of its own ("bridge-upstream"), which this
+   * Test 0.9.13 saved Lantern's servers pointing at a relay of its own ("bulldozer-upstream"), which this
    * version doesn't have, so Lantern would never connect again. Such a list is dropped; Lantern fetches
    * a fresh one. Its settings and device id stay.
    */
@@ -439,7 +439,7 @@ export class FreeWays {
     for (const name of ['servers.json', 'servers-detours.json', 'debug-box-options.json']) {
       const file = join(data, name)
       try {
-        if (existsSync(file) && readFileSync(file, 'utf8').includes('bridge-upstream')) {
+        if (existsSync(file) && readFileSync(file, 'utf8').includes('bulldozer-upstream')) {
           rmSync(file, { force: true })
           this.log(`Lantern: dropped its saved ${name} from test 0.9.13; it fetches a fresh one`, 'warn')
         }
@@ -450,7 +450,7 @@ export class FreeWays {
   }
 
   async openLantern(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed('lantern')) throw new Error('Lantern (bridge-lantern.exe) is missing; reinstall Bridge')
+    if (!this.installed('lantern')) throw new Error('Lantern (bulldozer-lantern.exe) is missing; reinstall Bulldozer')
     const port = await freePort()
     const data = join(this.dataDir, 'lantern')
     mkdirSync(data, { recursive: true })
@@ -466,13 +466,13 @@ export class FreeWays {
     const args = ['--port', String(port), '--data', data, '--timeout', `${LANTERN_READY_MS / 1000}s`, ...(location ? ['--country', location] : [])]
     if (o.through) args.push('--through', `127.0.0.1:${o.through}`)
     const child = this.run(this.lanternExe!, args, (line) => {
-      if (!line.startsWith('BRIDGE-LANTERN ')) {
+      if (!line.startsWith('BULLDOZER-LANTERN ')) {
         tail.push(line)
         if (tail.length > LANTERN_TAIL) tail.shift()
         if (!crash && LANTERN_CRASH.test(line)) crash = line
       }
       if (this.lanternLine(line)) return
-      const cap = line.match(/^BRIDGE-LANTERN CAP (.+)$/)
+      const cap = line.match(/^BULLDOZER-LANTERN CAP (.+)$/)
       if (cap) {
         try {
           const c = JSON.parse(cap[1]) as { enabled?: boolean; usage?: { bytesAllotted?: string; bytesUsed?: string; allotmentEndTime?: string } }
@@ -483,7 +483,7 @@ export class FreeWays {
         }
         return
       }
-      if (line.startsWith('BRIDGE-LANTERN READY')) {
+      if (line.startsWith('BULLDOZER-LANTERN READY')) {
         ready = true
         return this.log(`Lantern: connected (local proxy ${port})`)
       }
@@ -509,7 +509,7 @@ export class FreeWays {
   // ---------- Tor ----------
 
   async openTor(country: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bridge')
+    if (!this.installed('tor')) throw new Error('Tor (tor.exe) is missing; reinstall Bulldozer')
     if (o.through) return this.startTor('direct', country, o, TOR_INSIDE_MS)
     const last = this.torState().last
     let won = false
@@ -550,7 +550,7 @@ export class FreeWays {
     // One folder belongs to one running tor.
     const data = join(this.torDir, ...(o.apart ? [o.apart] : []), o.through ? `inside-${o.inside ?? 'tunnel'}` : way)
     mkdirSync(data, { recursive: true })
-    const file = join(data, 'bridge.torrc')
+    const file = join(data, 'bulldozer.torrc')
     writeFileSync(file, torrc({ port, data, geoip: join(dirname(this.torExe!), 'geoip'), country, through: o.through, bridges }))
     const name = way === 'direct' ? (o.through ? 'inside the tunnel' : 'straight') : way === 'bridges' ? `over ${bridges!.length} bridge(s)` : `over ${way}`
     this.log(`Tor: connecting ${name}${country ? `, leaving from ${country.toUpperCase()}` : ''}`)

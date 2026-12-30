@@ -39,7 +39,7 @@ func (r *Route) DialContext(ctx context.Context, network, address string) (net.C
 }
 
 // Resolver finds addresses with DNS-over-HTTPS first: some providers answer blocked names with a
-// block page's address, and while Bridge is connected Windows gets made-up addresses from it.
+// block page's address, and while Bulldozer is connected Windows gets made-up addresses from it.
 type Resolver struct {
 	http *http.Client
 	mu   sync.Mutex

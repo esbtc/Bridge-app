@@ -1,7 +1,7 @@
-// Builds "Bridge Setup <version>.exe", the installer people download: Bridge's own window
+// Builds "Bulldozer Setup <version>.exe", the installer people download: Bulldozer's own window
 // (native/setup) with the electron-builder installer appended inside it. It is the only file a
-// release needs: Bridge's updater runs it silently (/S), and then it installs without its window.
-// Releases up to 0.6.10 also had the inner "Bridge-Update-<version>.exe", which people downloaded
+// release needs: Bulldozer's updater runs it silently (/S), and then it installs without its window.
+// Releases up to 0.6.10 also had the inner "Bulldozer-Update-<version>.exe", which people downloaded
 // by mistake. Run after electron-builder (npm run dist does). Needs Go 1.26 or newer.
 import { execFileSync } from 'node:child_process'
 import { closeSync, createReadStream, createWriteStream, existsSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs'
@@ -13,11 +13,11 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
 const dist = join(root, 'dist')
-const inner = join(dist, `Bridge-Update-${version}.exe`)
-const out = join(dist, `Bridge Setup ${version}.exe`)
+const inner = join(dist, `Bulldozer-Update-${version}.exe`)
+const out = join(dist, `Bulldozer Setup ${version}.exe`)
 if (!existsSync(inner)) throw new Error(`${inner} is missing; run electron-builder first`)
 
-/** The size of an installed Bridge, so the window can show how far copying has got. */
+/** The size of an installed Bulldozer, so the window can show how far copying has got. */
 function folderSize(dir) {
   let n = 0
   for (const e of readdirSync(dir, { withFileTypes: true })) n += e.isDirectory() ? folderSize(join(dir, e.name)) : statSync(join(dir, e.name)).size
@@ -26,14 +26,14 @@ function folderSize(dir) {
 
 const go = process.env.GO || 'go'
 const program = join(dist, 'setup-program.exe')
-console.log('Building Bridge Setup')
+console.log('Building Bulldozer Setup')
 execFileSync(go, ['build', '-trimpath', '-ldflags', '-s -w -H windowsgui -buildid=', '-o', program, '.'], {
   cwd: join(root, 'native', 'setup'),
   env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
   stdio: 'inherit'
 })
 
-// Its icon, manifest and details, with the same rcedit electron-builder uses for Bridge.exe.
+// Its icon, manifest and details, with the same rcedit electron-builder uses for Bulldozer.exe.
 const cache = process.env.ELECTRON_BUILDER_CACHE || join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'electron-builder', 'Cache')
 const rcedit = readdirSync(join(cache, 'winCodeSign'), { withFileTypes: true })
   .filter((e) => e.isDirectory())
@@ -47,11 +47,11 @@ execFileSync(rcedit, [
   '--application-manifest', join(root, 'native', 'setup', 'setup.manifest'),
   '--set-file-version', version,
   '--set-product-version', version,
-  '--set-version-string', 'FileDescription', 'Bridge Setup',
-  '--set-version-string', 'ProductName', 'Bridge',
+  '--set-version-string', 'FileDescription', 'Bulldozer Setup',
+  '--set-version-string', 'ProductName', 'Bulldozer',
   '--set-version-string', 'CompanyName', 'm4hdisa',
   '--set-version-string', 'LegalCopyright', 'Copyright (C) 2026 m4hdisa. GPL-3.0-or-later',
-  '--set-version-string', 'OriginalFilename', `Bridge Setup ${version}.exe`
+  '--set-version-string', 'OriginalFilename', `Bulldozer Setup ${version}.exe`
 ])
 
 // [program][installer][meta][meta length][installer length]["BRSETUP1"], as native/setup/payload.go reads it.

@@ -8,21 +8,21 @@ import (
 	"strings"
 )
 
-// Config is what Bridge writes before starting this program (see src/main/perapp.ts).
+// Config is what Bulldozer writes before starting this program (see src/main/perapp.ts).
 type Config struct {
-	// The SOCKS user and password of Bridge's inbounds.
+	// The SOCKS user and password of Bulldozer's inbounds.
 	User     string `json:"user"`
 	Password string `json:"password"`
-	// In order; the first that names a program wins. Bridge puts Block first.
+	// In order; the first that names a program wins. Bulldozer puts Block first.
 	Proxies []ProxyRule `json:"proxies"`
-	// Bridge's own programs, never redirected whatever the rules say.
+	// Bulldozer's own programs, never redirected whatever the rules say.
 	Exclude []string `json:"exclude"`
-	// Sites on the VPN, from every program: Bridge's DNS answers their names with addresses from
+	// Sites on the VPN, from every program: Bulldozer's DNS answers their names with addresses from
 	// this range (sing-box's fake IPs), and connections to them go to this inbound, which knows
 	// the name behind each address.
 	Sites *SitesRule `json:"sites,omitempty"`
 	// The VPN carries TCP only (Opera, VeePN, Tor), so QUIC is refused at once. "quic off" and
-	// "quic on" on stdin change it later, when Bridge switches servers.
+	// "quic on" on stdin change it later, when Bulldozer switches servers.
 	NoQuic bool `json:"noQuic,omitempty"`
 }
 
@@ -31,7 +31,7 @@ type SitesRule struct {
 	Port  uint16 `json:"port"`
 }
 
-// ProxyRule hands the programs it names to one of Bridge's SOCKS inbounds on 127.0.0.1.
+// ProxyRule hands the programs it names to one of Bulldozer's SOCKS inbounds on 127.0.0.1.
 type ProxyRule struct {
 	// A name matches anywhere in the program's full path, ignoring case: a path, a folder
 	// (so a rule outlives an app updating itself into a new versioned folder) or an exe name.

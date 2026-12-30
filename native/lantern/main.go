@@ -1,20 +1,20 @@
-// bridge-lantern runs Lantern's own client core (github.com/getlantern/radiance, GPL-3.0) as a
-// local SOCKS/HTTP proxy for Bridge. It is built inside a radiance checkout with the novpn tag
+// bulldozer-lantern runs Lantern's own client core (github.com/getlantern/radiance, GPL-3.0) as a
+// local SOCKS/HTTP proxy for Bulldozer. It is built inside a radiance checkout with the novpn tag
 // (see scripts/fetch-core.mjs), so radiance opens no TUN device and changes nothing on the
 // computer: its only entry point is the local proxy.
 //
 // Usage:
 //
-//	bridge-lantern --port 18090 --data <dir> [--country DE] [--through 127.0.0.1:1080]
-//	bridge-lantern --list --data <dir>
+//	bulldozer-lantern --port 18090 --data <dir> [--country DE] [--through 127.0.0.1:1080]
+//	bulldozer-lantern --list --data <dir>
 //
-// Prints "BRIDGE-LANTERN PLACES <json>" once Lantern's servers are known (the countries on offer),
-// then "BRIDGE-LANTERN READY <port>" once the tunnel is up. --list stops after the places. Without
+// Prints "BULLDOZER-LANTERN PLACES <json>" once Lantern's servers are known (the countries on offer),
+// then "BULLDOZER-LANTERN READY <port>" once the tunnel is up. --list stops after the places. Without
 // --country, or when no server of Lantern's is in that country, Lantern picks the server itself.
-// --through dials Lantern's servers through that SOCKS5 proxy (one of Bridge's relays). Such a run
+// --through dials Lantern's servers through that SOCKS5 proxy (one of Bulldozer's relays). Such a run
 // keeps its files in <dir>-relay, copied from <dir> at each start and never copied back, so nothing
 // it saves can change how Lantern runs without a relay (test 0.9.13 broke that once).
-// Stops when stdin closes (Bridge quitting) or on Ctrl+C.
+// Stops when stdin closes (Bulldozer quitting) or on Ctrl+C.
 package main
 
 import (
@@ -88,7 +88,7 @@ var relaySeeds = []string{"settings.json", "config.json", "servers.json", "serve
 
 // relayData makes <own>-relay ready for a run through a relay and returns it: each seed is copied
 // fresh from own, the folder Lantern uses without a relay, which this never writes to. A file that
-// names Bridge's relay hook ("bridge-upstream"), on either side, is never used: with that in its
+// names Bulldozer's relay hook ("bulldozer-upstream"), on either side, is never used: with that in its
 // saved servers Lantern can't connect.
 func relayData(own string) string {
 	dir := strings.TrimRight(own, `/\`) + "-relay"
@@ -96,11 +96,11 @@ func relayData(own string) string {
 	_ = os.Remove(filepath.Join(dir, "debug-box-options.json"))
 	for _, name := range relaySeeds {
 		dst := filepath.Join(dir, name)
-		if b, err := os.ReadFile(dst); err == nil && bytes.Contains(b, []byte("bridge-upstream")) {
+		if b, err := os.ReadFile(dst); err == nil && bytes.Contains(b, []byte("bulldozer-upstream")) {
 			_ = os.Remove(dst)
 		}
 		b, err := os.ReadFile(filepath.Join(own, name))
-		if err != nil || bytes.Contains(b, []byte("bridge-upstream")) {
+		if err != nil || bytes.Contains(b, []byte("bulldozer-upstream")) {
 			continue
 		}
 		_ = os.WriteFile(dst, b, 0o600)
@@ -114,7 +114,7 @@ func main() {
 	country := flag.String("country", "", "two-letter country to leave from; empty lets Lantern pick")
 	list := flag.Bool("list", false, "print the countries on offer and stop")
 	connectFor := flag.Duration("timeout", 3*time.Minute, "how long to wait for a first connection")
-	through := flag.String("through", "", "host:port of a SOCKS5 proxy (a relay of Bridge's) to reach Lantern's servers through")
+	through := flag.String("through", "", "host:port of a SOCKS5 proxy (a relay of Bulldozer's) to reach Lantern's servers through")
 	flag.Parse()
 	if *data == "" {
 		fmt.Fprintln(os.Stderr, "--data is required")
@@ -123,7 +123,7 @@ func main() {
 	ownData := *data
 	if *through != "" {
 		// Read by bridge_upstream.go inside radiance whenever it builds or adds servers.
-		_ = os.Setenv("BRIDGE_UPSTREAM_SOCKS", *through)
+		_ = os.Setenv("BULLDOZER_UPSTREAM_SOCKS", *through)
 		*data = relayData(ownData)
 	}
 	logs := filepath.Join(*data, "logs")
@@ -131,7 +131,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	// Bridge keeps stdin open; when Bridge goes, so does this.
+	// Bulldozer keeps stdin open; when Bulldozer goes, so does this.
 	go func() {
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		stop()
@@ -157,7 +157,7 @@ func main() {
 	defer cancel()
 	own := lanternServers(cctx, be)
 	if found, err := json.Marshal(places(own)); err == nil && len(own) > 0 {
-		fmt.Printf("BRIDGE-LANTERN PLACES %s\n", found)
+		fmt.Printf("BULLDOZER-LANTERN PLACES %s\n", found)
 	}
 	if *list {
 		if len(own) == 0 {
@@ -186,14 +186,14 @@ func main() {
 		fmt.Fprintln(os.Stderr, "lantern could not connect:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("BRIDGE-LANTERN READY %d\n", *port)
-	// Lantern may give a free device a monthly allowance; Bridge shows it when there is one.
+	fmt.Printf("BULLDOZER-LANTERN READY %d\n", *port)
+	// Lantern may give a free device a monthly allowance; Bulldozer shows it when there is one.
 	go func() {
 		qctx, done := context.WithTimeout(ctx, 30*time.Second)
 		defer done()
 		if info, err := be.DataCapInfo(qctx); err == nil {
 			if b, err := json.Marshal(info); err == nil {
-				fmt.Printf("BRIDGE-LANTERN CAP %s\n", b)
+				fmt.Printf("BULLDOZER-LANTERN CAP %s\n", b)
 			}
 		} else {
 			slog.Warn("data cap unknown", "error", err)

@@ -43,7 +43,7 @@ async function dns(): Promise<void> {
     say((await asksThrough('127.0.0.1', 't.example.test', 3000, 15353)) !== undefined, 'a question reaches the server')
     say((await asksThrough('127.0.0.1', 'other.example.test', 1500, 15353)) === undefined, 'a question for another domain does not count')
     core.own.setDns(dnsFrom({ domain: 't.example.test', key }))
-    process.env.BRIDGE_TEST_DNS = '127.0.0.1:15353'
+    process.env.BULLDOZER_TEST_DNS = '127.0.0.1:15353'
     const t0 = Date.now()
     await core.start(newWayServer('d', [{ kind: 'dns' }], 'none'), { ...DEFAULT_SETTINGS, mode: 'proxy-only', mixedPort: port }, [])
     say((await quickPing(port, 15_000)) !== undefined, `connected through DNS questions in ${((Date.now() - t0) / 1000).toFixed(1)} s`)

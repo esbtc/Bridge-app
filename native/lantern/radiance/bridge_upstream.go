@@ -1,4 +1,4 @@
-// Bridge's one addition inside radiance, for running Lantern inside one of Bridge's relays. The
+// Bulldozer's one addition inside radiance, for running Lantern inside one of Bulldozer's relays. The
 // build (scripts/fetch-core.mjs in the Windows app, .github/get-lantern.sh in the Android app)
 // copies this file into radiance's vpn package and adds two calls to it:
 //
@@ -6,15 +6,15 @@
 //   - list = bridgeUpstreamList(list) at the start of the tunnel's loadOutboundsLocked and
 //     updateNonSelectableOutboundsLocked, so servers added later (a fresh config) dial the same way.
 //
-// With BRIDGE_UPSTREAM_SOCKS set to host:port (bridge-lantern's --through), every Lantern server
-// that dials directly is given the detour "bridge-upstream", a SOCKS5 outbound to that address.
+// With BULLDOZER_UPSTREAM_SOCKS set to host:port (bulldozer-lantern's --through), every Lantern server
+// that dials directly is given the detour "bulldozer-upstream", a SOCKS5 outbound to that address.
 // Without it, both calls return at once and nothing changes.
 //
 // Test 0.9.13 set the detour on the options radiance's server manager still held (they share
 // pointers with buildOptions' input), so the manager saved its servers pointing at
-// bridge-upstream and Lantern broke even without a relay. Here the detour is only ever set on
+// bulldozer-upstream and Lantern broke even without a relay. Here the detour is only ever set on
 // copies: buildOptions' output is fresh from jsonRoundTrip, and bridgeUpstreamList copies each
-// server before touching it. bridge-lantern also gives a relayed run its own data folder.
+// server before touching it. bulldozer-lantern also gives a relayed run its own data folder.
 
 package vpn
 
@@ -33,17 +33,17 @@ import (
 	"github.com/getlantern/radiance/servers"
 )
 
-const bridgeUpstreamTag = "bridge-upstream"
+const bridgeUpstreamTag = "bulldozer-upstream"
 
 func bridgeUpstreamAddr() (string, uint16, bool) {
-	addr := os.Getenv("BRIDGE_UPSTREAM_SOCKS")
+	addr := os.Getenv("BULLDOZER_UPSTREAM_SOCKS")
 	if addr == "" {
 		return "", 0, false
 	}
 	host, portText, err := net.SplitHostPort(addr)
 	port, _ := strconv.Atoi(portText)
 	if err != nil || host == "" || port <= 0 || port > 65535 {
-		slog.Error("bridge: bad BRIDGE_UPSTREAM_SOCKS, ignored", "value", addr)
+		slog.Error("bridge: bad BULLDOZER_UPSTREAM_SOCKS, ignored", "value", addr)
 		return "", 0, false
 	}
 	return host, uint16(port), true
@@ -58,7 +58,7 @@ func bridgeSkips(kind string) bool {
 	return false
 }
 
-// bridgeDetour points options that dial directly at bridge-upstream. It reports whether the
+// bridgeDetour points options that dial directly at bulldozer-upstream. It reports whether the
 // options could dial at all; ones that already dial through another outbound are left alone,
 // since that one in turn comes here.
 func bridgeDetour(o any) bool {
@@ -107,10 +107,10 @@ func bridgeUpstream(opts *O.Options) {
 			Version:       "5",
 		},
 	})
-	slog.Info("bridge: Lantern's servers dial through Bridge's relay", "upstream", net.JoinHostPort(host, strconv.Itoa(int(port))), "servers", routed, "left_direct", left)
+	slog.Info("bridge: Lantern's servers dial through Bulldozer's relay", "upstream", net.JoinHostPort(host, strconv.Itoa(int(port))), "servers", routed, "left_direct", left)
 }
 
-// bridgeUpstreamList returns a copy of list whose servers dial through bridge-upstream. The
+// bridgeUpstreamList returns a copy of list whose servers dial through bulldozer-upstream. The
 // servers in list itself, which the server manager keeps and saves, are never changed. A server
 // that can't be copied is left out rather than let dial directly.
 func bridgeUpstreamList(list servers.ServerList) servers.ServerList {

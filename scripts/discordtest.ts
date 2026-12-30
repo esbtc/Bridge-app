@@ -1,5 +1,5 @@
 // Discord activity test, with a fake Discord: a local named-pipe server that speaks Discord's
-// IPC protocol and records what Bridge sends. Safe anywhere (no network, no real Discord).
+// IPC protocol and records what Bulldozer sends. Safe anywhere (no network, no real Discord).
 // Usage: tsx scripts/discordtest.ts
 import { createServer, type Socket } from 'node:net'
 import { decodeFrames, DISCORD_CLIENT_ID, DiscordPresence, encodeFrame, type DiscordActivity } from '../src/main/discord'
@@ -11,7 +11,7 @@ const check = (cond: boolean, msg: string) => {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-const PIPE = `\\\\?\\pipe\\bridge-discordtest-${process.pid}`
+const PIPE = `\\\\?\\pipe\\bulldozer-discordtest-${process.pid}`
 const frames: { op: number; data: any }[] = []
 let client: Socket | undefined
 let closed = false
@@ -42,7 +42,7 @@ async function main() {
   presence.update(a)
   presence.setEnabled(true)
   await sleep(500)
-  check(frames[0]?.op === 0 && frames[0].data.client_id === DISCORD_CLIENT_ID && frames[0].data.v === 1, 'handshake with Bridge\'s application id')
+  check(frames[0]?.op === 0 && frames[0].data.client_id === DISCORD_CLIENT_ID && frames[0].data.v === 1, 'handshake with Bulldozer\'s application id')
   check(activities().length === 1 && activities()[0]?.details === 'Protected', 'the activity set before connecting is sent once Discord is ready')
   check(frames.find((f) => f.op === 1)?.data.args.pid === process.pid, 'tells Discord which process it is')
   check(logs.some((l) => /connected to Discord \(tester\)/.test(l)), 'logs the connection')

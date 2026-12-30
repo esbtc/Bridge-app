@@ -105,7 +105,7 @@ function progressText(text: string): string {
 const TOP_APPS = 5
 
 /** How long the last connects to each server took, in ms, the newest last, kept in this window's storage. */
-const CONNECT_TIMES = 'bridge.connectTimes'
+const CONNECT_TIMES = 'bulldozer.connectTimes'
 function connectTimes(): Record<string, number[]> {
   try {
     return JSON.parse(localStorage.getItem(CONNECT_TIMES) ?? '{}') as Record<string, number[]>
@@ -155,7 +155,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             <AlertTitle>{t('{mode} needs administrator rights', { mode: t(mode.label) })}</AlertTitle>
             <AlertDescription>
               <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                <span>{t('Bridge creates a network adapter in this mode. Restart Bridge as administrator, or switch to System Proxy / Proxy only.')}</span>
+                <span>{t('Bulldozer creates a network adapter in this mode. Restart Bulldozer as administrator, or switch to System Proxy / Proxy only.')}</span>
                 <Button size="sm" onClick={() => run(() => api.relaunchAsAdmin())}>
                   {t('Restart as admin')}
                 </Button>
@@ -359,7 +359,7 @@ function ExitCard({ status, viaWarp, warpCode, down, up }: { status: CoreStatus;
 /**
  * Where the server in use leaves from, as a choice right in the drawing, without professional mode: a
  * free way's location, Firefox VPN's country, Free WARP's. Undefined for servers that leave from one place,
- * and while Bridge picks the server itself.
+ * and while Bulldozer picks the server itself.
  */
 function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']): ReactNode {
   const { servers, settings } = state
@@ -392,7 +392,7 @@ function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']):
 
 /**
  * The way the connection takes, drawn across the page. While connecting that is the way being tried, which
- * changes as Bridge moves from relay to relay. In professional mode each part of it can be changed right
+ * changes as Bulldozer moves from relay to relay. In professional mode each part of it can be changed right
  * here; choosing one makes the advanced connection the server in use.
  */
 function ConnectionPanel({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
@@ -503,7 +503,7 @@ function errorText(error: string): string {
 }
 
 function ConnectError({ error, firefox, onRetry, onEmergency, onLogs, onNames }: { error: string; firefox: boolean; onRetry: () => void; /** Missing while emergency mode is what failed. */ onEmergency?: () => void; onLogs: () => void; onNames: () => void }) {
-  // No way through for Free WARP: Bridge runs the SNI finder by itself (see warpFailed in index.ts).
+  // No way through for Free WARP: Bulldozer runs the SNI finder by itself (see warpFailed in index.ts).
   const noWay = error.startsWith('Free WARP could not connect on this network.')
   return (
     <Alert variant="destructive">
@@ -511,7 +511,7 @@ function ConnectError({ error, firefox, onRetry, onEmergency, onLogs, onNames }:
       <AlertTitle>{t('Couldn\'t connect')}</AlertTitle>
       <AlertDescription>
         <p className="line-clamp-3">{errorText(error)}</p>
-        {noWay && <p className="mt-1">{t('Bridge is now looking for server names that get through on your network, and connects again when it finds one.')}</p>}
+        {noWay && <p className="mt-1">{t('Bulldozer is now looking for server names that get through on your network, and connects again when it finds one.')}</p>}
         {noWay && <p className="mt-1">{firefox ? t('Or pick Firefox VPN under Location on the Free WARP card.') : t('Or add Firefox VPN on the Free page and sign in, then pick it under Location in Free WARP.')}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button size="sm" onClick={onRetry}>
@@ -537,11 +537,11 @@ function ConnectError({ error, firefox, onRetry, onEmergency, onLogs, onNames }:
   )
 }
 
-const DISMISSED_TUNNELS_KEY = 'bridge.dismissedTunnels'
+const DISMISSED_TUNNELS_KEY = 'bulldozer.dismissedTunnels'
 
 /**
  * The "another VPN is active" note. Closing it hides it until a different set of tools is active,
- * or until Bridge's settings stop being the compatible ones, which it then offers to bring back.
+ * or until Bulldozer's settings stop being the compatible ones, which it then offers to bring back.
  */
 function OtherTunnelsAlert({ tunnels, compatible, onCompatible }: { tunnels: string[]; compatible: boolean; onCompatible: () => void }) {
   const key = tunnels.join(', ')
@@ -567,10 +567,10 @@ function OtherTunnelsAlert({ tunnels, compatible, onCompatible }: { tunnels: str
       <TriangleAlert />
       <AlertTitle>{t('Another VPN or game tool is active')}</AlertTitle>
       <AlertDescription>
-        {t('{tools}. Bridge keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.', { tools: key })}
+        {t('{tools}. Bulldozer keeps its own traffic on your real adapter. Set apps that tool should carry (e.g. Discord for EZConnect) to “Other VPN” on the Apps page.', { tools: key })}
         {!compatible && (
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span>{t('Bridge\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bridge reconnects.')}</span>
+            <span>{t('Bulldozer\'s defaults can break tools like this. If it misbehaves, switch to the compatible settings; Bulldozer reconnects.')}</span>
             <Button variant="outline" size="sm" onClick={onCompatible}>
               {t('Use compatible settings')}
             </Button>

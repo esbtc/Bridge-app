@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bridge Setup</title>
+<title>Bulldozer Setup</title>
 <style>
-/* Bridge Setup's window, in the app's own theme (src/renderer/src/styles.css). The fonts are put in
+/* Bulldozer Setup's window, in the app's own theme (src/renderer/src/styles.css). The fonts are put in
    by setup.go as data URLs, so nothing is loaded from anywhere. */
 @font-face { font-family: 'Geist'; src: url('{{GEIST}}') format('woff2'); font-weight: 100 900; }
 @font-face { font-family: 'Vazirmatn'; src: url('{{VAZIR_REGULAR}}') format('truetype'); font-weight: 400; }
@@ -143,7 +143,7 @@ html[lang='fa'] .switch input:checked + span::after { transform: translateX(-16p
   <!-- Choosing -->
   <section class="view" id="choose">
     <div class="hero">
-      <svg class="logo" viewBox="0 0 100 100" id="logo"></svg>
+      <img class="logo" src="{{ICON}}" alt="">
       <h1 data-t="title"></h1>
       <p class="sub" data-t="subtitle"></p>
       <span class="badge" id="version"></span>
@@ -174,7 +174,7 @@ html[lang='fa'] .switch input:checked + span::after { transform: translateX(-16p
   <!-- Installing -->
   <section class="view" id="working" hidden>
     <div class="hero">
-      <svg class="logo" viewBox="0 0 100 100" id="logo2"></svg>
+      <img class="logo" src="{{ICON}}" alt="">
       <h1 data-t="installing"></h1>
       <p class="sub" data-t="installingHint"></p>
     </div>
@@ -201,30 +201,30 @@ html[lang='fa'] .switch input:checked + span::after { transform: translateX(-16p
 </main>
 
 <script>
-// Bridge Setup's window. setup.go binds window.setup* functions; opened in a browser (to look at the
+// Bulldozer Setup's window. setup.go binds window.setup* functions; opened in a browser (to look at the
 // design) a stand-in answers instead.
 const T = {
   en: {
-    lang: 'فارسی', title: 'Install Bridge', update: 'Update Bridge', subtitle: 'Your servers, one tap away. Only the apps you choose go through the VPN.',
+    lang: 'فارسی', title: 'Install Bulldozer', update: 'Update Bulldozer', subtitle: 'Your servers, one tap away. Only the apps you choose go through the VPN.',
     where: 'Install to', change: 'Change', driver: 'Per-App driver', recommended: 'Recommended',
     driverHint: 'Games and other apps are never cut when you connect or disconnect. Windows asks for permission once.',
     driverInstalled: 'Already installed', shortcut: 'Desktop shortcut', install: 'Install', updateTo: 'Update to', free: 'Free and open source · GPL-3.0',
-    installing: 'Installing Bridge', updating: 'Updating Bridge', installingHint: 'This takes a few seconds.',
-    sFiles: 'Copying Bridge', sDriver: 'Per-App driver (Windows asks for permission)', sShortcut: 'Shortcuts', sDone: 'Done',
-    doneTitle: 'Bridge is ready', doneText: 'Open it and press the button to connect.', updatedText: 'You have the new version; your servers and settings are kept.',
-    open: 'Open Bridge', close: 'Close', failTitle: 'Bridge could not be installed', retry: 'Try again',
-    driverSkipped: 'Bridge is installed. The Per-App driver was not: you can install it later from the Apps page.'
+    installing: 'Installing Bulldozer', updating: 'Updating Bulldozer', installingHint: 'This takes a few seconds.',
+    sFiles: 'Copying Bulldozer', sDriver: 'Per-App driver (Windows asks for permission)', sShortcut: 'Shortcuts', sDone: 'Done',
+    doneTitle: 'Bulldozer is ready', doneText: 'Open it and press the button to connect.', updatedText: 'You have the new version; your servers and settings are kept.',
+    open: 'Open Bulldozer', close: 'Close', failTitle: 'Bulldozer could not be installed', retry: 'Try again',
+    driverSkipped: 'Bulldozer is installed. The Per-App driver was not: you can install it later from the Apps page.'
   },
   fa: {
-    lang: 'English', title: 'نصب Bridge', update: 'به‌روزرسانی Bridge', subtitle: 'سرورهای شما، یک لمس فاصله. فقط برنامه‌هایی که انتخاب می‌کنید از VPN می‌روند.',
+    lang: 'English', title: 'نصب Bulldozer', update: 'به‌روزرسانی Bulldozer', subtitle: 'سرورهای شما، یک لمس فاصله. فقط برنامه‌هایی که انتخاب می‌کنید از VPN می‌روند.',
     where: 'محل نصب', change: 'تغییر', driver: 'درایور برنامه‌محور', recommended: 'پیشنهادی',
     driverHint: 'بازی‌ها و برنامه‌های دیگر موقع وصل و قطع شدن قطع نمی‌شوند. ویندوز یک بار اجازه می‌خواهد.',
     driverInstalled: 'از قبل نصب است', shortcut: 'میانبر روی دسکتاپ', install: 'نصب', updateTo: 'به‌روزرسانی به', free: 'رایگان و متن‌باز · GPL-3.0',
-    installing: 'در حال نصب Bridge', updating: 'در حال به‌روزرسانی Bridge', installingHint: 'چند ثانیه طول می‌کشد.',
-    sFiles: 'کپی Bridge', sDriver: 'درایور برنامه‌محور (ویندوز اجازه می‌خواهد)', sShortcut: 'میانبرها', sDone: 'تمام',
-    doneTitle: 'Bridge آماده است', doneText: 'بازش کنید و برای اتصال دکمه را بزنید.', updatedText: 'نسخه‌ی جدید نصب شد؛ سرورها و تنظیمات شما سر جایشان هستند.',
-    open: 'باز کردن Bridge', close: 'بستن', failTitle: 'Bridge نصب نشد', retry: 'دوباره امتحان کن',
-    driverSkipped: 'Bridge نصب شد، ولی درایور برنامه‌محور نه: بعداً از صفحه‌ی برنامه‌ها نصبش کنید.'
+    installing: 'در حال نصب Bulldozer', updating: 'در حال به‌روزرسانی Bulldozer', installingHint: 'چند ثانیه طول می‌کشد.',
+    sFiles: 'کپی Bulldozer', sDriver: 'درایور برنامه‌محور (ویندوز اجازه می‌خواهد)', sShortcut: 'میانبرها', sDone: 'تمام',
+    doneTitle: 'Bulldozer آماده است', doneText: 'بازش کنید و برای اتصال دکمه را بزنید.', updatedText: 'نسخه‌ی جدید نصب شد؛ سرورها و تنظیمات شما سر جایشان هستند.',
+    open: 'باز کردن Bulldozer', close: 'بستن', failTitle: 'Bulldozer نصب نشد', retry: 'دوباره امتحان کن',
+    driverSkipped: 'Bulldozer نصب شد، ولی درایور برنامه‌محور نه: بعداً از صفحه‌ی برنامه‌ها نصبش کنید.'
   }
 }
 
@@ -232,16 +232,6 @@ const $ = (id) => document.getElementById(id)
 let info = { version: '0.0.0', lang: 'en', dir: '', existing: '', driverInstalled: false }
 let lang = 'en'
 let result
-
-// The logo, from the same geometry as the app's (src/shared/logo.ts).
-function drawLogo(svg) {
-  const holes = [24, 50, 76].flatMap((x) => [[x, 29.5], [x, 55.9]])
-  const id = svg.id + '-cut'
-  svg.innerHTML =
-    `<defs><mask id="${id}"><rect x="24" y="29.5" width="52" height="26.4" fill="white"/><rect x="34.7" y="55.9" width="4.5" height="14.4" fill="white"/>` +
-    `<rect x="60.8" y="55.9" width="4.5" height="14.4" fill="white"/>${holes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10.7" fill="black"/>`).join('')}</mask></defs>` +
-    `<path d="M22 0H78Q100 0 100 22V78Q100 100 78 100H22Q0 100 0 78V22Q0 0 22 0Z" fill="#023ee8"/><rect width="100" height="100" fill="white" mask="url(#${id})"/>`
-}
 
 function render() {
   const t = T[lang]
@@ -341,7 +331,7 @@ $('open').onclick = () => {
 
 // Opened in a browser: a stand-in for setup.go, so the design can be checked.
 if (!window.setupInfo) {
-  window.setupInfo = async () => ({ version: '0.6.2', lang: new URLSearchParams(location.search).get('lang') || 'en', dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Bridge', existing: new URLSearchParams(location.search).get('existing') || '', driverInstalled: false })
+  window.setupInfo = async () => ({ version: '0.6.2', lang: new URLSearchParams(location.search).get('lang') || 'en', dir: 'C:\\Users\\you\\AppData\\Local\\Programs\\Bulldozer', existing: new URLSearchParams(location.search).get('existing') || '', driverInstalled: false })
   window.setupChooseFolder = async (d) => d
   window.setupInstall = () => {
     let f = 0
@@ -357,8 +347,6 @@ if (!window.setupInfo) {
   window.setupOpen = () => {}
 }
 
-drawLogo($('logo'))
-drawLogo($('logo2'))
 window.setupInfo().then((i) => {
   info = i
   lang = i.lang === 'fa' ? 'fa' : 'en'

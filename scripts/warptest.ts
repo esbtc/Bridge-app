@@ -1,5 +1,5 @@
 // Free WARP test. Offline part: the Aether command lines and log parsing. Live part (safe on a
-// VPS): starts Bridge's core in proxy-only mode (no TUN, no system proxy) with the WARP
+// VPS): starts Bulldozer's core in proxy-only mode (no TUN, no system proxy) with the WARP
 // server, sends real HTTPS and UDP traffic through the local proxy, checks cancelling a
 // start, reconnecting with the saved WARP account and creating the account through one of
 // the user's own servers, then stops. Needs internet access.
@@ -41,7 +41,7 @@ async function sniListChecks() {
   const bundled = join(root, 'resources', 'sni.txt')
   const shipped = parseSniList(readFileSync(bundled, 'utf8'))
   check(shipped.length >= 100 && shipped.length === readFileSync(bundled, 'utf8').split(/\r?\n/).filter((l) => l.trim()).length, `the copy that ships with the app has ${shipped.length} names, all of them valid`)
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-sni-'))
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-sni-'))
   try {
     const file = join(dir, 'core', 'sni-list.json')
     const list = new SniList(file, bundled)
@@ -65,9 +65,9 @@ async function sniListChecks() {
   }
   const hourAgo = Date.now() - 3_600_000
   const run = (state: object, own: string[] = []) => sniFinderNames(state, twelve, own).join()
-  check(run({ sniWorking: ['worked.example.com'] }, ['mine.example.com']) === ['mine.example.com', 'worked.example.com', ...MASQUE_SNIS, ...twelve].join(), "the finder takes the user's names, the ones that worked, Bridge's own, then the list")
+  check(run({ sniWorking: ['worked.example.com'] }, ['mine.example.com']) === ['mine.example.com', 'worked.example.com', ...MASQUE_SNIS, ...twelve].join(), "the finder takes the user's names, the ones that worked, Bulldozer's own, then the list")
   const marks = { sniCut: { 'chatgpt.com': hourAgo, 'www.chess.com': hourAgo }, sniFailed: { 'site0.example.com': hourAgo, 'site1.example.com': Date.now() - SNI_CUT_FORGET_MS - 1 } }
-  check(run(marks) === [...MASQUE_SNIS, ...twelve.slice(1)].join(), "names cut or failed lately are passed over, so the next run gets further, but Bridge's own are tried every time")
+  check(run(marks) === [...MASQUE_SNIS, ...twelve.slice(1)].join(), "names cut or failed lately are passed over, so the next run gets further, but Bulldozer's own are tried every time")
   check(run({ sniFailed: { 'site5.example.com': hourAgo } }, ['site5.example.com']).startsWith('site5.example.com,www.chess.com'), "and so are the user's own")
   const tally = (h2: [number, number], v6: [number, number]) => ({ h2: { ok: h2[0], bad: h2[1] }, 'h2-ipv6': { ok: v6[0], bad: v6[1] } })
   const both = () => ['h2', 'h2-ipv6'] as SniWay[]
@@ -77,7 +77,7 @@ async function sniListChecks() {
   check(orderSniWays(both(), tally([0, 9], [0, 9])).length === 2 && orderSniWays(['h2'], tally([0, 9], [4, 0])).join() === 'h2', 'while neither carries a name, both are still tried')
   check(sniVerdict([true, true, false, true, true]) === 'works' && sniVerdict([true, true, true, true, false]) === 'cut' && sniVerdict([true, false, false, true]) === 'cut' && sniVerdict([]) === 'cut', 'one lost answer is not a cut; losing the last one, or two, is')
   check(run({ sniFailed: Object.fromEntries(twelve.map((n) => [n, hourAgo])) }) === [...MASQUE_SNIS, ...twelve].join(), 'with hardly any left, the run goes through all of them')
-  check(sniFinderNames({}, []).length === new Set([...MASQUE_SNIS, ...SNI_FINDER_POOL]).size, "without any list, Bridge's own pool is used")
+  check(sniFinderNames({}, []).length === new Set([...MASQUE_SNIS, ...SNI_FINDER_POOL]).size, "without any list, Bulldozer's own pool is used")
   const failed = markFailedSnis({ sniFailed: { 'a.example.com': hourAgo, 'b.example.com': hourAgo } }, ['c.example.com'], ['b.example.com'])
   check(Object.keys(failed ?? {}).join() === 'a.example.com,c.example.com', 'a name that works is no longer marked as failed')
   const now = Date.now()
@@ -85,10 +85,10 @@ async function sniListChecks() {
   check(!nameCutTunnel({ sni: 'a.com', wonAt: now, indirect: true }, now) && nameCutTunnel({ sni: 'a.com', wonAt: now, indirect: true, stalled: true }, now), 'with Psiphon involved, only when Aether saw the traffic dropped')
 }
 
-/** A dead tunnel moves Free WARP to the next name before Bridge connects again (see recoverWarp in index.ts). */
+/** A dead tunnel moves Free WARP to the next name before Bulldozer connects again (see recoverWarp in index.ts). */
 function deadTunnelChecks() {
   console.log('A tunnel that dies early')
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-dead-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-dead-'))
   try {
     const core = new Core({ singBox: '', rulesDir: '', dataDir })
     const inside = core as unknown as { wonWarp?: object; warpDir: string; writeWarpState(s: object): void; readWarpState(): { sni?: string; sniCut?: Record<string, number> } }
@@ -101,7 +101,7 @@ function deadTunnelChecks() {
     const [first, second] = MASQUE_SNIS
     check(die(first, 600_000) === first, 'one that lasted keeps its name')
     check(die(first, 20_000) === second && !!inside.readWarpState().sniCut?.[first], 'one that died within seconds is marked, and the next name is used')
-    check(die(first, 20_000) === second, 'the name Bridge already moved to stays')
+    check(die(first, 20_000) === second, 'the name Bulldozer already moved to stays')
     const moves = [...MASQUE_SNIS.slice(1), ...MASQUE_SNIS.slice(0, 2)]
     check(moves.slice(1).every((next, i) => die(moves[i], 20_000) === next), 'with every name cut, it still moves on instead of coming back to the same one')
   } finally {
@@ -162,8 +162,8 @@ function offline() {
   check(goolH3.includes('--gool --h3') && goolH3.includes('--exit-loc !IR'), `Gool over HTTP/3: ${goolH3}`)
   check(warpArgs('h2', 1234, 'C:\\data\\aether.toml', undefined, false, true).includes('--tls-verify') && !warpArgs('h2', 1234, 'C:\\data\\aether.toml').includes('--tls-verify'), 'only a received config has to verify its gateway')
   check(waitForH3({}) && !waitForH3({ h3MissedAt: Date.now() - 60_000 }), "Auto doesn't wait for HTTP/3 right after a miss")
-  check(['h2', 'h3', 'gool', 'mim-h2', 'h2-ipv6'].every((m) => warpArgs(m as never, 1234, 'C:\\data\\aether.toml').join(' ').includes(`--masque-sni ${MASQUE_SNIS[0]}`)) && !warpArgs('wireguard', 1234, 'C:\\data\\aether.toml').includes('--masque-sni'), "MASQUE names Bridge's first name in its ClientHello; WireGuard has none")
-  check(warpArgs('h2', 1234, 'C:\\data\\aether.toml', undefined, false, false, undefined, 'openai.com').join(' ').includes('--masque-sni openai.com'), 'the server name Bridge moved to is used')
+  check(['h2', 'h3', 'gool', 'mim-h2', 'h2-ipv6'].every((m) => warpArgs(m as never, 1234, 'C:\\data\\aether.toml').join(' ').includes(`--masque-sni ${MASQUE_SNIS[0]}`)) && !warpArgs('wireguard', 1234, 'C:\\data\\aether.toml').includes('--masque-sni'), "MASQUE names Bulldozer's first name in its ClientHello; WireGuard has none")
+  check(warpArgs('h2', 1234, 'C:\\data\\aether.toml', undefined, false, false, undefined, 'openai.com').join(' ').includes('--masque-sni openai.com'), 'the server name Bulldozer moved to is used')
   const handoff = { bin: 'C:\\pt\\psiphon-tunnel-core.exe', region: 'DE' }
   const fullSpeed = warpArgs('h3', 1234, 'C:\\data\\aether.toml', undefined, false, false, undefined, 'chatgpt.com', handoff).join(' ')
   check(fullSpeed.includes('--h3') && fullSpeed.includes('--handshake-via DE --psiphon-bin C:\\pt\\psiphon-tunnel-core.exe') && !fullSpeed.includes('--exit-loc'), 'a full-speed exit makes the HTTP/3 handshake through Psiphon in its country, which Aether also keeps the exit to')
@@ -181,7 +181,7 @@ function offline() {
   check(psi.includes('--psiphon-only --bind 127.0.0.1:1234 --upstream socks5://127.0.0.1:10810') && psi.includes('--psiphon-region DE') && !/--masque|--h[23]/.test(psi), 'Psiphon inside Firefox VPN runs without WARP')
   check(warpFullSpeedRegion('fast:DE') === 'DE' && warpFullSpeedRegion('DE') === undefined && warpFullSpeedRegion('fast:NL') === undefined && warpFullSpeedRegion('') === undefined, 'only Germany is a full-speed exit')
   check(masqueSni({}) === MASQUE_SNIS[0] && masqueSni({ sni: 'openai.com' }) === 'openai.com' && masqueSni({ sni: 'my-site.example.com' }) === 'my-site.example.com' && masqueSni({ sni: 'not a name' }) === MASQUE_SNIS[0], 'the saved server name is used, a typed one too, when it is a real host name')
-  check(masqueSni({ sniWorking: ['gitlab.com'] }) === 'gitlab.com' && nextMasqueSni('gitlab.com', { sniWorking: ['gitlab.com', 'claude.ai'] }) === 'claude.ai' && nextMasqueSni('claude.ai', { sniWorking: ['gitlab.com', 'claude.ai'] }) === MASQUE_SNIS[0], 'names the network test found working come first, then Bridge\'s own')
+  check(masqueSni({ sniWorking: ['gitlab.com'] }) === 'gitlab.com' && nextMasqueSni('gitlab.com', { sniWorking: ['gitlab.com', 'claude.ai'] }) === 'claude.ai' && nextMasqueSni('claude.ai', { sniWorking: ['gitlab.com', 'claude.ai'] }) === MASQUE_SNIS[0], 'names the network test found working come first, then Bulldozer\'s own')
   check(isHostName('www.canva.com') && !isHostName('chatgpt') && !isHostName('http://chatgpt.com') && WARP_SNI_CANDIDATES[0] === 'www.cloudflare.com', 'host names are checked; the test starts with Aether\'s default to show whether it is blocked')
   const [one, two, three] = MASQUE_SNIS
   check(nextMasqueSni(one) === two && nextMasqueSni(MASQUE_SNIS[MASQUE_SNIS.length - 1]) === MASQUE_SNIS[0], 'the names are tried in turn, then from the start')
@@ -298,7 +298,7 @@ function aetherProcesses(): number {
 }
 
 async function live() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-'))
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
@@ -389,7 +389,7 @@ async function live() {
   check(aetherProcesses() === before, 'no aether.exe left after finding configs')
 
   console.log('A config received as a link, on a PC with no WARP account')
-  const friendDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-friend-'))
+  const friendDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-friend-'))
   const friend = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
@@ -464,14 +464,14 @@ async function live() {
  */
 async function viaOwnServer() {
   console.log('Account through your own server')
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-via-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-via-'))
   const ssPort = 20000 + Math.floor(Math.random() * 20000)
   const ssConfig = join(dataDir, 'ss-server.json')
   writeFileSync(
     ssConfig,
     JSON.stringify({
       log: { level: 'info' },
-      inbounds: [{ type: 'shadowsocks', listen: '127.0.0.1', listen_port: ssPort, method: 'aes-128-gcm', password: 'bridge-test' }],
+      inbounds: [{ type: 'shadowsocks', listen: '127.0.0.1', listen_port: ssPort, method: 'aes-128-gcm', password: 'bulldozer-test' }],
       outbounds: [{ type: 'direct' }]
     })
   )
@@ -490,7 +490,7 @@ async function viaOwnServer() {
     dataDir,
     manageSystemProxy: false
   })
-  const own = parseLink(`ss://${Buffer.from('aes-128-gcm:bridge-test').toString('base64')}@127.0.0.1:${ssPort}#My server`)
+  const own = parseLink(`ss://${Buffer.from('aes-128-gcm:bulldozer-test').toString('base64')}@127.0.0.1:${ssPort}#My server`)
   const port = 20000 + Math.floor(Math.random() * 20000)
   const settings = { ...DEFAULT_SETTINGS, mode: 'proxy-only' as const, mixedPort: port }
 
@@ -522,11 +522,11 @@ function processes(image: string): number {
 
 /** The hidden name, the spare tunnel and the way remembered for a network, with real tunnels. */
 async function liveSpare() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-spare-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-spare-'))
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'bulldozer-hello.exe'),
     psiphon: join(root, 'resources', 'aether', 'pt', 'psiphon-tunnel-core.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
@@ -550,7 +550,7 @@ async function liveSpare() {
     const relayPort = ps(`(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').CommandLine`).match(/--upstream socks5:\/\/127\.0\.0\.1:(\d+)/)?.[1]
     return relayPort ? Number(ps(`(Get-NetTCPConnection -State Listen -LocalPort ${relayPort}).OwningProcess`)) : undefined
   }
-  const [aethers, relays] = [processes('aether.exe'), processes('bridge-hello.exe')]
+  const [aethers, relays] = [processes('aether.exe'), processes('bulldozer-hello.exe')]
   try {
     console.log('A spare tunnel, and the way that works')
     await core.start(warp, settings, [])
@@ -558,7 +558,7 @@ async function liveSpare() {
     const ready = await until(() => !!inside.spareWarp, 60)
     check(ready !== undefined && inside.spareWarp?.method === 'h2-hidden', `a spare with a hidden name is ready after ${ready?.toFixed(0)} s, via ${inside.spareWarp?.peer}`)
     check((await until(() => said(/keeps working here/), 75)) !== undefined, 'after a minute the way is remembered')
-    check(!!inside.spareWarp && processes('aether.exe') === aethers + 2 && processes('bridge-hello.exe') === relays + 1, 'both tunnels are still up')
+    check(!!inside.spareWarp && processes('aether.exe') === aethers + 2 && processes('bulldozer-hello.exe') === relays + 1, 'both tunnels are still up')
 
     const startedAt = core.status.startedAt
     kill(inside.wonWarp!.child.pid)
@@ -575,7 +575,7 @@ async function liveSpare() {
     const cut = await until(() => inside.wonWarp !== first, 30)
     check(!!relay && cut !== undefined && core.status.startedAt === startedAt && (await works()), `the tunnel cut on the way: apps are on the spare after ${cut?.toFixed(1)} s (${core.logs.slice(mark).find((l) => /so apps move to the spare/.test(l.text))?.text})`)
     await core.stop()
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('bulldozer-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
 
     console.log('A name search of its own while connected')
     const search = core as unknown as {
@@ -635,7 +635,7 @@ async function liveSpare() {
     check(cutName.state === 'cut', 'a test tunnel that was cut once counts as cut, even if it comes back by itself')
     search.launchWarpApart = apart
     await core.stop()
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('bulldozer-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
 
     console.log('Connecting again on the same network')
     const stateFile = join(dataDir, 'warp', WARP_STATE_FILE)
@@ -643,7 +643,7 @@ async function liveSpare() {
     const [net] = Object.keys(read().networks ?? {})
     const hidden = { method: 'h2-hidden' as const, name: 'www.chess.com', peer: '162.159.199.40:443', style: 1 as const, at: Date.now() }
     const reconnect = async (way: object) => {
-      writeFileSync(stateFile, JSON.stringify({ ...read(), networks: { [(await currentNetwork(join(root, 'resources', 'hello', 'bridge-hello.exe')))!]: way } }))
+      writeFileSync(stateFile, JSON.stringify({ ...read(), networks: { [(await currentNetwork(join(root, 'resources', 'hello', 'bulldozer-hello.exe')))!]: way } }))
       const m = core.logs.length
       const t = Date.now()
       await core.start(warp, settings, [])
@@ -671,7 +671,7 @@ async function liveSpare() {
     check(d.checks.find((c) => c.id === 'hidden')?.state === 'ok' && !d.error, `network test: ${d.checks.map((c) => `${c.id} ${c.state}`).join(', ')}; ${d.names.map((n) => `${n.name} ${n.state}`).join(', ')}`)
     const peers = core.logs.slice(m).flatMap((l) => l.text.match(/using cloudflare edge (\S+):\d+/)?.[1] ?? [])
     check(new Set(peers).size >= peers.length - 2, `its tunnels used ${new Set(peers).size} gateways for ${peers.length} tries`)
-    check((await until(() => processes('aether.exe') === aethers && processes('bridge-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
+    check((await until(() => processes('aether.exe') === aethers && processes('bulldozer-hello.exe') === relays, 10)) !== undefined, 'nothing is left running')
   } finally {
     await core.stop()
     if (failed) console.log(core.logs.map((l) => `    ${new Date(l.time).toISOString().slice(11, 23)} ${l.text}`).filter((l) => /Free WARP|WARP core|VPN server/.test(l)).join('\n'))
@@ -684,11 +684,11 @@ async function liveSpare() {
  * that allows the same ports stands in for Firefox VPN (see webports-proxy.ts).
  */
 async function liveFirefox() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-fox-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-fox-'))
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'bulldozer-hello.exe'),
     psiphon: join(root, 'resources', 'aether', 'pt', 'psiphon-tunnel-core.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
@@ -861,11 +861,11 @@ async function liveFirefox() {
 
 /** HTTP/3 on its good addresses, and WireGuard: its account, its turn in the race, its spare, and as the last resort. */
 async function liveWireguard() {
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-warptest-wg-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-warptest-wg-'))
   const core = new Core({
     singBox: join(root, 'resources', 'core', 'sing-box.exe'),
     aether: join(root, 'resources', 'aether', 'aether.exe'),
-    hello: join(root, 'resources', 'hello', 'bridge-hello.exe'),
+    hello: join(root, 'resources', 'hello', 'bulldozer-hello.exe'),
     rulesDir: join(root, 'resources', 'rules'),
     dataDir,
     manageSystemProxy: false

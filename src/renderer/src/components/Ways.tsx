@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, ChevronRight, FileCode2, Globe, HeartHandshake, LifeBuoy, LoaderCircle, Monitor, Network, Server, Shuffle, Unplug } from 'lucide-react'
-import { PSIPHON_REGIONS, WARP_FIREFOX, WARP_FULL_SPEED, WARP_FULL_SPEED_REGIONS, type HealthCheck, type ServerProfile, type TorBridges, type WayPlace } from '../../../shared/types'
+import { PSIPHON_REGIONS, WARP_FIREFOX, WARP_FULL_SPEED, WARP_FULL_SPEED_REGIONS, type HealthCheck, type ServerProfile, type TorBulldozers, type WayPlace } from '../../../shared/types'
 import { canNest, relayChoices, relayHop, WAY_NAMES, type FreeKind, type Hop, type Relay, type WayKind, type WayTest, type WayTry } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -36,7 +36,7 @@ export const COLOR: Record<WayKind, string> = {
   dns: '#D98A5B'
 }
 
-/** The networks' logos; for Opera and VPN Gate, which have none to use here, simple marks of Bridge's own. */
+/** The networks' logos; for Opera and VPN Gate, which have none to use here, simple marks of Bulldozer's own. */
 export function WayIcon({ kind, small, className }: { kind: WayKind; small?: boolean; className?: string }) {
   const size = small ? 'size-4' : 'size-5'
   if (kind === 'warp') return <CloudflareMark className={cn(small ? 'h-2.5! w-4!' : 'h-4! w-6!', className)} />
@@ -112,7 +112,7 @@ export interface PathStop {
 
 /**
  * One stretch of the way. Grey before connecting, outside any tunnel dotted; while connecting a blue light
- * runs along it, away from this computer; connected, the whole way is Bridge's blue, the last stretch too,
+ * runs along it, away from this computer; connected, the whole way is Bulldozer's blue, the last stretch too,
  * and still (a light running for hours kept the window drawing all the time). Each stretch's light starts a
  * little after the one before, so it seems to travel the whole way.
  */
@@ -584,35 +584,35 @@ const OPERA_PLACES: WayPlace[] = [
 export const FREE_TEXT: Record<FreeKind, { description: string; more: string }> = {
   psiphon: {
     description: 'Made to get around filtering, with the country of your choice. No account.',
-    more: "On networks where Psiphon doesn't answer by itself, Bridge reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time."
+    more: "On networks where Psiphon doesn't answer by itself, Bulldozer reaches it through WARP, Opera, VeePN or Tor. Your traffic passes through the Psiphon network. Not made or endorsed by Psiphon, which may stop it working at any time."
   },
   opera: {
     description: 'The VPN built into the Opera browser. No account, usually fast.',
-    more: "Bridge signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time."
+    more: "Bulldozer signs in as a guest, as the Opera browser does, tries every server and keeps the fastest; if one fails, the next takes over. If Opera's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by Opera, which may stop it working at any time."
   },
   veepn: {
     description: "VeePN's free locations. No account.",
-    more: "The free locations of VeePN's browser extension. Bridge tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bridge signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time."
+    more: "The free locations of VeePN's browser extension. Bulldozer tries every server and keeps the fastest. If VeePN's sign-in is blocked on your network, Bulldozer signs in through Tor. Not made or endorsed by VeePN, which may stop it working at any time."
   },
   onevpn: {
     description: "1VPN's free locations. No account.",
-    more: "The free locations of 1VPN's open-source browser extension, in many countries. Bridge tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time."
+    more: "The free locations of 1VPN's open-source browser extension, in many countries. Bulldozer tries their servers and keeps the fastest. Not made or endorsed by 1VPN, which may stop it working at any time."
   },
   lantern: {
     description: "Lantern's own free network, 512 MB a day. No account.",
-    more: "Bridge runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern."
+    more: "Bulldozer runs Lantern's open-source client core (radiance, GPL-3.0) as it is; Lantern fetches its servers through its own ways past filtering. It works only on your own internet, not inside another tunnel. Lantern gives each device 512 MB a day for free; when it runs out, pick another way until it renews. Not made or endorsed by Lantern."
   },
   proton: {
     description: 'Proton VPN with your own Proton account; the free plan is enough.',
-    more: "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bridge keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bridge carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton."
+    more: "Proton VPN's WireGuard servers, with your own Proton account; the free plan has no data limit. Bulldozer keeps only the sign-in, never your password. WireGuard is blocked on many networks here, so when it doesn't answer on your own internet Bulldozer carries it through WARP, or through the relay you pick under Advanced. Not made or endorsed by Proton."
   },
   vpngate: {
     description: 'Servers that volunteers around the world lend for free, mostly in Japan and Korea. No account; calls and games work too.',
-    more: "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bridge tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project."
+    more: "VPN Gate is a research project of the University of Tsukuba in Japan: volunteers run its servers on their own internet. Bulldozer tries many at once, keeps the fastest and moves to the next when one stops; inside another tunnel it uses the ones that work over TCP. Each server belongs to a volunteer, who may keep a record of who connected and when: don't use it for anything private. Not made or endorsed by the VPN Gate project."
   },
   tor: {
     description: 'Private and hard to block, but slower.',
-    more: 'Traffic passes three relays, so no single one knows both you and the site. Bridge tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.'
+    more: 'Traffic passes three relays, so no single one knows both you and the site. Bulldozer tries Tor directly, through tested bridges and through snowflake side by side, and keeps the first that carries traffic; next time it starts with that one. Some sites refuse Tor users or ask them extra questions. Not endorsed by the Tor Project.'
   }
 }
 
@@ -703,7 +703,7 @@ export function FreeRow({ kind, server, servers = [], selected, tested, open, ru
       <p className="text-muted-foreground max-w-[85ch] text-xs leading-relaxed">
         {t(FREE_TEXT[kind].more)} {kind !== 'psiphon' && kind !== 'vpngate' && t("Calls and games that need UDP don't work.")}
       </p>
-      {kind === 'tor' && <BridgesPanel run={run} />}
+      {kind === 'tor' && <BulldozersPanel run={run} />}
       <WayAdvanced kind={kind} hop={hop} relay={server?.way?.relay} servers={servers} leaves={country ? { code: country, name: countryName(country) } : region ? { name: t(region) } : undefined} onRelay={(relay) => run(() => api.useFreeWay(kind, hop.location, relay))} />
     </WayRow>
   )
@@ -822,27 +822,27 @@ export function WayAdvanced({ kind, hop, relay, servers, leaves, only, hint, onR
 }
 
 /** The user's own Tor bridges, and a test of each with its real handshake. */
-function BridgesPanel({ run }: { run: PageProps['run'] }) {
-  const [bridges, setBridges] = useState<TorBridges>()
+function BulldozersPanel({ run }: { run: PageProps['run'] }) {
+  const [bridges, setBulldozers] = useState<TorBulldozers>()
   const [text, setText] = useState('')
   const [testing, setTesting] = useState(false)
-  const take = (b: TorBridges) => {
-    setBridges(b)
+  const take = (b: TorBulldozers) => {
+    setBulldozers(b)
     setText(b.own.join('\n'))
     return b
   }
   useEffect(() => {
-    void api.getTorBridges().then(take)
+    void api.getTorBulldozers().then(take)
   }, [])
   const changed = text.trim() !== (bridges?.own.join('\n') ?? '')
   const save = () =>
     run(
-      async () => take(await api.setTorBridges(text)),
-      (b) => (b.own.length ? t('{n} bridge(s) saved', { n: b.own.length }) : t('Bridge uses the suggested bridges'))
+      async () => take(await api.setTorBulldozers(text)),
+      (b) => (b.own.length ? t('{n} bridge(s) saved', { n: b.own.length }) : t('Bulldozer uses the suggested bridges'))
     )
   const test = async () => {
     setTesting(true)
-    await run(async () => setBridges(await api.testTorBridges()))
+    await run(async () => setBulldozers(await api.testTorBulldozers()))
     setTesting(false)
   }
   return (

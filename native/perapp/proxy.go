@@ -114,7 +114,7 @@ type udpSession struct {
 	conn net.Conn
 	// ctrl is the TCP connection that holds the SOCKS UDP association open. The socks5 library
 	// keeps it to itself and leaves it open when conn is closed, so it is closed here: before 0.7.2
-	// every finished UDP flow left one open in Bridge and in sing-box, and after half an hour or so
+	// every finished UDP flow left one open in Bulldozer and in sing-box, and after half an hour or so
 	// of calls and QUIC they piled up until new UDP (Discord voice and Live) stopped working.
 	ctrl net.Conn
 	last atomic.Int64

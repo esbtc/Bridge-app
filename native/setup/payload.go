@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Bridge Setup is this program with Bridge's own installer (electron-builder's, which also does
+// Bulldozer Setup is this program with Bulldozer's own installer (electron-builder's, which also does
 // the updates) appended to it, then a small description and a trailer:
 //
 //	[setup.exe][installer][meta JSON][meta length: 8][installer length: 8]["BRSETUP1"]
@@ -20,7 +20,7 @@ const magic = "BRSETUP1"
 // Meta describes the appended installer.
 type Meta struct {
 	Version string `json:"version"`
-	// The size of an installed Bridge, to show how far copying has got.
+	// The size of an installed Bulldozer, to show how far copying has got.
 	Unpacked int64 `json:"unpacked"`
 }
 
@@ -73,10 +73,10 @@ func (p *Payload) Extract(f io.ReaderAt, to string) error {
 	return out.Close()
 }
 
-// dirOfUninstaller is Bridge's folder from its uninstall command, `"<dir>\Uninstall Bridge.exe" /currentuser`
+// dirOfUninstaller is Bulldozer's folder from its uninstall command, `"<dir>\Uninstall Bulldozer.exe" /currentuser`
 // (electron-builder leaves InstallLocation empty), or "" for anything else.
 func dirOfUninstaller(command string) string {
-	const exe = `\Uninstall Bridge.exe`
+	const exe = `\Uninstall Bulldozer.exe`
 	path := strings.TrimPrefix(command, `"`)
 	at := strings.Index(path, exe)
 	if at <= 0 {
@@ -85,7 +85,7 @@ func dirOfUninstaller(command string) string {
 	return path[:at]
 }
 
-// Append writes what Bridge Setup carries after the program (used by the build and the tests).
+// Append writes what Bulldozer Setup carries after the program (used by the build and the tests).
 func Append(w io.Writer, installer io.Reader, size int64, meta Meta) error {
 	if _, err := io.CopyN(w, installer, size); err != nil {
 		return err

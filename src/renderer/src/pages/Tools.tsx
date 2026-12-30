@@ -182,7 +182,7 @@ function MtuFinder({ current, run }: { current: number; run: PageProps['run'] })
             <p className="text-sm">{t('Largest packet on this network: {size} bytes (tested against {target}).', { size: result.pathMtu, target: result.target })}</p>
             {result.recommended ? (
               <div className="flex items-center justify-between gap-4">
-                <p className="text-muted-foreground text-xs leading-relaxed">{t('Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bridge reconnects to apply it.', { size: result.recommended })}</p>
+                <p className="text-muted-foreground text-xs leading-relaxed">{t('Your line carries smaller packets than usual. An adapter MTU of {size} may help; run the speed test before and after. Bulldozer reconnects to apply it.', { size: result.recommended })}</p>
                 <Button size="sm" className="shrink-0" disabled={current === result.recommended} onClick={() => void apply(result.recommended!)}>
                   {t('Use {size}', { size: result.recommended })}
                 </Button>

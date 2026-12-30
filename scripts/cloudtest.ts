@@ -1,5 +1,5 @@
 // The server for Cloudflare (see src/main/cloudworker.ts), run by Cloudflare's own runtime on this computer and
-// opened with Bridge's engine; everything on 127.0.0.1, no account:
+// opened with Bulldozer's engine; everything on 127.0.0.1, no account:
 //   npx tsx scripts/cloudtest.ts <workerd.exe, from the npm package @cloudflare/workerd-windows-64>
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -28,7 +28,7 @@ const say = (ok: boolean, text: string) => (ok || failed++, console.log(`${ok ? 
 async function main(): Promise<void> {
   const id = randomUUID()
   const at = await freePort()
-  // 1.2.3.4 stands for this computer, whose own address Bridge would never send through a server. The second one
+  // 1.2.3.4 stands for this computer, whose own address Bulldozer would never send through a server. The second one
   // is led to 127.0.0.9 first, as if Cloudflare refused, and then through the "gateway".
   const at2 = await freePort()
   // A stand-in for nat64.net's DNS server: its "gateway" is ::ffff:, and what it makes of 1.2.3.4 leads here too.

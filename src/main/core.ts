@@ -49,21 +49,21 @@ export interface CorePaths {
   psiphon?: string
   /** aether.exe, for the built-in free WARP server. */
   aether?: string
-  /** bridge-perapp.exe, which hands the chosen apps to Bridge in Per-App mode (see perapp.ts). */
+  /** bulldozer-perapp.exe, which hands the chosen apps to Bulldozer in Per-App mode (see perapp.ts). */
   perApp?: string
-  /** bridge-fox.exe (Arman VPN's core, renamed), for Firefox VPN (see firefox.ts). */
+  /** bulldozer-fox.exe (Arman VPN's core, renamed), for Firefox VPN (see firefox.ts). */
   fox?: string
-  /** bridge-hello.exe, which hides the server name of Free WARP's tunnels (see hello.ts). */
+  /** bulldozer-hello.exe, which hides the server name of Free WARP's tunnels (see hello.ts). */
   hello?: string
-  /** bridge-free.exe, for Opera's, VeePN's and VPN Gate's free networks and the Tor bridge test (see ways.ts). */
+  /** bulldozer-free.exe, for Opera's, VeePN's and VPN Gate's free networks and the Tor bridge test (see ways.ts). */
   free?: string
   /** The folder with masterdnsvpn.exe and mhrv-rs.exe, for the ways the user sets up (see ownways.ts). */
   ownways?: string
   /** tor.exe, the Tor Project's own; its lyrebird.exe, pt_config.json and geoip are beside it. */
   tor?: string
-  /** bridge-lantern.exe, Lantern's own client core as a local proxy (see native/lantern). */
+  /** bulldozer-lantern.exe, Lantern's own client core as a local proxy (see native/lantern). */
   lantern?: string
-  /** bridge-proton.exe, Bridge's own client for Proton VPN with the user's own account (see proton.ts). */
+  /** bulldozer-proton.exe, Bulldozer's own client for Proton VPN with the user's own account (see proton.ts). */
   proton?: string
 }
 
@@ -99,7 +99,7 @@ function portOpen(port: number): Promise<boolean> {
 
 /**
  * How long opening a TCP connection takes: one round trip, the same thing ping measures.
- * localAddress (the real adapter's IP) keeps it off Bridge's TUN, so in Full VPN mode it
+ * localAddress (the real adapter's IP) keeps it off Bulldozer's TUN, so in Full VPN mode it
  * still measures the normal internet and not the VPN.
  */
 function connectTime(ip: string, port: number, localAddress?: string, timeoutMs = 3000): Promise<number> {
@@ -126,7 +126,7 @@ function adapterIpv4(alias?: string): string | undefined {
 }
 
 /**
- * Stops one of Bridge's engines together with the programs it started: Windows doesn't end
+ * Stops one of Bulldozer's engines together with the programs it started: Windows doesn't end
  * child programs with their parent, and a Psiphon left running by a stopped Aether keeps its
  * data file locked, so the next Psiphon can't start.
  */
@@ -134,7 +134,7 @@ export async function killProcess(child?: ChildProcess): Promise<void> {
   if (!child || child.exitCode !== null || child.signalCode !== null) return
   child.removeAllListeners('exit')
   await new Promise<void>((resolve) => {
-    // Looked at, not listened for: another part of Bridge ending the same program takes this one's listener
+    // Looked at, not listened for: another part of Bulldozer ending the same program takes this one's listener
     // off, and then disconnecting (or the connect that was cancelled) would wait for ever.
     const until = Date.now() + KILL_WAIT_MS
     const look = setInterval(() => {
@@ -143,7 +143,7 @@ export async function killProcess(child?: ChildProcess): Promise<void> {
       resolve()
     }, 20)
     if (process.platform === 'win32' && child.pid) {
-      // /T: the whole tree under this process (only Bridge's own, by its PID).
+      // /T: the whole tree under this process (only Bulldozer's own, by its PID).
       execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, (e) => e && child.kill())
     } else child.kill()
   })
@@ -186,7 +186,7 @@ export interface PublicFound extends PublicMeasured {
   exit: string
 }
 
-/** Thrown when the user disconnects while Bridge is still connecting. */
+/** Thrown when the user disconnects while Bulldozer is still connecting. */
 class Cancelled extends Error {
   constructor() {
     super('Connecting was cancelled')
@@ -196,7 +196,7 @@ class Cancelled extends Error {
 const MAX_LOGS = 1000
 /** How long one WARP method may take to find a gateway and prove the tunnel works. */
 const WARP_ATTEMPT_MS = 75_000
-/** How long a saved config's gateway gets to answer before Bridge scans for another. */
+/** How long a saved config's gateway gets to answer before Bulldozer scans for another. */
 const WARP_PEER_MS = 25_000
 /** Once another method works, how long Auto still waits for Gool (whose exit is outside Iran). */
 const WARP_PREFER_WAIT_MS = 60_000
@@ -250,7 +250,7 @@ const WARP_SPARE = '-spare'
 const EMERGENCY_NEXT_MS = 4_000
 /** How long after a search that found nothing the next one starts. */
 const EMERGENCY_AGAIN_MS = 20_000
-/** On a slow way Bridge looks this often whether a faster one opens again. */
+/** On a slow way Bulldozer looks this often whether a faster one opens again. */
 const EMERGENCY_BETTER_MS = 10 * 60_000
 const WARP_EXTRA_SLOTS = 2
 /** How often the health check also asks the direct line (the VPN server is asked every HEALTH_INTERVAL_MS). */
@@ -261,7 +261,7 @@ const SNI_AFTER_FAILURE_MS = 5 * 60 * 1000
 const SNI_LIST_WAIT_MS = 17_000
 /** How Free WARP's error starts when no way got through; the window and index.ts look for it. */
 export const WARP_NO_WAY = 'Free WARP could not connect on this network.'
-/** How long after connecting through Firefox VPN Bridge measures its locations, so connecting gets the line first. */
+/** How long after connecting through Firefox VPN Bulldozer measures its locations, so connecting gets the line first. */
 const FIREFOX_PING_AFTER_MS = 5_000
 /** With a full-speed exit abroad, Psiphon has to start in that country before the handshake. */
 const WARP_HANDOFF_MS = 180_000
@@ -514,15 +514,15 @@ export class Core extends EventEmitter {
   private tunUp = false
   /** Per-App through the driver: its SOCKS details, while it runs (see perapp.ts). */
   private redirect?: Omit<PerAppOptions, 'rules'>
-  /** bridge-perapp.exe while it redirects. */
+  /** bulldozer-perapp.exe while it redirects. */
   private perAppRun?: PerAppRun
   /** The app path behind each Per-App inbound (apps-in-N), for the traffic table. */
   private slotPaths: string[] = []
   /** Sites on the VPN in Per-App mode, as the user listed them (see setSites). */
   private sites: string[] = []
-  /** Windows' DNS points at Bridge while this is set (see pointDnsHere). */
+  /** Windows' DNS points at Bulldozer while this is set (see pointDnsHere). */
   private dnsPointed = false
-  /** Removes Bridge's DNS rule if Bridge dies while connected (see startWatchdog). */
+  /** Removes Bulldozer's DNS rule if Bulldozer dies while connected (see startWatchdog). */
   private watchdog?: ChildProcess
   /** Servers in the running config's selector; switching between them needs no restart. */
   private selectable = new Set<string>()
@@ -608,7 +608,7 @@ export class Core extends EventEmitter {
   /** Starts xray.exe with one local SOCKS inbound per entry; resolves once the first port accepts connections. */
   private async launchXray(entries: { port: number; outbound: XrayOutbound; through?: number }[], name: string, bindInterface?: string): Promise<ChildProcess> {
     const exe = this.paths.xray
-    if (!exe || !existsSync(exe)) throw new Error('Xray core not found; this server needs it (reinstall Bridge)')
+    if (!exe || !existsSync(exe)) throw new Error('Xray core not found; this server needs it (reinstall Bulldozer)')
     const file = join(this.paths.dataDir, `${name}.json`)
     const withRelays = await Promise.all(entries.map(async (e) => (needsRelay(e.outbound) ? { ...e, relayPort: await freePort() } : e)))
     writeFileSync(file, JSON.stringify(buildXrayConfig(withRelays, 'warning', bindInterface), null, 2))
@@ -713,17 +713,17 @@ export class Core extends EventEmitter {
   /**
    * Makes a share link for a WARP server or config. It gets a new WARP account of its own, so
    * the person receiving it needs no access to Cloudflare's sign-up service and the sender's own
-   * account stays private. The link is the only copy of that account Bridge keeps.
+   * account stays private. The link is the only copy of that account Bulldozer keeps.
    */
   async shareWarpLink(server: ServerProfile): Promise<string> {
     if (!isWarp(server) || !server.warp) throw new Error('Not a WARP server')
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     const dir = join(this.warpDir, `share-${randomUUID()}`)
     mkdirSync(dir, { recursive: true })
     try {
       await this.registerWarp(() => undefined, dir)
-      // The link's account is a MASQUE one, which WireGuard can't use: the receiver's Bridge finds its own way.
+      // The link's account is a MASQUE one, which WireGuard can't use: the receiver's Bulldozer finds its own way.
       if (server.warp.method === 'wireguard') return warpShareLink({ method: 'auto' }, readFileSync(join(dir, WARP_IDENTITY_FILE), 'utf8'), 'Free WARP')
       return warpShareLink(server.warp, readFileSync(join(dir, WARP_IDENTITY_FILE), 'utf8'), server.name)
     } finally {
@@ -901,7 +901,7 @@ export class Core extends EventEmitter {
       }
       // 'close' and not 'exit', whose listeners killProcess takes off.
       child.once('close', () => relay?.stop())
-      // A test's tunnel: Stop ends it at once, even while Bridge is connected.
+      // A test's tunnel: Stop ends it at once, even while Bulldozer is connected.
       if (opts.fresh) {
         this.testChildren.add(child)
         child.once('close', () => this.testChildren.delete(child))
@@ -984,7 +984,7 @@ export class Core extends EventEmitter {
 
   /**
    * The last resort when Cloudflare's WARP sign-up is blocked and there is no server of the user's
-   * own to make the account through: one of the starter accounts in Bridge's daily list, picked at
+   * own to make the account through: one of the starter accounts in Bulldozer's daily list, picked at
    * random. They are public, so one is only used until replaceStarterAccount makes the user's own
    * account through the tunnel it opens.
    */
@@ -997,7 +997,7 @@ export class Core extends EventEmitter {
         if (!links.length) throw new Error('the list is empty')
         writeFileSync(join(dir, WARP_IDENTITY_FILE), parseWarpShareLink(links[Math.floor(Math.random() * links.length)]).identity)
         writeFileSync(join(dir, WARP_STARTER_MARK), url)
-        this.log("Free WARP: Cloudflare's sign-up is blocked here, so Bridge connects with a starter account from its daily list and then makes your own account through it")
+        this.log("Free WARP: Cloudflare's sign-up is blocked here, so Bulldozer connects with a starter account from its daily list and then makes your own account through it")
         return true
       } catch (e) {
         this.log(`Free WARP: the starter accounts from ${new URL(url).hostname} didn't come (${e instanceof Error ? e.message : e})`, 'warn')
@@ -1018,7 +1018,7 @@ export class Core extends EventEmitter {
       this.log('Free WARP: making your own WARP account through the tunnel')
       await this.runAether(warpRegisterArgs(join(dir, 'aether.toml'), [], this.probePort), 60_000)
       const made = join(dir, WARP_IDENTITY_FILE)
-      if (!existsSync(made)) return this.log('Free WARP: your own account could not be made yet; Bridge tries again next time', 'warn')
+      if (!existsSync(made)) return this.log('Free WARP: your own account could not be made yet; Bulldozer tries again next time', 'warn')
       writeFileSync(join(this.warpDir, WARP_IDENTITY_FILE), readFileSync(made, 'utf8'))
       rmSync(join(this.warpDir, WARP_STARTER_MARK), { force: true })
       this.log('Free WARP: your own WARP account is ready and is used from the next connection')
@@ -1044,7 +1044,7 @@ export class Core extends EventEmitter {
    * the one that gets through; its account is made first when there is none.
    */
   private async wireguardAtLast(account: WarpAccount, check: () => void, halt: () => boolean, opts: WarpLaunch = {}): Promise<WarpWinner | undefined> {
-    this.log(`Free WARP: no other way got through, so Bridge tries WireGuard${this.hasWireguard ? '' : ', which needs an account of its own first'}`)
+    this.log(`Free WARP: no other way got through, so Bulldozer tries WireGuard${this.hasWireguard ? '' : ', which needs an account of its own first'}`)
     this.progress('No way through yet; trying WireGuard')
     if (!this.hasWireguard) await this.runAether(warpRegisterArgs(account.config, ['--fragment'], undefined, 'wg'), WARP_WG_REGISTER_MS)
     check()
@@ -1061,7 +1061,7 @@ export class Core extends EventEmitter {
     if (this.hasWireguard || !this.probePort || this.status.state !== 'running') return
     this.log('Free WARP: making an account for WireGuard through the tunnel')
     await this.runAether(warpRegisterArgs(join(this.warpDir, 'aether.toml'), [], this.probePort, 'wg'), 60_000)
-    this.log(this.hasWireguard ? 'Free WARP: WireGuard is ready and is tried from the next connection' : 'Free WARP: the WireGuard account could not be made yet; Bridge tries again next time', this.hasWireguard ? 'info' : 'warn')
+    this.log(this.hasWireguard ? 'Free WARP: WireGuard is ready and is tried from the next connection' : 'Free WARP: the WireGuard account could not be made yet; Bulldozer tries again next time', this.hasWireguard ? 'info' : 'warn')
   }
 
   /**
@@ -1101,7 +1101,7 @@ export class Core extends EventEmitter {
     }
     // Only for the user's own account: a link shared with a friend or a WARP+ account must be new.
     if (dir === this.warpDir && (await this.useStarterAccount(dir))) return
-    const via = this.warpHelper?.() ? '' : ' Adding one of your own servers, or Firefox VPN, lets Bridge create it through that.'
+    const via = this.warpHelper?.() ? '' : ' Adding one of your own servers, or Firefox VPN, lets Bulldozer create it through that.'
     throw new Error(`Free WARP: could not create a WARP account, because Cloudflare's WARP service is blocked on this network right now (see Logs).${via}`)
   }
 
@@ -1174,7 +1174,7 @@ export class Core extends EventEmitter {
       }
       case 'warp': {
         if (!o.through) return this.testingWays ? warp() : this.steadyTunnel('WARP', o.cancelled, (halt, spare) => this.openWarpApart(halt, false, spare))
-        if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+        if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
         mkdirSync(this.warpDir, { recursive: true })
         if (!existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) {
           this.log('Free WARP: creating a WARP account through the outer tunnel')
@@ -1205,7 +1205,7 @@ export class Core extends EventEmitter {
       case 'psiphon': {
         const friend = hop.kind === 'friend'
         const bin = this.paths.psiphon
-        if (!bin || !existsSync(bin) || !this.paths.aether || !existsSync(this.paths.aether)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bridge')
+        if (!bin || !existsSync(bin) || !this.paths.aether || !existsSync(this.paths.aether)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bulldozer')
         mkdirSync(this.warpDir, { recursive: true })
         const port = await freePort()
         const data = join(this.warpDir, friend ? 'friend-psiphon' : `${o.inside ?? 'own'}-psiphon`)
@@ -1337,7 +1337,7 @@ export class Core extends EventEmitter {
   async withAnyWay<T>(use: (port: number, signal: AbortSignal) => Promise<T>, slow = false): Promise<T> {
     const stop = new AbortController()
     if (this.vpnPort) return use(this.vpnPort, stop.signal)
-    if (this.status.state !== 'stopped' || this.sideWay || this.scanningWarp) throw new Error('Bridge is busy; try again in a moment')
+    if (this.status.state !== 'stopped' || this.sideWay || this.scanningWarp) throw new Error('Bulldozer is busy; try again in a moment')
     const gen = this.startGen
     const cancelled = () => this.status.state !== 'stopped' || gen !== this.startGen
     let done = (): void => undefined
@@ -1381,7 +1381,7 @@ export class Core extends EventEmitter {
     try {
       // One missed check says little: it is asked again, twice and from two sides, before the others get their turn.
       if (await answers(e.opened.port, isSlowWay(e.way.hops) ? 15_000 : 5000)) return
-      this.log(`Emergency mode: ${e.way.name} stopped carrying traffic, so Bridge looks for another way`, 'warn')
+      this.log(`Emergency mode: ${e.way.name} stopped carrying traffic, so Bulldozer looks for another way`, 'warn')
       // With the computer's own internet down too, it says nothing about this way.
       if (this.status.health?.internet?.ok) this.noteEmergency(e.way, 'dead')
       const moved = await this.moveEmergency(e, this.emergencyWays(), () => this.failingSince === undefined)
@@ -1455,7 +1455,7 @@ export class Core extends EventEmitter {
     const watch = (name: string, opened: Opened) => {
       // A tunnel of a test's kind is the one in use now: stopping a test must leave it alone.
       if (opened.child) this.testChildren.delete(opened.child)
-      // The health check then finds nothing answering, and Bridge connects again (see watchHealth in index.ts).
+      // The health check then finds nothing answering, and Bulldozer connects again (see watchHealth in index.ts).
       opened.child?.once('exit', (code) => this.status.state === 'running' && gen === this.startGen && this.log(`${name} stopped unexpectedly (exit code ${code})`, 'error'))
     }
     if (hops.length === 1 && relay !== 'none' && !pinned) {
@@ -1484,7 +1484,7 @@ export class Core extends EventEmitter {
   /**
    * Opens `hop` through whichever relay gets it there: the computer's own line or another free way. The
    * next relay starts when one fails, or has been silent for a while; the first that carries a request
-   * wins and the others are stopped. Bridge starts with it next time.
+   * wins and the others are stopped. Bulldozer starts with it next time.
    */
   private async openRelayed(hop: Hop, cancelled: () => boolean, skip: RelayKind[] = []): Promise<{ relay: RelayKind; outer?: Opened; opened: Opened }> {
     const name = this.hopName(hop)
@@ -1526,7 +1526,7 @@ export class Core extends EventEmitter {
       if (halt()) break
       const trying: Hop[] = relay === 'none' ? [hop] : [{ kind: relay }, hop]
       if (before !== undefined) {
-        this.log(`${name}: ${called(before)} doesn't answer${failed.includes(before) ? '' : ' yet'}, so Bridge tries ${called(relay)}`)
+        this.log(`${name}: ${called(before)} doesn't answer${failed.includes(before) ? '' : ' yet'}, so Bulldozer tries ${called(relay)}`)
         this.progress(relay === 'none' ? `Connecting to ${name}` : `Switching the relay: connecting ${name} through ${called(relay)}`, trying)
       } else {
         this.log(`Connecting to ${name}${hop.location ? ` (${hop.location})` : ''}${relay === 'none' ? '' : ` through ${called(relay)}`}`)
@@ -1595,7 +1595,7 @@ export class Core extends EventEmitter {
     }
   }
 
-  /** Whether this copy of Bridge has the program a free way needs. */
+  /** Whether this copy of Bulldozer has the program a free way needs. */
   private wayInstalled(kind: WayKind): boolean {
     const has = (p?: string) => !!p && existsSync(p)
     if (kind === 'warp') return has(this.paths.aether)
@@ -1608,7 +1608,7 @@ export class Core extends EventEmitter {
 
   /**
    * A tunnel only for Proton VPN's API (signing in, the server list, this computer's key), where Proton's site
-   * is blocked: Bridge's own connection while it is on, else one of the user's own servers, WARP, Psiphon,
+   * is blocked: Bulldozer's own connection while it is on, else one of the user's own servers, WARP, Psiphon,
    * Lantern or Tor. WireGuard itself still goes straight. Undefined when none of them reached the internet.
    */
   private async protonRoute(halt: () => boolean, onVia?: (name: string) => void, skip: Set<string> = new Set(), only?: string): Promise<(Opened & { via?: string }) | undefined> {
@@ -1619,7 +1619,7 @@ export class Core extends EventEmitter {
       this.log('Proton VPN: reaching its API through the connection in use')
       return { port: running, stop: async () => undefined, via: 'connection' }
     }
-    this.log("Proton VPN: its site may be filtered here, so Bridge reaches it through another of its ways")
+    this.log("Proton VPN: its site may be filtered here, so Bulldozer reaches it through another of its ways")
     const tries: { key?: string; name: string; open: () => Promise<Opened> }[] = [
       // WARP first: it carries Proton's check page (a heavy one) fast; the user's own servers next, then the slower ways.
       ...(['warp'] as const)
@@ -1661,11 +1661,11 @@ export class Core extends EventEmitter {
       }
       await opened.stop().catch(() => undefined)
     }
-    if (!halt()) this.log("Proton VPN: none of Bridge's ways reached its API; asking it straight", 'warn')
+    if (!halt()) this.log("Proton VPN: none of Bulldozer's ways reached its API; asking it straight", 'warn')
     return undefined
   }
 
-  /** A tunnel that ends by itself while connected: the health check then finds nothing answering, and Bridge connects again. */
+  /** A tunnel that ends by itself while connected: the health check then finds nothing answering, and Bulldozer connects again. */
   private watchOpened(name: string, opened: Opened, gen: number): void {
     if (opened.child) this.testChildren.delete(opened.child)
     opened.child?.once('exit', (code) => this.status.state === 'running' && gen === this.startGen && this.log(`${name} stopped unexpectedly (exit code ${code})`, 'error'))
@@ -1725,7 +1725,7 @@ export class Core extends EventEmitter {
     const memory = this.readAuto()
     const seen = net ? memory.networks?.[net] : undefined
     const order = (seen ? autoOrderOn(seen, Date.now(), memory.last) : autoOrder(memory.last)).filter((k) => this.wayInstalled(k) && !(carrying && k === 'proton'))
-    if (!order.length) throw new Error('No free way is installed; reinstall Bridge')
+    if (!order.length) throw new Error('No free way is installed; reinstall Bulldozer')
     if (seen && order[0] && seen[order[0]]?.ok) this.log(`Auto: ${WAY_NAMES[order[0] as Exclude<WayKind, 'server'>]} connected on this network before, so it goes first`)
     const missed: string[] = []
     // Failures are written only once another way connects: when none does, the network itself is down
@@ -1805,7 +1805,7 @@ export class Core extends EventEmitter {
   /** The relay that stopped carrying traffic while connected: the next connect leaves it for last. */
   private deadRelay?: { kind: WayKind; relay: RelayKind; at: number }
 
-  /** Told by the app shell when the way in use went silent and Bridge is about to connect it again. */
+  /** Told by the app shell when the way in use went silent and Bulldozer is about to connect it again. */
   /** The way Auto connection connected through on this connection, and on which network: noted as failed there if it stops carrying traffic. */
   private autoConnected?: { kind: WayKind; net: string | undefined }
 
@@ -1924,7 +1924,7 @@ export class Core extends EventEmitter {
   }
   private wayTestStop = false
 
-  /** Ends a running full test together with the programs it started; before Bridge quits. */
+  /** Ends a running full test together with the programs it started; before Bulldozer quits. */
   async endWayTest(): Promise<void> {
     this.stopWayTest()
     for (let i = 0; i < 80 && this.testingWays; i++) await new Promise((r) => setTimeout(r, 100))
@@ -1937,7 +1937,7 @@ export class Core extends EventEmitter {
   /** Opens each of these ways with real traffic, checks and measures it, and says which is best (see runWayTest). */
   async testWays(ways: Hop[][], emit: (t: WayTest) => void): Promise<WayTest> {
     if (this.status.state !== 'stopped') throw new Error('Disconnect first: the full test opens each way on your own internet')
-    if (this.scanningWarp || this.sideWay) throw new Error('Bridge is already running another test')
+    if (this.scanningWarp || this.sideWay) throw new Error('Bulldozer is already running another test')
     const tries: WayTry[] = ways.map((hops) => ({ hops, state: 'waiting' }))
     const test: WayTest = { running: true, startedAt: Date.now(), tries }
     this.wayTest = test
@@ -2012,7 +2012,7 @@ export class Core extends EventEmitter {
    * and Iranian lines may then hold it back, which everything inside it feels.
    */
   private async openWarpApart(stopped: () => boolean, patient = false, spare = false): Promise<Opened> {
-    if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     await this.ensureWarpAccount(stopped)
     const net = await currentNetwork(this.paths.hello)
     const state = this.readWarpState()
@@ -2093,7 +2093,7 @@ export class Core extends EventEmitter {
   /** The tunnels that have another standing by (see steady.ts): WARP wherever it carries another tunnel or runs inside one. */
   private steady = new Set<SteadyTunnel>()
 
-  /** `open`'s tunnel on a port of its own that another tunnel of the same kind can take over, for as long as Bridge is connected. */
+  /** `open`'s tunnel on a port of its own that another tunnel of the same kind can take over, for as long as Bulldozer is connected. */
   private async steadyTunnel(name: string, cancelled: () => boolean, open: (halt: () => boolean, spare: boolean) => Promise<Opened>, through?: number): Promise<Opened> {
     const first = await open(cancelled, false)
     const keep = (t: Opened): Opened => {
@@ -2134,11 +2134,11 @@ export class Core extends EventEmitter {
   private async psiphonInFirefox(choice: string, proxyPort: number, gen: number): Promise<number | undefined> {
     this.foxPsiphon = 'failed'
     const alone = (why: string): undefined => {
-      this.log(`Firefox VPN: ${why}, so Bridge uses Firefox VPN alone`, 'warn')
+      this.log(`Firefox VPN: ${why}, so Bulldozer uses Firefox VPN alone`, 'warn')
       return undefined
     }
     const bin = this.paths.psiphon
-    if (!bin || !existsSync(bin) || !this.paths.aether || !existsSync(this.paths.aether)) return alone('Psiphon (psiphon-tunnel-core.exe) is missing; reinstall Bridge')
+    if (!bin || !existsSync(bin) || !this.paths.aether || !existsSync(this.paths.aether)) return alone('Psiphon (psiphon-tunnel-core.exe) is missing; reinstall Bulldozer')
     mkdirSync(this.warpDir, { recursive: true })
     const port = await freePort()
     this.log(`Firefox VPN: connecting Psiphon through it${choice === 'auto' ? '' : `, asking for an exit in ${choice}`}`)
@@ -2152,7 +2152,7 @@ export class Core extends EventEmitter {
       if (exit) {
         this.log(`Firefox VPN: Psiphon connected, exit ${exit} (local SOCKS ${port})`)
         this.foxPsiphon = 'on'
-        // The health check then finds nothing answering, and Bridge connects again (see watchHealth in index.ts).
+        // The health check then finds nothing answering, and Bulldozer connects again (see watchHealth in index.ts).
         child.once('exit', (code) => this.status.state === 'running' && this.warpChildren.has(child) && this.log(`Psiphon stopped unexpectedly (exit code ${code})`, 'error'))
         return port
       }
@@ -2176,7 +2176,7 @@ export class Core extends EventEmitter {
     if (choice === WARP_FIREFOX) return this.viaWarpAlone(server, gen, true)
     if (!choice || choice === 'IR') return this.viaWarpChecked(server, gen, !choice)
     const bin = this.paths.psiphon
-    if (!bin || !existsSync(bin)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bridge')
+    if (!bin || !existsSync(bin)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bulldozer')
     this.psiphonChain = { bin, region: choice === 'auto' ? undefined : choice }
     let tunnel: ServerProfile
     try {
@@ -2187,12 +2187,12 @@ export class Core extends EventEmitter {
       this.psiphonChain = undefined
     }
     // Psiphon doesn't get through on some networks at some times. WARP itself is up by then, so
-    // Bridge connects with it alone, as Fastest would, instead of failing.
+    // Bulldozer connects with it alone, as Fastest would, instead of failing.
     // When Psiphon fails to start, Aether stops with it, so WARP then starts again on its own.
     const won = this.wonWarp
     const alive = () => !!won && won.child.exitCode === null && won.child.signalCode === null
     const fastest = async (why: string): Promise<ServerProfile> => {
-      this.log(`Free WARP: ${why}, so Bridge connects with Fastest (WARP alone) instead`, 'warn')
+      this.log(`Free WARP: ${why}, so Bulldozer connects with Fastest (WARP alone) instead`, 'warn')
       if (alive()) return tunnel
       this.checkCancelled(gen)
       return this.viaWarpAlone(server, gen)
@@ -2222,11 +2222,11 @@ export class Core extends EventEmitter {
   /**
    * An exit in `region` at full speed: HTTP/3 alone, whose handshake Aether makes through Psiphon
    * there before moving the tunnel to this line (see WARP_FULL_SPEED). Where UDP is blocked or
-   * Psiphon doesn't start, Bridge connects with Fastest instead, as with Psiphon inside WARP.
+   * Psiphon doesn't start, Bulldozer connects with Fastest instead, as with Psiphon inside WARP.
    */
   private async viaWarpFullSpeed(server: ServerProfile, gen: number, region: string, fallback = true): Promise<ServerProfile> {
     const bin = this.paths.psiphon
-    if (!bin || !existsSync(bin)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bridge')
+    if (!bin || !existsSync(bin)) throw new Error('Psiphon (psiphon-tunnel-core.exe) not found; reinstall Bulldozer')
     this.log(`Free WARP: exit in ${region} at full speed. Only the HTTP/3 handshake goes through Psiphon in ${region}; then the tunnel moves to your own line`)
     this.handoff = { bin, region }
     try {
@@ -2235,7 +2235,7 @@ export class Core extends EventEmitter {
     } catch (e) {
       if (e instanceof Cancelled || !fallback) throw e
       this.checkCancelled(gen)
-      this.log(`Free WARP: no exit in ${region} at full speed on this network now (${e instanceof Error ? e.message : e}), so Bridge connects with Fastest (WARP alone) instead`, 'warn')
+      this.log(`Free WARP: no exit in ${region} at full speed on this network now (${e instanceof Error ? e.message : e}), so Bulldozer connects with Fastest (WARP alone) instead`, 'warn')
       this.progress('Connecting with Fastest instead')
     } finally {
       this.handoff = undefined
@@ -2245,7 +2245,7 @@ export class Core extends EventEmitter {
 
   /**
    * Free WARP with no country: WARP alone, as long as a real request gets through it. WARP can connect and
-   * still carry nothing (the filter lets its handshake through and then chokes it), so then Bridge tries
+   * still carry nothing (the filter lets its handshake through and then chokes it), so then Bulldozer tries
    * Germany at full speed (Fastest only), then WARP through the other free ways, as Psiphon or Opera picked
    * alone do (see openRelayed). When WARP alone went silent twice lately (see relayDied) Germany goes first,
    * but WARP alone still gets its turn before the other ways. Firefox VPN only when chosen under Location.
@@ -2434,7 +2434,7 @@ export class Core extends EventEmitter {
   /** `viaFirefox`: go through Firefox VPN without trying the other ways first. */
   private async viaWarpAlone(server: ServerProfile, gen: number, viaFirefox = false): Promise<ServerProfile> {
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     mkdirSync(this.warpDir, { recursive: true })
     const shared = !!server.warp?.shared
     // A received config brings its own account. Otherwise one account for every attempt, made
@@ -2451,7 +2451,7 @@ export class Core extends EventEmitter {
       this.progress('Connecting WARP through Firefox VPN')
       winner = await this.raceWarpFirefox(account, () => this.status.state !== 'starting' || gen !== this.startGen).catch((e) => {
         this.checkCancelled(gen)
-        this.log(`Free WARP: no way through Firefox VPN now (${e instanceof Error ? e.message : e}), so Bridge tries the other ways`, 'warn')
+        this.log(`Free WARP: no way through Firefox VPN now (${e instanceof Error ? e.message : e}), so Bulldozer tries the other ways`, 'warn')
         this.progress("Firefox VPN didn't work; looking for another way")
         this.firefoxFailedAt = Date.now()
         return undefined
@@ -2587,7 +2587,7 @@ export class Core extends EventEmitter {
     if (await this.firefox.wantsPing().catch(() => false)) void this.pingFirefox(false).catch(() => undefined)
   }
 
-  /** When the tunnel in use goes away by itself (not one that another took over from), the spare takes over, or else Bridge disconnects. */
+  /** When the tunnel in use goes away by itself (not one that another took over from), the spare takes over, or else Bulldozer disconnects. */
   private watchWarp(won: WarpWinner): void {
     won.child.once('exit', async (code) => {
       if (this.spareWarp === won) return this.dropSpare('its program stopped', false)
@@ -2602,7 +2602,7 @@ export class Core extends EventEmitter {
    * Moves Free WARP to another tunnel while staying connected: a new one, on another gateway and with
    * the server name `name` if it shows one, starts on a spare port the running config already has
    * (see WarpSlots). Only connections that went through the old tunnel are closed; the adapter and
-   * everything else stay as they are. If it doesn't work, Bridge's health check connects again.
+   * everything else stay as they are. If it doesn't work, Bulldozer's health check connects again.
    */
   private async swapWarp(old: WarpWinner, name: string): Promise<void> {
     const slots = this.warpSlots
@@ -2624,7 +2624,7 @@ export class Core extends EventEmitter {
       this.watchWarp(w)
       await this.useWarpTunnel(w, old, to)
     } catch (e) {
-      this.log(`Free WARP: could not move to ${where} without disconnecting (${e instanceof Error ? e.message : e}); if the tunnel stays down, Bridge connects again`, 'warn')
+      this.log(`Free WARP: could not move to ${where} without disconnecting (${e instanceof Error ? e.message : e}); if the tunnel stays down, Bulldozer connects again`, 'warn')
     } finally {
       this.swappingWarp = false
     }
@@ -2703,7 +2703,7 @@ export class Core extends EventEmitter {
     // again and again, the wait grows, but never past a minute.
     if (Date.now() - spare.wonAt >= WARP_EARLY_DEATH_MS) this.spareCuts = 0
     const wait = Math.min(SPARE_AGAIN_MS * 2 ** this.spareCuts++, SPARE_CHECK_MS)
-    this.log(`Free WARP: the spare tunnel is gone (${why}); Bridge opens another in ${wait / 1000} s`)
+    this.log(`Free WARP: the spare tunnel is gone (${why}); Bulldozer opens another in ${wait / 1000} s`)
     this.planSpare(wait)
   }
 
@@ -2867,7 +2867,7 @@ export class Core extends EventEmitter {
     if (!net || this.wonWarp !== won) return
     const state = this.readWarpState()
     this.writeWarpState({ ...rememberWay(state, net, { method: won.method, peer: won.peer, name: won.name, style: won.style, at: Date.now() }), ...(won.style !== undefined ? { helloStyle: won.style } : {}) })
-    this.log(`Free WARP: ${warpLabel(won.method)} via ${won.peer}${firefoxNote(won)} keeps working here, so Bridge starts with it next time on this network`)
+    this.log(`Free WARP: ${warpLabel(won.method)} via ${won.peer}${firefoxNote(won)} keeps working here, so Bulldozer starts with it next time on this network`)
   }
 
   /** When the background name search last ran. */
@@ -2886,7 +2886,7 @@ export class Core extends EventEmitter {
     if (left.length > SNI_RESERVE || this.scanningWarp || this.status.state !== 'running' || this.failingSince !== undefined) return
     if (Date.now() - this.sniSearchAt < SNI_SEARCH_EVERY_MS) return
     this.sniSearchAt = Date.now()
-    this.log(`Free WARP: ${left.length ? `only ${left.join(', ')} is left` : 'every server name was cut'}, so Bridge looks for new names in the background; the VPN stays connected`)
+    this.log(`Free WARP: ${left.length ? `only ${left.join(', ')} is left` : 'every server name was cut'}, so Bulldozer looks for new names in the background; the VPN stays connected`)
     const d = await this.diagnoseWarp(undefined, (x) => this.emit('warpDiagnosis', x), true, true).catch(() => undefined)
     if (d?.hopeless) this.sniSearchAt = Date.now() + SNI_HOPELESS_WAIT_MS - SNI_SEARCH_EVERY_MS
     const won = this.wonWarp
@@ -2904,7 +2904,7 @@ export class Core extends EventEmitter {
     if (this.scanningWarp || this.status.state !== 'stopped') return false
     if (Date.now() - this.sniSearchAt < SNI_AFTER_FAILURE_MS) return false
     this.sniSearchAt = Date.now()
-    this.log('Free WARP could not connect, so Bridge looks for server names that get through on your network (Tools, SNI finder)')
+    this.log('Free WARP could not connect, so Bulldozer looks for server names that get through on your network (Tools, SNI finder)')
     const d = await this.diagnoseWarp(undefined, (x) => this.emit('warpDiagnosis', x), true, true).catch(() => undefined)
     return !!d && !d.error && (d.names.some((n) => n.state === 'works') || d.checks.some((c) => c.id === 'hidden' && c.state === 'ok'))
   }
@@ -2919,7 +2919,7 @@ export class Core extends EventEmitter {
     const prefer = methods.length < 2 ? undefined : (methods.find(prefersForeignExit) ?? methods.find((m) => m === 'h3'))
     const foreign = !!prefer && prefersForeignExit(prefer)
     const wait = !!prefer && (foreign ? waitForGool(state) : waitForH3(state))
-    if (prefer && !wait) this.log(`Free WARP: ${foreign ? 'Gool' : 'HTTP/3 or WireGuard'} didn't get through recently, so Bridge takes the first way that works (it gets waited for again after ${GOOL_RETRY_MS / 3_600_000} h)`)
+    if (prefer && !wait) this.log(`Free WARP: ${foreign ? 'Gool' : 'HTTP/3 or WireGuard'} didn't get through recently, so Bulldozer takes the first way that works (it gets waited for again after ${GOOL_RETRY_MS / 3_600_000} h)`)
     let winner: WarpWinner
     try {
       winner = await this.raceWarp(attempts, wait ? prefer : undefined, account, halt)
@@ -2935,7 +2935,7 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * "Find configs": runs every method at once on the real network (Bridge must be disconnected)
+   * "Find configs": runs every method at once on the real network (Bulldozer must be disconnected)
    * and keeps each one that carries traffic, with the gateway it used and its measured speed.
    * Then it looks for further gateways on the methods that work, so there are several to choose
    * from. Each tunnel is stopped as soon as it has been measured.
@@ -2944,7 +2944,7 @@ export class Core extends EventEmitter {
     if (this.status.state !== 'stopped') throw new Error('Disconnect first: configs are tested on your own network, not through the VPN')
     if (this.scanningWarp) throw new Error('Already finding WARP configs')
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     this.scanningWarp = true
     this.ownSearch = false
     this.diagnosisState = 'stopped'
@@ -3024,7 +3024,7 @@ export class Core extends EventEmitter {
   async setWarpKey(key: string): Promise<WarpAccountInfo> {
     if (!isWarpKey(key)) throw new Error("That doesn't look like a WARP+ key. It has three groups of eight letters and digits, like AAAAAAAA-BBBBBBBB-CCCCCCCC")
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     mkdirSync(this.warpDir, { recursive: true })
     const identity = join(this.warpDir, WARP_IDENTITY_FILE)
     if (!existsSync(identity)) await this.registerWarp(() => undefined)
@@ -3089,10 +3089,10 @@ export class Core extends EventEmitter {
 
   /** Runs `use` with the local port of a temporary WARP tunnel, to reach what the network blocks. Only while disconnected. */
   async withWarpProxy<T>(use: (port: number) => Promise<T>): Promise<T> {
-    if (this.status.state !== 'stopped') throw new Error('Bridge is connected')
+    if (this.status.state !== 'stopped') throw new Error('Bulldozer is connected')
     if (this.scanningWarp) throw new Error('Already finding WARP configs')
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     mkdirSync(this.warpDir, { recursive: true })
     const gen = this.startGen
     if (!existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) await this.registerWarp(() => this.checkCancelled(gen))
@@ -3230,9 +3230,9 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * The tunnel in use stopped carrying traffic, and Bridge is about to connect again. When it died
+   * The tunnel in use stopped carrying traffic, and Bulldozer is about to connect again. When it died
    * soon after connecting, its server name is to blame, so the new connection uses the next one
-   * (if Bridge has already moved on, that one stays).
+   * (if Bulldozer has already moved on, that one stays).
    */
   markDeadWarpName(): void {
     const won = this.wonWarp
@@ -3241,13 +3241,13 @@ export class Core extends EventEmitter {
 
   /**
    * The tunnel keeps losing its traffic right after connecting, which is how Iran's firewall
-   * treats a MASQUE server name it has learned: the next connect uses the next name. Bridge's
+   * treats a MASQUE server name it has learned: the next connect uses the next name. Bulldozer's
    * health check connects again by itself (see recoverWarp in index.ts).
    */
   private switchMasqueSni(sni: string): string | undefined {
     const state = this.readWarpState()
     const marked = { ...state, sniCut: markSnis(state, [sni]) }
-    // Bridge already moved on (another tunnel, or a test found better names): follow it.
+    // Bulldozer already moved on (another tunnel, or a test found better names): follow it.
     if (masqueSni(state) !== sni) {
       this.writeWarpState(marked)
       return masqueSni(state)
@@ -3283,7 +3283,7 @@ export class Core extends EventEmitter {
   private speedAbort?: AbortController
 
   /**
-   * The WARP speed finder, on the real network (Bridge must be disconnected): for each of the best
+   * The WARP speed finder, on the real network (Bulldozer must be disconnected): for each of the best
    * clean names, a WARP tunnel over HTTP/2, over HTTP/2 with a split ClientHello and (once) over
    * HTTP/3, each on the gateway a fresh scan finds; then a download through it, and pings until it
    * has held for half a minute. The best way of that round is tried on two more gateways. The
@@ -3293,7 +3293,7 @@ export class Core extends EventEmitter {
     if (this.status.state !== 'stopped') throw new Error('Disconnect first: the test runs on your own network, not through the VPN')
     if (this.scanningWarp) throw new Error('Already testing or finding WARP configs')
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     this.scanningWarp = true
     this.ownSearch = false
     this.diagnosisStopped = false
@@ -3338,7 +3338,7 @@ export class Core extends EventEmitter {
       if (!best) throw new Error('No way into WARP carried traffic for half a minute on this network. Run the SNI finder for other clean names, or try Firefox VPN.')
       f.best = { method: best.method, name: best.name, peer: best.peer!, mbps: best.mbps!, at: Date.now(), net: await currentNetwork(this.paths.hello) }
       const state = this.readWarpState()
-      // Its name becomes the one in use, as Bridge's own choice: the firewall may still learn it.
+      // Its name becomes the one in use, as Bulldozer's own choice: the firewall may still learn it.
       this.writeWarpState({ ...state, fast: f.best, sni: best.name, sniChosen: undefined })
       this.log(`WARP speed finder: fastest is ${warpLabel(best.method)} with ${best.name} via ${best.peer} (${best.mbps} Mbps); Fastest connects with it from now on`)
     } catch (e) {
@@ -3393,7 +3393,7 @@ export class Core extends EventEmitter {
     }
   }
 
-  /** Drops a name from the clean ones; if Free WARP was using it, Bridge picks the next. */
+  /** Drops a name from the clean ones; if Free WARP was using it, Bulldozer picks the next. */
   forgetWarpName(name: string): WarpNames {
     const n = name.trim().toLowerCase()
     const state = this.readWarpState()
@@ -3403,19 +3403,19 @@ export class Core extends EventEmitter {
     return this.warpNames()
   }
 
-  /** Makes Free WARP use `name`; empty goes back to Bridge choosing. Takes effect on the next connect. */
+  /** Makes Free WARP use `name`; empty goes back to Bulldozer choosing. Takes effect on the next connect. */
   setWarpName(name: string): WarpNames {
     const n = name.trim().toLowerCase()
     if (n && !isHostName(n)) throw new Error(`"${name}" is not a server name. It looks like chatgpt.com`)
     const state = this.readWarpState()
     mkdirSync(this.warpDir, { recursive: true })
     this.writeWarpState({ ...state, sni: n || undefined, sniChosen: n ? true : undefined })
-    this.log(n ? `Free WARP: server name set to ${n}` : `Free WARP: Bridge chooses the server name again (${masqueSni({ ...state, sni: undefined })})`)
+    this.log(n ? `Free WARP: server name set to ${n}` : `Free WARP: Bulldozer chooses the server name again (${masqueSni({ ...state, sni: undefined })})`)
     return this.warpNames()
   }
 
   private lastDiagnosis?: WarpDiagnosis
-  /** The name test that runs now was started by Bridge itself, not by the user. */
+  /** The name test that runs now was started by Bulldozer itself, not by the user. */
   private ownSearch = false
   private diagnosisStopped = false
 
@@ -3440,7 +3440,7 @@ export class Core extends EventEmitter {
   }
 
   /**
-   * Stopped by the user, or Bridge connected or disconnected since the test began: its tunnels and
+   * Stopped by the user, or Bulldozer connected or disconnected since the test began: its tunnels and
    * checks were set up for the state it began in.
    */
   private get diagnosisHalted(): boolean {
@@ -3450,7 +3450,7 @@ export class Core extends EventEmitter {
   private diagnosisState: CoreStatus['state'] = 'stopped'
 
   /**
-   * The network test, on the real network (Bridge must be disconnected): the internet itself, a
+   * The network test, on the real network (Bulldozer must be disconnected): the internet itself, a
    * WARP address, UDP (HTTP/3), then a real WARP tunnel over HTTP/2 (over IPv4, and over IPv6 where
    * the network has it, since the firewall treats them apart) with each server name, kept
    * busy for half a minute, since the firewall lets a tunnel with a name it has learned connect and
@@ -3459,18 +3459,18 @@ export class Core extends EventEmitter {
    *
    * With `find` it is the SNI finder: a quick TLS check of the online list plus `only` (the
    * user's own names), and a real tunnel for each name that passes, as soon as it passes (see
-   * sniFinderNames). The user's names and Bridge's own get a tunnel whatever the TLS check says: it
+   * sniFinderNames). The user's names and Bulldozer's own get a tunnel whatever the TLS check says: it
    * asks a single WARP address, and Aether knows many more. The clean names are kept even when the
    * user stops it halfway.
    */
   async diagnoseWarp(only: string[] | undefined, onUpdate: (d: WarpDiagnosis) => void, find = false, background = false): Promise<WarpDiagnosis> {
     // While connected it still tests your own network: aether.exe is kept out of the VPN, and
-    // Bridge's own checks leave from the real adapter (directSource).
+    // Bulldozer's own checks leave from the real adapter (directSource).
     const connected = this.status.state === 'running'
-    if (!connected && this.status.state !== 'stopped') throw new Error('Wait until Bridge has finished connecting or disconnecting, then test')
+    if (!connected && this.status.state !== 'stopped') throw new Error('Wait until Bulldozer has finished connecting or disconnecting, then test')
     if (this.scanningWarp) throw new Error('Already testing or finding WARP configs')
     const exe = this.paths.aether
-    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
     const own = [...new Set((only ?? []).map((n) => n.trim().toLowerCase()).filter(Boolean))]
     const bad = own.find((n) => !isHostName(n))
     const finderNames = () => sniFinderNames(this.readWarpState(), this.sniList?.names() ?? [], own)
@@ -3632,7 +3632,7 @@ export class Core extends EventEmitter {
         screening = false
       }
       // The finder stops once it has enough clean names; the network test goes through its whole list.
-      // One Bridge started by itself also stops when a hidden name works: no clean one is needed then.
+      // One Bulldozer started by itself also stops when a hidden name works: no clean one is needed then.
       const enough = () => find && (d.names.filter((n) => n.state === 'works').length >= SNI_FINDER_ENOUGH || (background && d.checks.some((c) => c.id === 'hidden' && c.state === 'ok')))
       const timeUp = () => find && Date.now() - d.startedAt > SNI_FINDER_MS
       /** While connected, names that all fail are not worth what the search costs the apps. */
@@ -3657,7 +3657,7 @@ export class Core extends EventEmitter {
       // when its time was up get their turn in the next run.
       if (hopeless()) {
         d.hopeless = true
-        this.log('SNI finder: every name tried here was cut or did not connect, so Bridge leaves it for now')
+        this.log('SNI finder: every name tried here was cut or did not connect, so Bulldozer leaves it for now')
       }
       if (enough() || timeUp() || d.hopeless) d.names = d.names.filter((n) => n.state !== 'waiting')
       if (this.diagnosisHalted) throw new Cancelled()
@@ -3815,7 +3815,7 @@ export class Core extends EventEmitter {
     this.emit('status', s)
   }
 
-  /** While connecting, tells the window what Bridge is doing now, so a long connect isn't a mystery. */
+  /** While connecting, tells the window what Bulldozer is doing now, so a long connect isn't a mystery. */
   /** `hops`: the tunnels being tried now, for the picture on the Dashboard. */
   private progress(text: string, hops = this.status.hops): void {
     if (this.status.state === 'starting') this.setStatus({ ...this.status, progress: text, hops })
@@ -3855,19 +3855,19 @@ export class Core extends EventEmitter {
     if (this.showConnections || level !== 'info' || !/\b(inbound|outbound)( packet)? connection\b/.test(text)) this.log(text, level)
     const timedOut = text.match(DIRECT_TIMEOUT)?.[1]
     if (timedOut) this.onDirectTimeout(timedOut)
-    // 10.10.34.x is Iran's block page. Bridge's own DNS never answers with it, so an app
+    // 10.10.34.x is Iran's block page. Bulldozer's own DNS never answers with it, so an app
     // connecting there took the answer from the ISP's DNS (Windows asks every adapter's DNS
     // server, and without Strict mode the ISP's reply can win). Such an app can't reach the
     // site even on VPN, because the address itself is wrong.
     if (/inbound connection (from \S+ )?to 10\.10\.34\.\d+:/.test(text)) {
-      // Clearing Windows' DNS cache makes the app ask again, now through Bridge (at most once a minute).
+      // Clearing Windows' DNS cache makes the app ask again, now through Bulldozer (at most once a minute).
       if (Date.now() - this.censoredDnsFlushedAt > 60_000) {
         this.censoredDnsFlushedAt = Date.now()
         void flushDns()
       }
       if (!this.censoredDnsWarned) {
         this.censoredDnsWarned = true
-        this.log('An app got a censored DNS answer from your ISP (10.10.34.x) instead of Bridge, so a blocked site may not open even on VPN. Bridge cleared Windows\' DNS cache so it asks again; if it keeps happening, turn on Strict mode in Settings.', 'warn')
+        this.log('An app got a censored DNS answer from your ISP (10.10.34.x) instead of Bulldozer, so a blocked site may not open even on VPN. Bulldozer cleared Windows\' DNS cache so it asks again; if it keeps happening, turn on Strict mode in Settings.', 'warn')
       }
     }
   }
@@ -3879,7 +3879,7 @@ export class Core extends EventEmitter {
    */
   async start(server: ServerProfile, settings: Settings, appRules: AppRule[], alternates: ServerProfile[] = []): Promise<void> {
     this.showConnections = settings.logLevel === 'debug'
-    // A search of Bridge's own, or a test begun while connected, gives way; one the user started while
+    // A search of Bulldozer's own, or a test begun while connected, gives way; one the user started while
     // disconnected is theirs to stop.
     let waited = false
     if (this.scanningWarp && (this.ownSearch || this.testingWays || this.diagnosisState === 'running')) {
@@ -3894,7 +3894,7 @@ export class Core extends EventEmitter {
       waited = !!waiting
     }
     if (this.scanningWarp) {
-      const error = 'Bridge is still finding WARP configs; connect when it is done'
+      const error = 'Bulldozer is still finding WARP configs; connect when it is done'
       if (waited) this.setStatus({ state: 'stopped', error })
       throw new Error(error)
     }
@@ -3934,7 +3934,7 @@ export class Core extends EventEmitter {
       // Server names resolve while the network is read: neither waits for the other.
       const pinning = Promise.all([usesWarp || usesFirefox || usesWay ? Promise.resolve(server) : this.pinServer(server), this.pinAlternates(alternates)])
       pinning.catch(() => undefined)
-      // Per-App hands only the chosen apps to Bridge through its driver when that is installed,
+      // Per-App hands only the chosen apps to Bulldozer through its driver when that is installed,
       // and falls back to the VPN adapter (which every app's traffic passes) when it isn't.
       const driverInstalled = settings.mode === 'per-app' && !!this.paths.perApp && (await perAppDriverReady(this.paths.perApp))
       const routeProblem = driverInstalled ? await perAppRouteProblem(this.paths.perApp!) : undefined
@@ -3946,7 +3946,7 @@ export class Core extends EventEmitter {
         this.log(`The Per-App driver can't work on this connection: ${routeProblem}. Per-App uses the VPN adapter this time, so connecting and disconnecting can interrupt apps that are not on the VPN. Turning off another VPN, or restarting Windows after installing the driver, may help.`, 'warn')
       }
       const tun = usesTun(settings.mode) && !redirect
-      // Both need Bridge's own clean DNS: TUN answers every app's lookups, and so does Per-App (see pointDnsHere).
+      // Both need Bulldozer's own clean DNS: TUN answers every app's lookups, and so does Per-App (see pointDnsHere).
       const ownDns = tun || redirect
       // The tunnels of a way open on local ports and need nothing of what is read below, which takes about 2 s.
       const ways = usesWay ? timed('tunnels', isEmergency(server) ? this.viaEmergency(server, gen) : isAutoFree(server) ? this.viaAutoFree(server, gen) : this.viaWay(server, gen)) : undefined
@@ -3987,8 +3987,8 @@ export class Core extends EventEmitter {
       else if (ownDns) {
         // The check before connecting is one try of a few seconds, and on some networks in Iran it
         // fails now and then. The network's own DNS would then answer blocked sites (Discord) with
-        // the block page, so Bridge's clean DNS asks through the VPN instead.
-        this.log(`DNS-over-HTTPS did not answer directly on this network, so Bridge's DNS asks it through the VPN${localDns ? ` (your network's DNS ${localDns.server} only as a last resort)` : ''}`, 'warn')
+        // the block page, so Bulldozer's clean DNS asks through the VPN instead.
+        this.log(`DNS-over-HTTPS did not answer directly on this network, so Bulldozer's DNS asks it through the VPN${localDns ? ` (your network's DNS ${localDns.server} only as a last resort)` : ''}`, 'warn')
       }
       if (ownDns) {
         // Answers every app's lookups, so one stalled connection can't hold them all up (see dnsrelay.ts).
@@ -4004,11 +4004,11 @@ export class Core extends EventEmitter {
       const dnsRelayPort = await this.dnsRelay?.start()
       this.realAdapter = tun ? net.interfaceAlias : undefined
       if (tun && settings.strictRoute && localDns?.type !== 'https') this.log('DNS-over-HTTPS is not reachable on this network, so Strict mode stays off for this connection', 'warn')
-      // With other tunnels up, pin Bridge's own traffic to the real adapter so it never
+      // With other tunnels up, pin Bulldozer's own traffic to the real adapter so it never
       // leaves through (or fights with) another tool's tunnel.
       const defaultInterface = net.bindPhysical ? net.interfaceAlias : undefined
-      if (net.otherTunnels.length) this.log(`Other tunnels are active: ${net.otherTunnels.join(', ')}. They may conflict with Bridge.`, 'warn')
-      if (defaultInterface) this.log(`Bridge traffic is bound to "${defaultInterface}" to stay out of other tunnels`)
+      if (net.otherTunnels.length) this.log(`Other tunnels are active: ${net.otherTunnels.join(', ')}. They may conflict with Bulldozer.`, 'warn')
+      if (defaultInterface) this.log(`Bulldozer traffic is bound to "${defaultInterface}" to stay out of other tunnels`)
       // With the Per-App driver, apps set to "Other VPN" are simply left alone, so they keep the other tool's route.
       if (tun && net.otherInterface) this.log(`Apps set to "Other VPN" go through "${net.otherInterface}"`)
       else if (tun && appRules.some((r) => r.enabled && r.action === 'other')) this.log('No other VPN adapter found; apps set to "Other VPN" go direct', 'warn')
@@ -4028,16 +4028,16 @@ export class Core extends EventEmitter {
             exclude: this.ownPrograms()
           }
         : undefined
-      // Pointing Windows' DNS at Bridge only helps with clean answers (the DNS relay, which asks by
-      // address only, so Bridge's own lookups through Windows don't loop back). It can only be port 53.
+      // Pointing Windows' DNS at Bulldozer only helps with clean answers (the DNS relay, which asks by
+      // address only, so Bulldozer's own lookups through Windows don't loop back). It can only be port 53.
       const cleanDns = !!dnsRelayPort
       const dnsAddress = redirect && cleanDns ? await freeDnsAddress() : undefined
       const dnsListen = dnsAddress ? { address: dnsAddress, port: 53 } : undefined
-      if (redirect && !cleanDns) this.log("Bridge's DNS did not start, so apps on the VPN keep your normal DNS; blocked sites (such as Discord) may not open in them", 'warn')
+      if (redirect && !cleanDns) this.log("Bulldozer's DNS did not start, so apps on the VPN keep your normal DNS; blocked sites (such as Discord) may not open in them", 'warn')
       else if (redirect && !dnsListen) {
         const owners = await dnsPortOwners().catch(() => '')
         this.log(`Port 53 is in use by another program${owners ? ` (${owners})` : ''}, so apps on the VPN keep your normal DNS; blocked sites (such as Discord) may not open in them. Close that program or turn off its DNS, then reconnect.`, 'warn')
-      } else if (dnsAddress && dnsAddress !== '127.0.0.1') this.log(`127.0.0.1:53 is taken, so Bridge answers Windows' DNS on ${dnsAddress}`)
+      } else if (dnsAddress && dnsAddress !== '127.0.0.1') this.log(`127.0.0.1:53 is taken, so Bulldozer answers Windows' DNS on ${dnsAddress}`)
       const lanListen = settings.lanShare ? (this.paths.lanListen ?? '0.0.0.0') : undefined
       // Taken by another program, it would keep sing-box, and so the whole connection, from starting.
       const lanFree = !!lanListen && (await portIsFree(lanPort(settings), lanListen))
@@ -4057,7 +4057,7 @@ export class Core extends EventEmitter {
           dnsRelayPort,
           // xray.exe's traffic (a safety net; it is bound to the real adapter) and aether.exe's
           // (which can't be bound on Windows, so it does reach TUN) must not loop back into the VPN.
-          // bridge-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
+          // bulldozer-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
           bypassProcesses: [...(this.xrayChild && this.paths.xray ? [this.paths.xray] : []), ...[this.paths.aether, this.paths.hello, ...(usesWarp || usesWay || throughKind || usesFirefox ? [this.paths.fox] : []), ...(usesWay || this.warpRelayed || throughKind ? [this.paths.psiphon, this.paths.free, this.own.googleExe, this.paths.tor, this.paths.lantern, this.paths.proton, ...(this.paths.tor ? [join(dirname(this.paths.tor), 'lyrebird.exe')] : [])] : [])].flatMap((p) => p ?? [])],
           dnsProcess: usesWay ? this.own.dnsExe : undefined,
           defaultInterface,
@@ -4115,14 +4115,14 @@ export class Core extends EventEmitter {
       this.warpOptions = usesWarp ? server.warp : undefined
       this.child.once('exit', (code) => this.onUnexpectedExit(code))
       // Apps opened before connecting may have Iran's fake answer (10.10.34.x) for blocked
-      // sites in Windows' DNS cache; drop it so they ask again through Bridge's clean DNS.
+      // sites in Windows' DNS cache; drop it so they ask again through Bulldozer's clean DNS.
       if (tun) await flushDns()
       if (redirectTo) {
         this.watchdog = startWatchdog(process.pid)
-        // Pointing Windows' DNS at Bridge and starting the driver don't depend on each other.
+        // Pointing Windows' DNS at Bulldozer and starting the driver don't depend on each other.
         if (dnsListen) this.dnsPointed = true
         const pointing = dnsListen
-          ? timed('Windows DNS', pointDnsHere(dnsListen.address, net.dnsServers)).catch((e) => this.log(`Could not point Windows DNS at Bridge: ${e instanceof Error ? e.message : e}`, 'warn'))
+          ? timed('Windows DNS', pointDnsHere(dnsListen.address, net.dnsServers)).catch((e) => this.log(`Could not point Windows DNS at Bulldozer: ${e instanceof Error ? e.message : e}`, 'warn'))
           : Promise.resolve()
         this.progress('Starting the Per-App driver')
         this.redirect = redirectTo
@@ -4131,7 +4131,7 @@ export class Core extends EventEmitter {
         this.perAppRun = run
         this.checkCancelled(gen)
         this.log(`Per-App: ${appRules.filter((r) => r.enabled && r.action === 'proxy').length} app(s) go through the VPN; nothing else on this PC was changed`)
-        if (this.sites.length && !dnsListen) this.log("Sites on the VPN need Bridge's DNS, which did not start; they keep your normal route", 'warn')
+        if (this.sites.length && !dnsListen) this.log("Sites on the VPN need Bulldozer's DNS, which did not start; they keep your normal route", 'warn')
         else if (this.sites.length) this.log(`Per-App: ${this.sites.length} site(s) go through the VPN from every app: ${this.sites.join(', ')}`)
       }
 
@@ -4143,7 +4143,7 @@ export class Core extends EventEmitter {
       if (lan) {
         this.log(`Sharing with other devices on this network: ${lan.addresses.length ? lan.addresses.map((a) => `${a}:${lan.port}`).join(', ') : `port ${lan.port}, but this computer has no address on a local network now`} (HTTP and SOCKS5${settings.lanPassword ? ', with a password' : ''})`)
         // Not awaited: it takes a moment and only other devices wait for it.
-        if (this.paths.manageSystemProxy !== false) void allowLan(this.paths.singBox).then((ok) => ok || this.log('Windows Firewall may stop other devices: allow sing-box if Windows asks, or restart Bridge as administrator', 'warn'))
+        if (this.paths.manageSystemProxy !== false) void allowLan(this.paths.singBox).then((ok) => ok || this.log('Windows Firewall may stop other devices: allow sing-box if Windows asks, or restart Bulldozer as administrator', 'warn'))
       }
       // Cancelled during the last steps: don't report it connected.
       this.checkCancelled(gen)
@@ -4341,7 +4341,7 @@ export class Core extends EventEmitter {
     const sure = Date.now() - (this.failingSince ?? Date.now()) >= SPARE_AFTER_FAILING_MS
     if (!sure && (await quickPing(won.port, 2500)) !== undefined) return
     if (this.wonWarp !== won || this.status.state !== 'running' || this.failingSince === undefined) return
-    // Apps come first: Bridge's own search for names leaves the line to the tunnels they need.
+    // Apps come first: Bulldozer's own search for names leaves the line to the tunnels they need.
     if (this.scanningWarp && this.ownSearch) {
       this.log('SNI finder: stopped, because the tunnel in use is not answering')
       this.stopWarpDiagnosis()
@@ -4365,7 +4365,7 @@ export class Core extends EventEmitter {
    */
   async updateAppRules(rules: AppRule[], affectedPaths: string[]): Promise<boolean> {
     writeAppRuleSets(this.appRulesDir, rules)
-    // bridge-perapp.exe reads its rules when it starts; restarting it only interrupts the apps it redirects.
+    // bulldozer-perapp.exe reads its rules when it starts; restarting it only interrupts the apps it redirects.
     if (this.redirect && this.status.state === 'running') {
       // More apps on the VPN than inbounds: the caller reconnects, which makes enough of them.
       if (appSlots(rules, Infinity).length > this.redirect.ports.length) return true
@@ -4413,12 +4413,12 @@ export class Core extends EventEmitter {
     this.log(sites.length ? `Sites on the VPN: ${sites.join(', ')}` : 'No sites on the VPN')
   }
 
-  /** Bridge's own programs, which the Per-App driver must never hand back to Bridge. */
+  /** Bulldozer's own programs, which the Per-App driver must never hand back to Bulldozer. */
   private ownPrograms(): string[] {
     return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.proton, this.paths.tor && join(dirname(this.paths.tor), 'lyrebird.exe')].filter((p): p is string => !!p)
   }
 
-  /** The rules bridge-perapp.exe reads. */
+  /** The rules bulldozer-perapp.exe reads. */
   private get perAppConfig(): string {
     return join(this.paths.dataDir, 'perapp.json')
   }
@@ -4459,7 +4459,7 @@ export class Core extends EventEmitter {
     if (!check.ok) check = await this.probe(api, serverTag(server.id), testUrl)
     if (this.api !== api || this.status.state !== 'running') return false
     if (!check.ok) {
-      this.log(`${server.name} did not answer through the running connection (${check.error}), so Bridge connects to it again from the start`, 'warn')
+      this.log(`${server.name} did not answer through the running connection (${check.error}), so Bulldozer connects to it again from the start`, 'warn')
       return false
     }
     this.wonWarp = undefined
@@ -4541,7 +4541,7 @@ export class Core extends EventEmitter {
     this.spareWarp = undefined
     this.spareFails = this.spareCuts = 0
     this.failingSince = undefined
-    // Apps stop being handed to Bridge before sing-box goes away, so none is left pointing at a closed port.
+    // Apps stop being handed to Bulldozer before sing-box goes away, so none is left pointing at a closed port.
     if (this.redirect) {
       this.redirect = undefined
       this.slotPaths = []
@@ -4553,7 +4553,7 @@ export class Core extends EventEmitter {
       this.dnsPointed = false
       await restoreDns().catch((e) => this.log(`Could not give Windows its own DNS back: ${e instanceof Error ? e.message : e}`, 'warn'))
     }
-    // Everything it would undo is undone; it is Bridge's own child, so ending it by handle is safe.
+    // Everything it would undo is undone; it is Bulldozer's own child, so ending it by handle is safe.
     this.watchdog?.kill()
     this.watchdog = undefined
     if (this.proxyPort !== undefined) {
@@ -4602,7 +4602,7 @@ export class Core extends EventEmitter {
       const live = new Map<string, number>()
       const routes = new Map<string, Set<string>>()
       for (const c of snap.connections || []) {
-        // Through the Per-App driver the program is always bridge-perapp.exe; the inbound says which app it is.
+        // Through the Per-App driver the program is always bulldozer-perapp.exe; the inbound says which app it is.
         const slot = c.metadata.type?.match(/\/apps-in-(\d+)$/)?.[1]
         const viaSites = c.metadata.type?.endsWith(`/${SITES_INBOUND}`)
         const path = viaSites ? SITES_TRAFFIC : (slot !== undefined && this.slotPaths[Number(slot)]) || c.metadata.processPath || ''
@@ -4612,8 +4612,8 @@ export class Core extends EventEmitter {
         const prev = this.seenConns.get(c.id) || { path, up: 0, down: 0 }
         let app = this.appTotals.get(path)
         if (!app) {
-          // With the Per-App driver, every app on the VPN reaches sing-box through bridge-perapp.exe.
-          const name = !path ? 'Other / system' : path === SITES_TRAFFIC ? 'Sites on VPN' : this.redirect && /\\bridge-perapp\.exe$/i.test(path) ? 'Apps on VPN (Per-App driver)' : path.split('\\').pop()!
+          // With the Per-App driver, every app on the VPN reaches sing-box through bulldozer-perapp.exe.
+          const name = !path ? 'Other / system' : path === SITES_TRAFFIC ? 'Sites on VPN' : this.redirect && /\\bulldozer-perapp\.exe$/i.test(path) ? 'Apps on VPN (Per-App driver)' : path.split('\\').pop()!
           app = { path, name, upload: 0, download: 0, connections: 0 }
           this.appTotals.set(path, app)
         }

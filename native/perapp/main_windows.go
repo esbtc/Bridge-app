@@ -1,12 +1,12 @@
 //go:build windows
 
-// bridge-perapp sends only the chosen programs' connections to Bridge, like Proxifier: the rest of
+// bulldozer-perapp sends only the chosen programs' connections to Bulldozer, like Proxifier: the rest of
 // the computer keeps its own route, so connecting or disconnecting never drops a game that isn't
-// on the VPN. It needs the Windows Packet Filter driver, which Bridge's installer adds.
+// on the VPN. It needs the Windows Packet Filter driver, which Bulldozer's installer adds.
 //
-//	bridge-perapp -config <file> -parent <pid>
+//	bulldozer-perapp -config <file> -parent <pid>
 //
-// Prints "ready" once it redirects, and stops when Bridge exits or closes its input.
+// Prints "ready" once it redirects, and stops when Bulldozer exits or closes its input.
 package main
 
 import (
@@ -23,8 +23,8 @@ import (
 )
 
 func main() {
-	config := flag.String("config", "", "the rules Bridge wrote")
-	parent := flag.Int("parent", 0, "stop when this process (Bridge) exits")
+	config := flag.String("config", "", "the rules Bulldozer wrote")
+	parent := flag.Int("parent", 0, "stop when this process (Bulldozer) exits")
 	check := flag.Bool("check", false, "only say whether the driver is installed")
 	checkRoute := flag.Bool("check-route", false, "only say whether the driver sees the adapter the internet goes through")
 	flag.Parse()
@@ -81,17 +81,17 @@ func main() {
 				r.noQuic.Store(false)
 			}
 		}
-		stop <- "Bridge closed the connection"
+		stop <- "Bulldozer closed the connection"
 	}()
 	if *parent > 0 {
 		go func() {
 			h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(*parent))
 			if err != nil {
-				stop <- "Bridge is gone"
+				stop <- "Bulldozer is gone"
 				return
 			}
 			_, _ = windows.WaitForSingleObject(h, windows.INFINITE)
-			stop <- "Bridge exited"
+			stop <- "Bulldozer exited"
 		}()
 	}
 	why := <-stop

@@ -36,7 +36,7 @@ type bridgeLine struct {
 
 // parseBridge reads a line as Tor writes them: obfs4 1.2.3.4:443 FINGERPRINT cert=... iat-mode=0
 func parseBridge(line string) (bridgeLine, bool) {
-	words := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "Bridge "))
+	words := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "Bulldozer "))
 	if len(words) < 3 || (words[0] != "obfs4" && words[0] != "webtunnel") {
 		return bridgeLine{}, false
 	}
@@ -122,7 +122,7 @@ func testBridges(ctx context.Context, lyrebird, file, state string, want int) er
 			}
 			working++
 			// They come in the order they answered, so the fastest are first.
-			emit(event{Type: "bridge", Text: r.b.text, Ms: r.ms})
+			emit(event{Type: "bulldozer", Text: r.b.text, Ms: r.ms})
 			if settled == nil {
 				settled = time.After(bridgesSettle)
 			}

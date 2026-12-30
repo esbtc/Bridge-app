@@ -6,7 +6,7 @@ import type { AppState, CoreStatus, LogLine, TrafficStats, UpdateStatus } from '
 import { errorMessage, speed } from './format'
 import { cn } from '@/lib/utils'
 import { isRtl, setLanguage, t } from './i18n'
-import { BridgeLogo, Flag, StatusDot, WarpMark, warpLocation, type Tone } from '@/components/common'
+import { BulldozerLogo, Flag, StatusDot, WarpMark, warpLocation, type Tone } from '@/components/common'
 import { hopName } from '@/components/Ways'
 import { Toaster } from '@/components/ui/misc'
 import { TelegramInvite } from '@/components/TelegramInvite'
@@ -21,7 +21,7 @@ import { Logs } from './pages/Logs'
 import { Tools } from './pages/Tools'
 import { SettingsPage } from './pages/Settings'
 
-export const api = window.bridge
+export const api = window.bulldozer
 
 export type Page = 'home' | 'free' | 'servers' | 'apps' | 'tools' | 'logs' | 'settings'
 
@@ -64,7 +64,7 @@ export function connectionSummary(status: CoreStatus): {
   return { tone: 'muted', label: t('Not connected') }
 }
 
-const COLLAPSED_KEY = 'bridge.sidebarCollapsed'
+const COLLAPSED_KEY = 'bulldozer.sidebarCollapsed'
 
 /** The sidebar's collapsed state, remembered in this window's storage (a convenience only). */
 /** Below this window width the sidebar collapses on its own, to leave the page room. */
@@ -221,7 +221,7 @@ export function App() {
                     aria-label={t('Expand sidebar')}
                     className="group/logo hover:bg-sidebar-accent relative flex size-10 cursor-pointer items-center justify-center rounded-lg transition-colors"
                   >
-                    <BridgeLogo className="size-8 transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0" />
+                    <BulldozerLogo className="size-8 transition-opacity duration-150 group-hover/logo:opacity-0 group-focus-visible/logo:opacity-0" />
                     <PanelLeftOpen className="text-foreground absolute size-4 opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100 group-focus-visible/logo:opacity-100" />
                   </button>
                 </TooltipTrigger>
@@ -230,9 +230,9 @@ export function App() {
             </div>
           ) : (
             <div className="mb-6 flex items-center gap-2.5 px-2">
-              <BridgeLogo className="size-8 drop-shadow-[0_4px_14px_color-mix(in_oklch,var(--primary)_40%,transparent)]" />
+              <BulldozerLogo className="size-8 drop-shadow-[0_4px_14px_color-mix(in_oklch,var(--primary)_40%,transparent)]" />
               <div className="min-w-0 flex-1 leading-tight">
-                <div className="text-[15px] font-semibold tracking-[-0.02em]">{t('Bridge')}</div>
+                <div className="text-[15px] font-semibold tracking-[-0.02em]">{t('Bulldozer')}</div>
                 {update.current && <div className="text-muted-foreground tabular text-[11px]" dir="ltr">v{update.current}</div>}
               </div>
               <Tooltip>
@@ -341,7 +341,7 @@ export function App() {
   )
 }
 
-/** Shown in the sidebar while a new Bridge version is available, downloading or installing. */
+/** Shown in the sidebar while a new Bulldozer version is available, downloading or installing. */
 function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: PageProps['run']; collapsed: boolean }) {
   const u = update.update
   if (!u || !['available', 'downloading', 'installing'].includes(update.state)) return null
@@ -349,7 +349,7 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
   if (collapsed) {
     const busy = update.state !== 'available'
     return (
-      <SideTip show label={busy ? t('Updating to Bridge {version}… {pct}%', { version: u.version, pct }) : t('Bridge {version} is available: install and restart', { version: u.version })}>
+      <SideTip show label={busy ? t('Updating to Bulldozer {version}… {pct}%', { version: u.version, pct }) : t('Bulldozer {version} is available: install and restart', { version: u.version })}>
         <button
           disabled={busy}
           onClick={() => run(() => api.installUpdate())}
@@ -369,7 +369,7 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
         {t('Update available')}
       </div>
       <div className="text-muted-foreground mt-0.5 flex items-center justify-between gap-2">
-        <span>{t('Bridge')}{" "}{u.version}</span>
+        <span>{t('Bulldozer')}{" "}{u.version}</span>
         <button className="hover:text-brand cursor-pointer underline-offset-2 hover:underline" onClick={() => run(() => api.openUpdatePage())}>
           {t('What\'s new')}
         </button>
@@ -381,7 +381,7 @@ function UpdateCard({ update, run, collapsed }: { update: UpdateStatus; run: Pag
       ) : (
         <>
           <Progress value={pct} className="mt-2.5" />
-          <div className="text-muted-foreground tabular mt-1.5">{update.state === 'installing' ? t('Installing, Bridge will reopen…') : `Downloading… ${pct}%`}</div>
+          <div className="text-muted-foreground tabular mt-1.5">{update.state === 'installing' ? t('Installing, Bulldozer will reopen…') : `Downloading… ${pct}%`}</div>
         </>
       )}
     </div>

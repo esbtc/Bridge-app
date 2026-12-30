@@ -87,7 +87,7 @@ func TestDualStackOnThisComputer(t *testing.T) {
 	}
 }
 
-// Programs the helper can't open (here a protected one; for Bridge without administrator rights,
+// Programs the helper can't open (here a protected one; for Bulldozer without administrator rights,
 // any program run as administrator or as a service) are still named.
 func TestProgramPathWithoutOpening(t *testing.T) {
 	self, err := openedPath(uint32(os.Getpid()))

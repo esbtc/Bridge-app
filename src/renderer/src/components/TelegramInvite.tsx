@@ -1,4 +1,4 @@
-// Asks once, a little after Bridge opens, whether the user wants to follow the Telegram channel
+// Asks once, a little after Bulldozer opens, whether the user wants to follow the Telegram channel
 // for news and updates. Settings keeps a link to it for later.
 import { useEffect, useState } from 'react'
 import { Send } from 'lucide-react'
@@ -8,11 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 export const TELEGRAM_CHANNEL = 'https://t.me/Bridge_solution'
-const ASKED = 'bridge.telegramAsked'
-/** Long enough that it doesn't get in the way of whatever the user opened Bridge to do. */
+const ASKED = 'bulldozer.telegramAsked'
+/** Long enough that it doesn't get in the way of whatever the user opened Bulldozer to do. */
 const DELAY_MS = 8_000
 
-/** Opens the channel in the user's browser or Telegram (the main process opens links outside Bridge). */
+/** Opens the channel in the user's browser or Telegram (the main process opens links outside Bulldozer). */
 export function openTelegram(): void {
   window.open(TELEGRAM_CHANNEL, '_blank')
 }
@@ -36,7 +36,7 @@ export function TelegramInvite() {
         <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,#F2B53A_0%,transparent_70%)] opacity-25" />
         <DialogHeader className="relative items-center text-center sm:text-center">
           <Emoji name="megaphone" className="my-1 size-24" />
-          <DialogTitle>{t('Follow Bridge on Telegram')}</DialogTitle>
+          <DialogTitle>{t('Follow Bulldozer on Telegram')}</DialogTitle>
           <DialogDescription>{t('News, new versions, and new ways through the filtering reach the channel first.')}</DialogDescription>
         </DialogHeader>
         <div dir="ltr" className="text-muted-foreground text-center font-mono text-xs">

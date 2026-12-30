@@ -1,17 +1,17 @@
-// Bridge's own client for Proton VPN: the user signs in with their own Proton account (the free
-// plan is enough), and Bridge connects to Proton's WireGuard servers in its own network stack and
+// Bulldozer's own client for Proton VPN: the user signs in with their own Proton account (the free
+// plan is enough), and Bulldozer connects to Proton's WireGuard servers in its own network stack and
 // offers them as a local SOCKS5 port, like its other free ways. Proton's apps and its API client
 // (github.com/ProtonVPN, GPL-3.0) show how the API is spoken to; SRP comes from Proton's go-srp
 // (MIT) and WireGuard from wireguard-go (MIT). Not made, sponsored or endorsed by Proton AG.
 //
-//	bridge-proton.exe login  --data DIR        reads the e-mail or user name, then the password, one a line, from stdin
-//	bridge-proton.exe places --data DIR        the countries this account can use
-//	bridge-proton.exe connect --data DIR --port P [--country CC] [--relay HOST:PORT]
-//	bridge-proton.exe logout --data DIR
+//	bulldozer-proton.exe login  --data DIR        reads the e-mail or user name, then the password, one a line, from stdin
+//	bulldozer-proton.exe places --data DIR        the countries this account can use
+//	bulldozer-proton.exe connect --data DIR --port P [--country CC] [--relay HOST:PORT]
+//	bulldozer-proton.exe logout --data DIR
 //
-// On Windows it is bridge-proton.exe, on Android libproton.so; the same source.
+// On Windows it is bulldozer-proton.exe, on Android libproton.so; the same source.
 //
-// Every line meant for Bridge starts with "BRIDGE-PROTON ".
+// Every line meant for Bulldozer starts with "BULLDOZER-PROTON ".
 package main
 
 import (
@@ -54,16 +54,16 @@ import (
 
 const api = "https://vpn-api.proton.me"
 
-// appVersion says what client this is. Bridge doesn't pass itself off as one of Proton's own apps.
+// appVersion says what client this is. Bulldozer doesn't pass itself off as one of Proton's own apps.
 var appVersion = "Other"
 
-func say(format string, a ...any) { fmt.Printf("BRIDGE-PROTON "+format+"\n", a...) }
+func say(format string, a ...any) { fmt.Printf("BULLDOZER-PROTON "+format+"\n", a...) }
 
 // withCodes: while signing in, an error from Proton starts with its number ("ERROR 8002 ..."), so
-// Bridge can say it in the user's language. Other commands keep the plain text they always had.
+// Bulldozer can say it in the user's language. Other commands keep the plain text they always had.
 var withCodes bool
 
-// codedError is an error worded by Bridge that still carries Proton's number.
+// codedError is an error worded by Bulldozer that still carries Proton's number.
 type codedError struct {
 	Code int
 	Text string
@@ -88,7 +88,7 @@ func fail(err error) {
 
 func main() {
 	if len(os.Args) < 2 {
-		fail(errors.New("usage: bridge-proton.exe login|places|connect|logout --data DIR"))
+		fail(errors.New("usage: bulldozer-proton.exe login|places|connect|logout --data DIR"))
 	}
 	cmd := os.Args[1]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -290,14 +290,14 @@ func (c *client) login() error {
 	if err := c.save(); err != nil {
 		return err
 	}
-	// The countries now, through the same way in: Bridge then needn't open a second way just for them.
+	// The countries now, through the same way in: Bulldozer then needn't open a second way just for them.
 	_ = c.places()
 	plan, tier := c.plan()
 	say("OK %s", jsonText(map[string]any{"user": user, "plan": plan, "tier": tier}))
 	return nil
 }
 
-// withCheck sends one request. When Proton wants to see a person (9001), Bridge shows its check page,
+// withCheck sends one request. When Proton wants to see a person (9001), Bulldozer shows its check page,
 // then sends the very same request again. As in Proton's own Linux app, the page is opened as a full
 // page, not embedded: solving it there records the answer on Proton's own token, and the request goes
 // back with that token. (The token an embedded page hands over was refused, the check came again, and
@@ -381,7 +381,7 @@ func (c *client) tryLogin(user string, password []byte) error {
 		return err
 	}
 	if out.ServerProof != base64.StdEncoding.EncodeToString(proofs.ExpectedServerProof) {
-		return errors.New("Proton's server didn't prove who it is; Bridge stopped signing in")
+		return errors.New("Proton's server didn't prove who it is; Bulldozer stopped signing in")
 	}
 	c.s = session{UID: out.UID, AccessToken: out.AccessToken, RefreshToken: out.RefreshToken}
 	if out.TwoFA.Enabled&1 != 0 {
@@ -398,13 +398,13 @@ func (c *client) tryLogin(user string, password []byte) error {
 				return fmt.Errorf("the code didn't work: %w", err)
 			}
 			if try >= 3 {
-				// No number here: Proton's (often 8002) would read as a wrong password in Bridge.
+				// No number here: Proton's (often 8002) would read as a wrong password in Bulldozer.
 				return &codedError{0, "the code didn't work: " + err.Error()}
 			}
 			say("CODE AGAIN")
 		}
 	} else if out.TwoFA.Enabled != 0 {
-		return errors.New("this account signs in with a security key only; Bridge can use a code from an authenticator app")
+		return errors.New("this account signs in with a security key only; Bulldozer can use a code from an authenticator app")
 	}
 	return nil
 }
@@ -814,7 +814,7 @@ type tunnel struct {
 func open(private ed25519.PrivateKey, serverKey, endpoint, relay string) (*tunnel, error) {
 	peer, err := base64.StdEncoding.DecodeString(serverKey)
 	if err != nil || len(peer) != 32 {
-		return nil, errors.New("Proton gave a server key Bridge can't read")
+		return nil, errors.New("Proton gave a server key Bulldozer can't read")
 	}
 	tun, tnet, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.2.0.2")}, []netip.Addr{netip.MustParseAddr("10.2.0.1")}, 1280)
 	if err != nil {

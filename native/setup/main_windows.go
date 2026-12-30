@@ -1,6 +1,6 @@
 //go:build windows
 
-// Bridge Setup: Bridge's installer in the app's own look. The window is a page (ui/index.html) in
+// Bulldozer Setup: Bulldozer's installer in the app's own look. The window is a page (ui/index.html) in
 // Windows' WebView2; the installing itself is done by the electron-builder installer carried
 // inside (see payload.go), run silently, so updates keep working exactly as before. Without
 // WebView2, or when started silently (/S, as updates do), that installer simply runs on its own.
@@ -33,6 +33,9 @@ import (
 //go:embed ui/index.html
 var page string
 
+//go:embed ui/icon.png
+var iconPng []byte
+
 //go:embed ui/fonts/Geist-Variable.woff2
 var geist []byte
 
@@ -46,7 +49,7 @@ var vazirBold []byte
 const width, height = 440, 600
 
 const (
-	// Asks a new copy of Bridge Setup to try WebView2 with a folder outside %TEMP%.
+	// Asks a new copy of Bulldozer Setup to try WebView2 with a folder outside %TEMP%.
 	retryFlag = "--webview-retry"
 	// How long WebView2 gets to make the window, even on a slow PC's first start.
 	windowTimeout = 30 * time.Second
@@ -65,7 +68,7 @@ func init() {
 }
 
 func main() {
-	logf("Bridge Setup started: %v", os.Args[1:])
+	logf("Bulldozer Setup started: %v", os.Args[1:])
 	self, err := os.Executable()
 	if err != nil {
 		fail(err)
@@ -79,12 +82,12 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	work, err := os.MkdirTemp("", "bridge-setup-")
+	work, err := os.MkdirTemp("", "bulldozer-setup-")
 	if err != nil {
 		fail(err)
 	}
 	defer os.RemoveAll(work)
-	installer := filepath.Join(work, "Bridge-Installer.exe")
+	installer := filepath.Join(work, "Bulldozer-Installer.exe")
 
 	// Started silently (an update, or someone scripting it): the inner installer does it all.
 	for _, a := range os.Args[1:] {
@@ -99,7 +102,7 @@ func main() {
 	dataPath := filepath.Join(work, "webview")
 	retrying := slices.Contains(os.Args[1:], retryFlag)
 	if retrying {
-		dataPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Bridge Setup WebView")
+		dataPath = filepath.Join(os.Getenv("LOCALAPPDATA"), "Bulldozer Setup WebView")
 		defer os.RemoveAll(dataPath)
 	}
 	var once sync.Once
@@ -107,7 +110,7 @@ func main() {
 	giveUp := func(reason string) {
 		once.Do(func() {
 			logf("the window could not open: %s", reason)
-			hideWindow("Bridge Setup")
+			hideWindow("Bulldozer Setup")
 			code := 0
 			if retrying {
 				logf("running the classic installer")
@@ -137,7 +140,7 @@ func main() {
 		DataPath:  dataPath,
 		AutoFocus: true,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "Bridge Setup",
+			Title:  "Bulldozer Setup",
 			Width:  uint(width * scale),
 			Height: uint(height * scale),
 			IconId: 1,
@@ -171,7 +174,7 @@ func main() {
 
 // libraryLog takes what the WebView2 library logs. When it can't make its window it ends the
 // program with log.Fatal, which a windowed program has nowhere to show, so the reason goes to
-// Bridge Setup's log and giveUp runs before the library can exit.
+// Bulldozer Setup's log and giveUp runs before the library can exit.
 type libraryLog struct{ giveUp func(string) }
 
 func (l libraryLog) Write(p []byte) (int, error) {
@@ -196,6 +199,7 @@ func html() string {
 		return "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(b)
 	}
 	return strings.NewReplacer(
+		"{{ICON}}", data(iconPng, "image/png"),
 		"{{GEIST}}", data(geist, "font/woff2"),
 		"{{VAZIR_REGULAR}}", data(vazirRegular, "font/ttf"),
 		"{{VAZIR_BOLD}}", data(vazirBold, "font/ttf"),
@@ -226,7 +230,7 @@ type info struct {
 func (s *setup) info() info {
 	dir, version := installed()
 	if dir == "" {
-		dir = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Bridge")
+		dir = filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Bulldozer")
 	}
 	lang := "en"
 	// Persian Windows (LANG_PERSIAN), or a Persian keyboard as the first one.
@@ -249,7 +253,7 @@ func driverInstalled() bool {
 	return true
 }
 
-// installed is where Bridge already is, from the entry its installer leaves for Windows' app list.
+// installed is where Bulldozer already is, from the entry its installer leaves for Windows' app list.
 func installed() (dir, version string) {
 	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Uninstall`, registry.READ)
 	if err != nil {
@@ -266,7 +270,7 @@ func installed() (dir, version string) {
 		uninstall, _, _ := sub.GetStringValue("UninstallString")
 		v, _, _ := sub.GetStringValue("DisplayVersion")
 		sub.Close()
-		if location := dirOfUninstaller(uninstall); strings.HasPrefix(name, "Bridge ") && location != "" {
+		if location := dirOfUninstaller(uninstall); strings.HasPrefix(name, "Bulldozer ") && location != "" {
 			return location, v
 		}
 	}
@@ -278,8 +282,8 @@ func (s *setup) chooseFolder(current string) string {
 	if picked == "" {
 		return ""
 	}
-	if !strings.EqualFold(filepath.Base(picked), "Bridge") {
-		picked = filepath.Join(picked, "Bridge")
+	if !strings.EqualFold(filepath.Base(picked), "Bulldozer") {
+		picked = filepath.Join(picked, "Bulldozer")
 	}
 	return picked
 }
@@ -322,11 +326,11 @@ func (s *setup) work(o options) result {
 		return result{Error: err.Error()}
 	}
 	desktop, _ := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0)
-	link := filepath.Join(desktop, "Bridge.lnk")
+	link := filepath.Join(desktop, "Bulldozer.lnk")
 	_, statErr := os.Stat(link)
 	hadLink := statErr == nil
 
-	// Copying: the folder grows toward the size of an installed Bridge.
+	// Copying: the folder grows toward the size of an installed Bulldozer.
 	done := make(chan int, 1)
 	go func() { done <- run(s.installer, "/S /D="+o.Dir) }()
 	steps := 0.75
@@ -355,8 +359,8 @@ wait:
 	if code != 0 {
 		return result{Error: fmt.Sprintf("The installer stopped with code %d. Details: %s", code, logPath())}
 	}
-	if _, err := os.Stat(filepath.Join(o.Dir, "Bridge.exe")); err != nil {
-		return result{Error: "Bridge.exe is missing after installing. Details: " + logPath()}
+	if _, err := os.Stat(filepath.Join(o.Dir, "Bulldozer.exe")); err != nil {
+		return result{Error: "Bulldozer.exe is missing after installing. Details: " + logPath()}
 	}
 	r := result{OK: true}
 	if o.Driver {
@@ -382,7 +386,7 @@ func (s *setup) open() {
 	s.mu.Lock()
 	dir := s.dir
 	s.mu.Unlock()
-	c := exec.Command(filepath.Join(dir, "Bridge.exe"))
+	c := exec.Command(filepath.Join(dir, "Bulldozer.exe"))
 	c.Dir = dir
 	_ = c.Start()
 	s.w.Terminate()
@@ -392,7 +396,7 @@ func (s *setup) close() {
 	s.mu.Lock()
 	busy := s.busy
 	s.mu.Unlock()
-	// Closing halfway would leave Bridge half installed.
+	// Closing halfway would leave Bulldozer half installed.
 	if !busy {
 		s.w.Terminate()
 	}
@@ -510,7 +514,7 @@ func pickFolder(owner uintptr) string {
 		Image       int32
 	}
 	name := make([]uint16, windows.MAX_PATH)
-	title, _ := windows.UTF16PtrFromString("Bridge")
+	title, _ := windows.UTF16PtrFromString("Bulldozer")
 	bi := browseInfo{Owner: owner, DisplayName: &name[0], Title: title, Flags: 0x0001 | 0x0040} // BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE
 	pidl, _, _ := shell32.NewProc("SHBrowseForFolderW").Call(uintptr(unsafe.Pointer(&bi)))
 	if pidl == 0 {
@@ -566,7 +570,7 @@ func frameless(hwnd uintptr) {
 
 func showWindow(hwnd uintptr, cmd uintptr) { user32.NewProc("ShowWindow").Call(hwnd, cmd) }
 
-func logPath() string { return filepath.Join(os.TempDir(), "bridge-setup.log") }
+func logPath() string { return filepath.Join(os.TempDir(), "bulldozer-setup.log") }
 
 func logf(format string, args ...any) {
 	f, err := os.OpenFile(logPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -586,8 +590,8 @@ func must(err error) {
 // fail shows a plain Windows message, since there may be no window to show it in.
 func fail(err error) {
 	logf("failed: %v", err)
-	text, _ := windows.UTF16PtrFromString("Bridge Setup could not start: " + err.Error())
-	title, _ := windows.UTF16PtrFromString("Bridge Setup")
+	text, _ := windows.UTF16PtrFromString("Bulldozer Setup could not start: " + err.Error())
+	title, _ := windows.UTF16PtrFromString("Bulldozer Setup")
 	windows.MessageBox(0, text, title, windows.MB_ICONERROR)
 	os.Exit(1)
 }

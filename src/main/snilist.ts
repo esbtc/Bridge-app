@@ -1,4 +1,4 @@
-// The online list of server names the SNI finder goes through, shared with Bridge for Android:
+// The online list of server names the SNI finder goes through, shared with Bulldozer for Android:
 // https://github.com/m4hdisa/Bridge-sni, checked every day. Plain text, one name per line, best first.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'

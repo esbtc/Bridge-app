@@ -1,8 +1,8 @@
-// bridge-free.exe: free VPN networks behind one local SOCKS5 port, and a tester for Tor bridges.
+// bulldozer-free.exe: free VPN networks behind one local SOCKS5 port, and a tester for Tor bridges.
 //
-//	bridge-free opera|veepn|onevpn|vpngate|riseup --bind 127.0.0.1:1080 --dir <state folder> [--region EU] [--api-proxy 127.0.0.1:9050] [--upstream 127.0.0.1:1080]
-//	bridge-free opera|veepn|onevpn|vpngate|riseup --locations --dir <state folder>
-//	bridge-free bridges --lyrebird <exe> --file <bridge lines> --dir <state folder> [--want 6]
+//	bulldozer-free opera|veepn|onevpn|vpngate|riseup --bind 127.0.0.1:1080 --dir <state folder> [--region EU] [--api-proxy 127.0.0.1:9050] [--upstream 127.0.0.1:1080]
+//	bulldozer-free opera|veepn|onevpn|vpngate|riseup --locations --dir <state folder>
+//	bulldozer-free bridges --lyrebird <exe> --file <bridge lines> --dir <state folder> [--want 6]
 //
 // Opera and VeePN are plain HTTPS proxies: a TLS connection, then CONNECT with a user name and
 // password that the network's own API hands to a guest. The program signs in as a guest, asks for
@@ -12,8 +12,8 @@
 // VPN Gate and Riseup are OpenVPN servers (ovpn.go), with a network stack of their own on top
 // (netstack.go), so Windows gets no adapter. They carry UDP too.
 //
-// It tells Bridge what happens in JSON lines on stdout (see event) and ends when stdin closes, so it
-// never outlives Bridge. Not made, owned, sponsored or endorsed by Opera, VeePN,
+// It tells Bulldozer what happens in JSON lines on stdout (see event) and ends when stdin closes, so it
+// never outlives Bulldozer. Not made, owned, sponsored or endorsed by Opera, VeePN,
 // VPN Gate, Riseup or the Tor Project.
 package main
 
@@ -38,7 +38,7 @@ type Location struct {
 	Name    string `json:"name"`
 }
 
-// event is one line for Bridge.
+// event is one line for Bulldozer.
 type event struct {
 	Type      string     `json:"type"` // log, locations, ready, error, bridge
 	Text      string     `json:"text,omitempty"`
@@ -76,7 +76,7 @@ type Network interface {
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: bridge-free opera|veepn|onevpn|vpngate|riseup|bridges --dir <folder> ...")
+		fmt.Fprintln(os.Stderr, "usage: bulldozer-free opera|veepn|onevpn|vpngate|riseup|bridges --dir <folder> ...")
 		os.Exit(2)
 	}
 	kind := os.Args[1]
@@ -157,7 +157,7 @@ func main() {
 		return
 	}
 
-	// The port is held from the start, so no other program can take it while Bridge connects.
+	// The port is held from the start, so no other program can take it while Bulldozer connects.
 	listener, err := net.Listen("tcp", *bind)
 	if err != nil {
 		fail(err, false)

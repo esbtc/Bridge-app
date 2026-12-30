@@ -1,13 +1,13 @@
-// bridge-hello: a small SOCKS5 relay between aether.exe and Cloudflare's WARP gateways that hides
+// bulldozer-hello: a small SOCKS5 relay between aether.exe and Cloudflare's WARP gateways that hides
 // the server name in a tunnel's first message (the TLS ClientHello) from the firewall. It sends one
 // junk byte as TCP urgent data at the start, which Cloudflare's side leaves out and a firewall
 // reading the stream doesn't (see split in hello.go). No administrator rights and no driver.
 //
-//	bridge-hello relay <port> <style>   listens on 127.0.0.1:<port>, prints "ready"; ends with its stdin
-//	bridge-hello network                prints which network this PC is on, as JSON
+//	bulldozer-hello relay <port> <style>   listens on 127.0.0.1:<port>, prints "ready"; ends with its stdin
+//	bulldozer-hello network                prints which network this PC is on, as JSON
 //
-// Part of Bridge (GPL-3.0-or-later). The idea of hiding a ClientHello with urgent data is from
-// github.com/patterniha and from Aether; this is Bridge's own code.
+// Part of Bulldozer (GPL-3.0-or-later). The idea of hiding a ClientHello with urgent data is from
+// github.com/patterniha and from Aether; this is Bulldozer's own code.
 package main
 
 import (
@@ -49,7 +49,7 @@ func main() {
 			fail(err.Error())
 		}
 		fmt.Println("ready")
-		// Bridge holds the other end of stdin: when it goes away, however it does, so does this.
+		// Bulldozer holds the other end of stdin: when it goes away, however it does, so does this.
 		go func() {
 			_, _ = io.Copy(io.Discard, os.Stdin)
 			os.Exit(0)
@@ -58,7 +58,7 @@ func main() {
 	case len(args) == 1 && args[0] == "network":
 		_ = json.NewEncoder(os.Stdout).Encode(currentNetwork())
 	default:
-		fail("usage: bridge-hello relay <port> <style> | network")
+		fail("usage: bulldozer-hello relay <port> <style> | network")
 	}
 }
 
@@ -142,7 +142,7 @@ func sendUrgent(c *net.TCPConn, data []byte) error {
 	return sendErr
 }
 
-// dial connects to a gateway, past Bridge's own VPN when it is on: through the VPN adapter the
+// dial connects to a gateway, past Bulldozer's own VPN when it is on: through the VPN adapter the
 // urgent byte would end up inside the stream (sing-box makes the connection again itself).
 func dial(to netip.AddrPort) (*net.TCPConn, error) {
 	d := net.Dialer{Timeout: dialTimeout}

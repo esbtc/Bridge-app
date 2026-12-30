@@ -1,6 +1,6 @@
 // Daily run in Bridge-configs: makes WARP starter accounts with the official Aether core, for
-// Bridge users whose network blocks Cloudflare's WARP sign-up and who have no server of their own
-// to make one through. Bridge connects with one of them only long enough to make the user's own
+// Bulldozer users whose network blocks Cloudflare's WARP sign-up and who have no server of their own
+// to make one through. Bulldozer connects with one of them only long enough to make the user's own
 // account through that tunnel (see Core.useStarterAccount), so these are public and short-lived.
 // Usage: node warp-accounts.cjs --aether <aether.exe> --count 60 --out <dir>
 // Built into warp-accounts.cjs with `npm run bundle-warp-accounts`.

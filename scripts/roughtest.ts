@@ -18,7 +18,7 @@ mkdirSync(dataDir, { recursive: true })
 const r = (...p: string[]) => join(root, 'resources', ...p)
 const paths = {
   singBox: r('core', 'sing-box.exe'), xray: r('xray', 'xray.exe'), rulesDir: r('rules'), aether: r('aether', 'aether.exe'), psiphon: r('aether', 'pt', 'psiphon-tunnel-core.exe'),
-  fox: r('fox', 'bridge-fox.exe'), hello: r('hello', 'bridge-hello.exe'), free: r('free', 'bridge-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
+  fox: r('fox', 'bulldozer-fox.exe'), hello: r('hello', 'bulldozer-hello.exe'), free: r('free', 'bulldozer-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
 }
 const core = new Core(paths)
 if (process.argv.includes('--verbose')) core.on('log', (l: { text: string }) => console.log('   ', new Date().toISOString().slice(14, 21), l.text))
@@ -72,7 +72,7 @@ class Client {
 const HELPER = `$t = Add-Type -PassThru -Name F -Namespace N -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h); [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);';`
 /** Holds every tunnel's program this process runs for `ms`. */
 async function stall(ms: number): Promise<void> {
-  const list = execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | Where-Object { $_.Name -match '^(aether|bridge-free|psiphon|bridge-hello|tor|bridge-fox)' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' })
+  const list = execFileSync('powershell.exe', ['-NoProfile', '-Command', `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${process.pid}' | Where-Object { $_.Name -match '^(aether|bulldozer-free|psiphon|bulldozer-hello|tor|bulldozer-fox)' } | ForEach-Object { $_.ProcessId }`], { encoding: 'utf8' })
   const pids = list.split(/\s+/).filter(Boolean).join(',')
   if (!pids) return
   const p = spawn('powershell.exe', ['-NoProfile', '-Command', `${HELPER} $l = Get-Process -Id ${pids} -ErrorAction SilentlyContinue; foreach ($x in $l) { [void]$t::NtSuspendProcess($x.Handle) }; Start-Sleep -Milliseconds ${ms}; foreach ($x in $l) { [void]$t::NtResumeProcess($x.Handle) }`], { windowsHide: true, stdio: 'ignore' })

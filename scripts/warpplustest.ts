@@ -37,7 +37,7 @@ function offline() {
 
 async function live() {
   console.log('Live: a new free account and a key that cannot be real')
-  const dataDir = mkdtempSync(join(tmpdir(), 'bridge-plus-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-plus-'))
   const core = new Core({ singBox: join(root, 'resources/core/sing-box.exe'), xray: join(root, 'resources/xray/xray.exe'), aether: join(root, 'resources/aether/aether.exe'), rulesDir: join(root, 'resources/rules'), dataDir })
   const fake = 'ZZZZZZZZ-00000000-ZZZZZZZZ'
   const lines: string[] = []
@@ -49,7 +49,7 @@ async function live() {
     message = e instanceof Error ? e.message : String(e)
   }
   console.log(`  answer: ${message}`)
-  check(message.startsWith('Cloudflare refused this key'), "Cloudflare's API answers Bridge, and refuses the key")
+  check(message.startsWith('Cloudflare refused this key'), "Cloudflare's API answers Bulldozer, and refuses the key")
   check(!message.includes(fake) && !lines.some((l) => l.includes(fake)), 'the key is in no message or log line')
   const identityFile = join(dataDir, 'warp', WARP_IDENTITY_FILE)
   const account = await getWarpAccount(warpCredentials(readFileSync(identityFile, 'utf8')))
@@ -57,7 +57,7 @@ async function live() {
   check(!account.plus && !!account.license, 'the account stays free and still has its own key')
 
   console.log('Live: the key of another free account')
-  const otherDir = mkdtempSync(join(tmpdir(), 'bridge-plus-'))
+  const otherDir = mkdtempSync(join(tmpdir(), 'bulldozer-plus-'))
   const other = new Core({ singBox: join(root, 'resources/core/sing-box.exe'), xray: join(root, 'resources/xray/xray.exe'), aether: join(root, 'resources/aether/aether.exe'), rulesDir: join(root, 'resources/rules'), dataDir: otherDir })
   const otherLines: string[] = []
   other.on('log', (l: { text: string }) => otherLines.push(l.text))

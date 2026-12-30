@@ -38,8 +38,8 @@ func TestPayloadRoundTrip(t *testing.T) {
 
 func TestInstalledFolder(t *testing.T) {
 	cases := map[string]string{
-		`"C:\Users\me\AppData\Local\Programs\Bridge\Uninstall Bridge.exe" /currentuser`: `C:\Users\me\AppData\Local\Programs\Bridge`,
-		`"D:\My Apps\Bridge\Uninstall Bridge.exe" /currentuser /S`:                      `D:\My Apps\Bridge`,
+		`"C:\Users\me\AppData\Local\Programs\Bulldozer\Uninstall Bulldozer.exe" /currentuser`: `C:\Users\me\AppData\Local\Programs\Bulldozer`,
+		`"D:\My Apps\Bulldozer\Uninstall Bulldozer.exe" /currentuser /S`:                      `D:\My Apps\Bulldozer`,
 		`"C:\Program Files\Other\uninstall.exe"`:                                        ``,
 		``:                                                                              ``,
 	}

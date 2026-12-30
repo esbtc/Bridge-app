@@ -1,11 +1,11 @@
-// Proton VPN with the user's own Proton account (the free plan is enough), through Bridge's own
-// bridge-proton.exe (native/proton, the same source as the Android app's libproton.so): it signs in,
-// keeps the session and this computer's WireGuard key in Bridge's data folder, and opens Proton's
-// WireGuard servers as a local SOCKS5 port, like the other free ways. Bridge never keeps the password:
+// Proton VPN with the user's own Proton account (the free plan is enough), through Bulldozer's own
+// bulldozer-proton.exe (native/proton, the same source as the Android app's libproton.so): it signs in,
+// keeps the session and this computer's WireGuard key in Bulldozer's data folder, and opens Proton's
+// WireGuard servers as a local SOCKS5 port, like the other free ways. Bulldozer never keeps the password:
 // it goes to the program once, on its input, and only the session stays.
 //
 // Proton's site is filtered in Iran, so signing in, the server list and this computer's key are asked
-// for through another of Bridge's ways (see protonRoute in core.ts); WireGuard itself goes straight,
+// for through another of Bulldozer's ways (see protonRoute in core.ts); WireGuard itself goes straight,
 // since Proton's servers often answer where its site doesn't. Where WireGuard is blocked, it goes through
 // a relay whose local SOCKS carries UDP (WARP, Firefox VPN where it can, the user's own configs): the
 // program's --relay sends WireGuard (and the API) through SOCKS5 UDP ASSOCIATE, and fails at once with
@@ -19,8 +19,8 @@ import type { FreePlace, Opened, OpenOptions } from './ways'
 import { quickPing } from './speedtest'
 import { freePort } from './system'
 
-/** Every line meant for Bridge starts with this. */
-const LINE = 'BRIDGE-PROTON '
+/** Every line meant for Bulldozer starts with this. */
+const LINE = 'BULLDOZER-PROTON '
 /** How long connecting gets: up to three servers on several ports each, and Proton's API through a way in first. */
 const PROTON_READY_MS = 130_000
 /** Through a relay: up to three servers on two ports each, 15 s per handshake, and the API through the relay. */
@@ -30,7 +30,7 @@ const LOGIN_LIMIT_MS = 10 * 60_000
 /** Telling Proton to end a session after signing out is only a courtesy; it gets this long. */
 const SIGN_OUT_MS = 90_000
 
-/** Bridge's own codes for a failed sign-in, next to Proton's (8002, 2028, ...). */
+/** Bulldozer's own codes for a failed sign-in, next to Proton's (8002, 2028, ...). */
 export const PROTON_UNREACHABLE = -1
 export const PROTON_TIMED_OUT = -2
 
@@ -109,7 +109,7 @@ export class ProtonVpn {
   get user(): string | undefined {
     if (!existsSync(this.file('session.json'))) return undefined
     try {
-      return readFileSync(this.file('bridge-user.txt'), 'utf8').trim() || undefined
+      return readFileSync(this.file('bulldozer-user.txt'), 'utf8').trim() || undefined
     } catch {
       return undefined
     }
@@ -125,12 +125,12 @@ export class ProtonVpn {
   }
 
   private start(args: string[], data = this.dir): ChildProcess {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer')
     mkdirSync(data, { recursive: true })
     const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data })
-    // Writing to a program that has just ended must not bring Bridge down.
+    // Writing to a program that has just ended must not bring Bulldozer down.
     child.stdin?.on('error', () => undefined)
-    child.on('error', (e) => this.log(`bridge-proton.exe: ${e.message}`, 'error'))
+    child.on('error', (e) => this.log(`bulldozer-proton.exe: ${e.message}`, 'error'))
     return child
   }
 
@@ -205,7 +205,7 @@ export class ProtonVpn {
     user = user.trim()
     if (!user || !password) throw new Error('The e-mail and the password are both needed')
     if (this.login || (this.step.state !== 'idle' && this.step.state !== 'failed')) return
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer')
     const login: Login = { cancelled: false, abort: new AbortController() }
     this.login = login
     const alive = () => this.login === login && !login.cancelled
@@ -219,7 +219,7 @@ export class ProtonVpn {
     }, LOGIN_LIMIT_MS)
     void (async () => {
       try {
-        // Proton's site is filtered in Iran: it is reached through another of Bridge's ways first, and
+        // Proton's site is filtered in Iran: it is reached through another of Bulldozer's ways first, and
         // straight only when none of them opens.
         // A way that opens but whose line to Proton is cut (EOF) is dropped, and the next one is tried.
         const skip = new Set<string>()
@@ -292,7 +292,7 @@ export class ProtonVpn {
           } catch {
             // The name typed is the same account.
           }
-          writeFileSync(this.file('bridge-user.txt'), who)
+          writeFileSync(this.file('bulldozer-user.txt'), who)
         } else if (t.startsWith('ERROR ')) result = t.slice(6)
       })
       child.once('error', (e) => (result = e.message))
@@ -303,7 +303,7 @@ export class ProtonVpn {
         // "8002 the e-mail or the password is wrong": Proton's number first, when it gave one.
         const coded = result.match(/^(\d{3,6}) (.*)$/)
         const text = coded ? coded[2] : result
-        if (!login.route && unreachable(text)) return resolve({ state: 'failed', why: "Proton's site doesn't answer on this network, and none of Bridge's ways reached it", code: PROTON_UNREACHABLE })
+        if (!login.route && unreachable(text)) return resolve({ state: 'failed', why: "Proton's site doesn't answer on this network, and none of Bulldozer's ways reached it", code: PROTON_UNREACHABLE })
         resolve({ state: 'failed', why: text, code: coded ? Number(coded[1]) : undefined })
       })
     })
@@ -312,7 +312,7 @@ export class ProtonVpn {
   /** Proton wants to see a person: its check in a window, then its answer goes to the program. */
   private async check(login: Login, url: string, update: (step: ProtonStep) => void): Promise<void> {
     if (!/^https:\/\/verify\.proton\.me\//.test(url)) {
-      this.log("Proton VPN sign-in: Proton's check came with an address Bridge doesn't open", 'warn')
+      this.log("Proton VPN sign-in: Proton's check came with an address Bulldozer doesn't open", 'warn')
       return this.cancel()
     }
     update({ state: 'check' })
@@ -375,7 +375,7 @@ export class ProtonVpn {
     } catch {
       // Removed below all the same.
     }
-    for (const name of ['session.json', 'key.json', 'servers.json', 'bridge-user.txt', 'places.json']) rmSync(this.file(name), { force: true })
+    for (const name of ['session.json', 'key.json', 'servers.json', 'bulldozer-user.txt', 'places.json']) rmSync(this.file(name), { force: true })
     this.set({ state: 'idle' })
     if (!moved) {
       rmSync(out, { recursive: true, force: true })
@@ -406,11 +406,11 @@ export class ProtonVpn {
   /**
    * Proton's WireGuard servers in the program's own network stack, as a local SOCKS port. With this
    * computer's key and the saved server list Proton's site isn't needed; otherwise it is asked through
-   * another of Bridge's ways, and WireGuard still goes straight to the server. Inside another way
+   * another of Bulldozer's ways, and WireGuard still goes straight to the server. Inside another way
    * (`o.through`), WireGuard and the API both go through that way's local SOCKS (--relay).
    */
   async open(location: string | undefined, o: OpenOptions): Promise<Opened> {
-    if (!this.installed) throw new Error('Proton VPN (bridge-proton.exe) is missing; reinstall Bridge')
+    if (!this.installed) throw new Error('Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer')
     if (!this.user) throw new Error('Sign in to Proton VPN first, on the Free page')
     if (o.through) return this.connect(location, o, undefined, o.through)
     if (!this.needsApi()) {
@@ -420,7 +420,7 @@ export class ProtonVpn {
         if (o.cancelled() || !unreachable(e instanceof Error ? e.message : String(e))) throw e
       }
     }
-    this.log("Proton VPN: its site is filtered here, so Bridge reaches it through another of its ways")
+    this.log("Proton VPN: its site is filtered here, so Bulldozer reaches it through another of its ways")
     o.progress?.("Reaching Proton's site through another way")
     const route = await this.route(o.cancelled)
     if (o.cancelled()) {

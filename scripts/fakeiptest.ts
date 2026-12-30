@@ -67,7 +67,7 @@ const check = (ok: boolean, msg: string) => {
 
 async function run(dnsMode: 'real' | 'fakeip', localDns: Awaited<ReturnType<typeof pickDirectDns>>) {
   console.log(`DNS mode: ${dnsMode}`)
-  const dir = mkdtempSync(join(tmpdir(), 'bridge-fakeip-'))
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-fakeip-'))
   const appRulesDir = join(dir, 'app-rules')
   const port = 20000 + Math.floor(Math.random() * 20000)
   const dnsPort = port + 2

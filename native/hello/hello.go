@@ -146,10 +146,10 @@ type route struct {
 	gateway  netip.Addr
 }
 
-// vpnAdapter is the name of Bridge's own adapter (interface_name in config.ts).
-const vpnAdapter = "Bridge"
+// vpnAdapter is the name of Bulldozer's own adapter (interface_name in config.ts).
+const vpnAdapter = "Bulldozer"
 
-// pickRoute is the way out past Bridge's VPN: a real card's default route before another tool's
+// pickRoute is the way out past Bulldozer's VPN: a real card's default route before another tool's
 // tunnel, then the lowest metric. The same choice as networkInfo in system.ts.
 func pickRoute(routes []route) (route, bool) {
 	var best route

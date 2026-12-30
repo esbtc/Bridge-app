@@ -1,4 +1,4 @@
-module github.com/m4hdisa/bridge-app/native/free
+module github.com/esbtc/Bridge-app/native/free
 
 go 1.26.0
 

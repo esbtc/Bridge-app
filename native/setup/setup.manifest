@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- Bridge Setup's manifest, set by scripts/build-setup.mjs. "asInvoker": Bridge installs for the
+<!-- Bulldozer Setup's manifest, set by scripts/build-setup.mjs. "asInvoker": Bulldozer installs for the
      user without administrator rights (Windows would otherwise ask, since the name has "Setup"
      in it); only the optional driver step asks, by itself. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0" xmlns:asmv3="urn:schemas-microsoft-com:asm.v3">
-  <assemblyIdentity type="win32" name="Bridge.Setup" version="1.0.0.0" processorArchitecture="amd64"/>
-  <description>Bridge Setup</description>
+  <assemblyIdentity type="win32" name="Bulldozer.Setup" version="1.0.0.0" processorArchitecture="amd64"/>
+  <description>Bulldozer Setup</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

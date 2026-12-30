@@ -1,9 +1,9 @@
 // Ways the user sets up once, for days when the free ones don't open: Psiphon through a friend abroad who
 // runs Conduit, the user's own script on Google, and a tunnel inside DNS questions to the user's own server.
-// What they need is kept in own-ways.json in Bridge's data folder and never leaves this computer, except
+// What they need is kept in own-ways.json in Bulldozer's data folder and never leaves this computer, except
 // in a link or a kit file the user makes to share.
 //
-// Psiphon through a friend is Psiphon's own "personal pairing", so it runs in the Psiphon program Bridge
+// Psiphon through a friend is Psiphon's own "personal pairing", so it runs in the Psiphon program Bulldozer
 // already has. The other two are programs of their own (see scripts/fetch-core.mjs, fetchOwnWays).
 import { createSocket } from 'node:dgram'
 import { execFile } from 'node:child_process'
@@ -66,7 +66,7 @@ export function friendFrom(text: string): { id: string; name?: string } | undefi
   }
 }
 
-const DNS_LINK = 'bridge://dns/'
+const DNS_LINK = 'bulldozer://dns/'
 export function dnsLink(d: DnsSetup): string {
   return DNS_LINK + Buffer.from(JSON.stringify({ d: d.domain, k: d.key })).toString('base64url')
 }
@@ -76,7 +76,7 @@ export function dnsFrom(text: string | Partial<DnsSetup>): DnsSetup {
   let domain: unknown
   let key: unknown
   if (typeof text === 'string') {
-    const token = text.trim().match(/^bridge:\/\/dns\/([A-Za-z0-9_-]+)$/)?.[1]
+    const token = text.trim().match(/^(?:bulldozer|bridge):\/\/dns\/([A-Za-z0-9_-]+)$/)?.[1]
     if (!token) throw new Error("This isn't a DNS tunnel link")
     try {
       ;({ d: domain, k: key } = JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as { d?: unknown; k?: unknown })
@@ -362,13 +362,13 @@ export class OwnWays {
 
   // ---------- Google ----------
 
-  /** The script to paste at script.google.com, with a key of its own that only this Bridge knows. */
+  /** The script to paste at script.google.com, with a key of its own that only this Bulldozer knows. */
   googleScript(): string {
     const key = this.read().google?.key ?? randomBytes(24).toString('base64url')
     this.save({ google: { ids: this.read().google?.ids ?? [], key } })
     const code = readFileSync(join(this.dir ?? '', 'Code.gs'), 'utf8')
     const mine = code.replace('const AUTH_KEY = "CHANGE_ME_TO_A_STRONG_SECRET";', `const AUTH_KEY = "${key}";`)
-    if (mine === code) throw new Error('The script in this version of Bridge is damaged; reinstall Bridge')
+    if (mine === code) throw new Error('The script in this version of Bulldozer is damaged; reinstall Bulldozer')
     return mine
   }
 
@@ -376,7 +376,7 @@ export class OwnWays {
     const ids = scriptIds(text)
     if (!ids.length) throw new Error("This isn't the address Google shows after Deploy")
     const key = this.read().google?.key
-    if (!key) throw new Error('Copy the script first: it holds a key that Bridge needs')
+    if (!key) throw new Error('Copy the script first: it holds a key that Bulldozer needs')
     this.save({ google: { ids, key } })
     return { scripts: ids.length, trusted: !!this.googleCa() && this.caTrusted }
   }
@@ -400,7 +400,7 @@ export class OwnWays {
   /** Windows asks the user itself before it trusts a new certificate. Only on the user's own click. */
   async setCert(install: boolean): Promise<boolean> {
     const exe = this.googleExe
-    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bulldozer')
     const text = await new Promise<string>((resolve) =>
       execFile(exe, ['-c', this.googleConfig(0, 0), install ? '--install-cert' : '--remove-cert'], { windowsHide: true, timeout: 120_000 }, (_, out, err) => resolve(`${out}${err}`))
     )
@@ -446,7 +446,7 @@ export class OwnWays {
 
   private async openGoogle(o: OpenOptions): Promise<Opened> {
     const exe = this.googleExe
-    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The Google relay (mhrv-rs.exe) is missing; reinstall Bulldozer')
     if (!this.read().google?.ids.length) throw new Error('Set up the Google relay first, on the Free page')
     const inner = await freePort()
     // What Google answers when the address, or who may open it, is wrong: waiting longer changes nothing.
@@ -516,7 +516,7 @@ export class OwnWays {
 
   private async openDns(o: OpenOptions): Promise<Opened> {
     const exe = this.dnsExe
-    if (!exe || !existsSync(exe)) throw new Error('The DNS tunnel (masterdnsvpn.exe) is missing; reinstall Bridge')
+    if (!exe || !existsSync(exe)) throw new Error('The DNS tunnel (masterdnsvpn.exe) is missing; reinstall Bulldozer')
     let { dns } = this.read()
     if (!dns) throw new Error('Set up the DNS tunnel first, on the Free page')
     if (!dns.resolvers?.length || Date.now() - (dns.foundAt ?? 0) > 24 * 3600_000) {
@@ -531,11 +531,11 @@ export class OwnWays {
     let config = readFileSync(join(this.dir!, 'masterdnsvpn.toml'), 'utf8')
     for (const [key, value] of Object.entries(set)) {
       const line = new RegExp(`^${key}\\s*=.*$`, 'm')
-      if (!line.test(config)) throw new Error("The DNS tunnel's settings in this version of Bridge are damaged; reinstall Bridge")
+      if (!line.test(config)) throw new Error("The DNS tunnel's settings in this version of Bulldozer are damaged; reinstall Bulldozer")
       config = config.replace(line, () => `${key} = ${value}`)
     }
     writeFileSync(join(run, 'client_config.toml'), config)
-    const test = process.env.BRIDGE_TEST_DNS
+    const test = process.env.BULLDOZER_TEST_DNS
     writeFileSync(join(run, 'client_resolvers.txt'), (test ? [test] : dns.resolvers?.length ? dns.resolvers : RESOLVERS).join('\n'))
     const child = this.free.run(exe, ['-config', 'client_config.toml', '-resolvers', 'client_resolvers.txt'], (l) => /\[(WARN|ERROR)|Accepted|Total valid|Session init|error/i.test(l) && this.log(`[dns] ${l.replace(/^[\d/]+ [\d:]+ \[[^\]]*\] /, '')}`), run)
     const stop = () => this.kill(child)
@@ -568,12 +568,12 @@ export class OwnWays {
 
 /**
  * What to paste on a fresh Linux server abroad: MasterDnsVPN's server from its own release (checked by its
- * hash), as a service on the DNS port. It prints the link for Bridge at the end.
+ * hash), as a service on the DNS port. It prints the link for Bulldozer at the end.
  */
 export function dnsServerScript(domain: string): string {
   const d = dnsFrom({ domain, key: 'x'.repeat(32) }).domain
   return `#!/bin/bash
-# The server of Bridge's DNS tunnel (MasterDnsVPN ${DNS_SERVER.version}), for ${d}
+# The server of Bulldozer's DNS tunnel (MasterDnsVPN ${DNS_SERVER.version}), for ${d}
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run this as root (sudo -i)"; exit 1; }
 case "$(uname -m)" in
@@ -582,34 +582,34 @@ case "$(uname -m)" in
   *) echo "This kind of server isn't supported: $(uname -m)"; exit 1 ;;
 esac
 cd /tmp
-curl -fsSL -o bridge-dns.tar.gz "https://github.com/masterking32/MasterDnsVPN/releases/download/${DNS_SERVER.version}/MasterDnsVPN_Server_Linux_$a.tar.gz"
-echo "$h  bridge-dns.tar.gz" | sha256sum -c --quiet
-rm -rf bridge-dns && mkdir bridge-dns && tar -xzf bridge-dns.tar.gz -C bridge-dns
-bin=$(find bridge-dns -type f -name 'MasterDnsVPN_Server_*' | head -n1)
-conf=$(find bridge-dns -type f -name 'server_config.toml' | head -n1)
-mkdir -p /opt/bridge-dns
-systemctl stop bridge-dns 2>/dev/null || true
-install -m 755 "$bin" /opt/bridge-dns/server
+curl -fsSL -o bulldozer-dns.tar.gz "https://github.com/masterking32/MasterDnsVPN/releases/download/${DNS_SERVER.version}/MasterDnsVPN_Server_Linux_$a.tar.gz"
+echo "$h  bulldozer-dns.tar.gz" | sha256sum -c --quiet
+rm -rf bulldozer-dns && mkdir bulldozer-dns && tar -xzf bulldozer-dns.tar.gz -C bulldozer-dns
+bin=$(find bulldozer-dns -type f -name 'MasterDnsVPN_Server_*' | head -n1)
+conf=$(find bulldozer-dns -type f -name 'server_config.toml' | head -n1)
+mkdir -p /opt/bulldozer-dns
+systemctl stop bulldozer-dns 2>/dev/null || true
+install -m 755 "$bin" /opt/bulldozer-dns/server
 # A key made before is kept, so links already handed out go on working.
-[ -s /opt/bridge-dns/encrypt_key.txt ] || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /opt/bridge-dns/encrypt_key.txt
-chmod 600 /opt/bridge-dns/encrypt_key.txt
-sed -e 's/^DOMAIN *=.*/DOMAIN = ["${d}"]/' -e 's/^UDP_HOST *=.*/UDP_HOST = "0.0.0.0"/' -e 's/^UDP_PORT *=.*/UDP_PORT = 53/' -e 's/^PROTOCOL_TYPE *=.*/PROTOCOL_TYPE = "SOCKS5"/' -e 's/^DATA_ENCRYPTION_METHOD *=.*/DATA_ENCRYPTION_METHOD = 5/' "$conf" > /opt/bridge-dns/server_config.toml
+[ -s /opt/bulldozer-dns/encrypt_key.txt ] || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \\n' > /opt/bulldozer-dns/encrypt_key.txt
+chmod 600 /opt/bulldozer-dns/encrypt_key.txt
+sed -e 's/^DOMAIN *=.*/DOMAIN = ["${d}"]/' -e 's/^UDP_HOST *=.*/UDP_HOST = "0.0.0.0"/' -e 's/^UDP_PORT *=.*/UDP_PORT = 53/' -e 's/^PROTOCOL_TYPE *=.*/PROTOCOL_TYPE = "SOCKS5"/' -e 's/^DATA_ENCRYPTION_METHOD *=.*/DATA_ENCRYPTION_METHOD = 5/' "$conf" > /opt/bulldozer-dns/server_config.toml
 # Ubuntu's own DNS helper holds the port.
 if systemctl is-active --quiet systemd-resolved; then
   mkdir -p /etc/systemd/resolved.conf.d
-  printf '[Resolve]\\nDNSStubListener=no\\nDNS=1.1.1.1 8.8.8.8\\n' > /etc/systemd/resolved.conf.d/bridge-dns.conf
+  printf '[Resolve]\\nDNSStubListener=no\\nDNS=1.1.1.1 8.8.8.8\\n' > /etc/systemd/resolved.conf.d/bulldozer-dns.conf
   systemctl restart systemd-resolved
   ln -sf /run/systemd/resolve/resolv.conf /etc/resolv.conf
 fi
 if ss -Hlun 'sport = :53' | grep -q .; then echo "Another program uses the DNS port (53) on this server:"; ss -lunp 'sport = :53'; exit 1; fi
-cat > /etc/systemd/system/bridge-dns.service <<'EOF'
+cat > /etc/systemd/system/bulldozer-dns.service <<'EOF'
 [Unit]
-Description=Bridge DNS tunnel
+Description=Bulldozer DNS tunnel
 After=network-online.target
 Wants=network-online.target
 [Service]
-WorkingDirectory=/opt/bridge-dns
-ExecStart=/opt/bridge-dns/server -config server_config.toml
+WorkingDirectory=/opt/bulldozer-dns
+ExecStart=/opt/bulldozer-dns/server -config server_config.toml
 Restart=always
 RestartSec=3
 LimitNOFILE=1048576
@@ -619,13 +619,13 @@ EOF
 if command -v ufw >/dev/null && ufw status | grep -qw active; then ufw allow 53/udp >/dev/null; fi
 if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then firewall-cmd --permanent --add-port=53/udp >/dev/null; firewall-cmd --reload >/dev/null; fi
 systemctl daemon-reload
-systemctl enable --now bridge-dns >/dev/null 2>&1
+systemctl enable --now bulldozer-dns >/dev/null 2>&1
 sleep 2
-systemctl is-active --quiet bridge-dns || { journalctl -u bridge-dns -n 20 --no-pager; exit 1; }
-key=$(tr -d '\\r\\n' < /opt/bridge-dns/encrypt_key.txt)
+systemctl is-active --quiet bulldozer-dns || { journalctl -u bulldozer-dns -n 20 --no-pager; exit 1; }
+key=$(tr -d '\\r\\n' < /opt/bulldozer-dns/encrypt_key.txt)
 echo
-echo "Ready. Paste this link in Bridge:"
-echo "bridge://dns/$(printf '{"d":"${d}","k":"%s"}' "$key" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
+echo "Ready. Paste this link in Bulldozer:"
+echo "bulldozer://dns/$(printf '{"d":"${d}","k":"%s"}' "$key" | base64 -w0 | tr '+/' '-_' | tr -d '=')"
 `
 }
 const DNS_SERVER = {

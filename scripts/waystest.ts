@@ -3,7 +3,7 @@
 //   npx tsx scripts/waystest.ts               every way and combination, as the app's full test does
 //   npx tsx scripts/waystest.ts --interrupt   connects while the full test runs
 //   npx tsx scripts/waystest.ts --alone       pretend networks on which WARP fails while other ways are tested
-//   npx tsx scripts/waystest.ts --connect     connects Bridge's core through some of them, as the app does
+//   npx tsx scripts/waystest.ts --connect     connects Bulldozer's core through some of them, as the app does
 //   npx tsx scripts/waystest.ts --cut         the WARP tunnel in use goes silent: another has to take over
 //   npx tsx scripts/waystest.ts --emergency   emergency mode, and its way going silent twice
 //   npx tsx scripts/waystest.ts --cancel      disconnects in the middle of connecting
@@ -30,7 +30,7 @@ mkdirSync(dataDir, { recursive: true })
 const r = (...p: string[]) => join(root, 'resources', ...p)
 const core = new Core({
   singBox: r('core', 'sing-box.exe'), xray: r('xray', 'xray.exe'), rulesDir: r('rules'), aether: r('aether', 'aether.exe'), psiphon: r('aether', 'pt', 'psiphon-tunnel-core.exe'),
-  fox: r('fox', 'bridge-fox.exe'), hello: r('hello', 'bridge-hello.exe'), free: r('free', 'bridge-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
+  fox: r('fox', 'bulldozer-fox.exe'), hello: r('hello', 'bulldozer-hello.exe'), free: r('free', 'bulldozer-free.exe'), tor: r('tor', 'tor.exe'), ownways: r('ownways'), dataDir, manageSystemProxy: false
 })
 if (process.argv.includes('--verbose')) core.on('log', (l: { text: string }) => console.log('   ', new Date().toISOString().slice(14, 21), l.text))
 
@@ -183,7 +183,7 @@ async function cut(): Promise<number> {
       try {
         process.kill(pid)
       } catch {
-        // Bridge ended it already.
+        // Bulldozer ended it already.
       }
     }
     await core.stop()

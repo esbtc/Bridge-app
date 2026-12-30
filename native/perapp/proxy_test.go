@@ -16,13 +16,13 @@ import (
 )
 
 // TestThroughSingBox carries a TCP request and a UDP DNS query through a real sing-box SOCKS
-// inbound with a password, the way Bridge's apps-in inbounds take them. The packet filter is not
+// inbound with a password, the way Bulldozer's apps-in inbounds take them. The packet filter is not
 // involved: the test registers the flows itself, as the filter would. Needs the internet and
-// BRIDGE_SINGBOX naming sing-box.exe.
+// BULLDOZER_SINGBOX naming sing-box.exe.
 func TestThroughSingBox(t *testing.T) {
-	singBox := os.Getenv("BRIDGE_SINGBOX")
+	singBox := os.Getenv("BULLDOZER_SINGBOX")
 	if singBox == "" {
-		t.Skip("set BRIDGE_SINGBOX to sing-box.exe")
+		t.Skip("set BULLDOZER_SINGBOX to sing-box.exe")
 	}
 	inbound := freePort(t)
 	config := fmt.Sprintf(`{"log":{"level":"warn"},"inbounds":[{"type":"socks","listen":"127.0.0.1","listen_port":%d,"users":[{"username":"u","password":"p"}]}],"outbounds":[{"type":"direct"}]}`, inbound)
