@@ -4,6 +4,7 @@ import { app } from 'electron'
 import type { UpdateStatus } from '../shared/types'
 import { isNewer } from '../shared/version'
 import type { Fetcher } from './download'
+import { readTextCapped } from './safefetch'
 
 const REPO = 'esbtc/Bridge-app'
 
@@ -34,7 +35,7 @@ export async function latestRelease(get: Fetcher): Promise<Release> {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Bulldozer/${app.getVersion()}` }
   })
   if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status}`)
-  const r = (await res.json()) as GithubRelease
+  const r = JSON.parse(await readTextCapped(res, 1024 * 1024)) as GithubRelease
   const version = r.tag_name.replace(/^v/, '')
   // Bulldozer Setup installs silently too (/S); releases before 0.6.11 also had Bulldozer-Update-<version>.exe.
   const asset = r.assets.find((a) => /^Bulldozer[ .]Setup.*\.exe$/i.test(a.name)) ?? r.assets.find((a) => /\.exe$/i.test(a.name))

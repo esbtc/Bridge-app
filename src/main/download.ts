@@ -66,6 +66,8 @@ export async function downloadTo(url: string, file: string, get: Fetcher, o: Dow
         const { done, value } = await within(reader.read(), stall, o.signal)
         if (done) break
         have += value.length
+        // More than the file is supposed to be: stop instead of filling the disk.
+        if (total && have > total) throw new Error('the download is bigger than the file should be')
         if (!out.write(value)) await once(out, 'drain')
         if (failed) throw failed
         if (total) o.onProgress?.(Math.min(1, have / total))

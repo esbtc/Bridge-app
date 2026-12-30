@@ -12,6 +12,7 @@ import type { PlacesKind, ServerProfile } from '../shared/types'
 import { WAY_NAMES, type FreeKind, type Hop, type OwnKind, type Relay } from '../shared/ways'
 import { quickPing } from './speedtest'
 import { freePort } from './system'
+import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 
 /** How long Lantern gets to fetch its servers and connect: its config can take a while on a filtered line. */
 const LANTERN_READY_MS = 120_000
@@ -347,13 +348,13 @@ export class FreeWays {
   async refreshBridges(ask: (url: string, init: RequestInit) => Promise<Response> = (u, i) => fetch(u, i)): Promise<void> {
     if (Date.now() - (this.torState().fetchedAt ?? 0) < BULLDOZERS_FRESH_MS) return
     try {
-      const res = await ask(BULLDOZERS_URL, {
+      const res = await safeFetch((u, i) => ask(u, i ?? {}), BULLDOZERS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/vnd.api+json' },
         body: JSON.stringify({ country: 'ir', transports: ['obfs4', 'webtunnel', 'snowflake'] }),
         signal: AbortSignal.timeout(8000)
       })
-      const j = (await res.json()) as { settings?: { bridges?: { bridge_strings?: string[] } }[] }
+      const j = JSON.parse(await readTextCapped(res, LIST_MAX_BYTES)) as { settings?: { bridges?: { bridge_strings?: string[] } }[] }
       const lines = bridgeLines((j.settings ?? []).flatMap((s) => s.bridges?.bridge_strings ?? []).join('\n'))
       if (!lines.length) return
       this.log(`Tor: the Tor Project suggested ${lines.length} bridge(s) for Iran`)

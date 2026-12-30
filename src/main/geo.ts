@@ -2,6 +2,7 @@
 // IP-geolocation services *through* the VPN. This can differ from the server's own
 // location, e.g. behind a CDN or a relay.
 import { session } from 'electron'
+import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 import type { ExitLocation } from '../shared/types'
 
 const regionName = new Intl.DisplayNames(['en'], { type: 'region' })
@@ -36,18 +37,18 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
 }
 
-/** A fetch through a local SOCKS port, for what the network blocks. */
+/** A fetch through a local SOCKS port, for what the network blocks. Redirects follow the safeFetch rules. */
 export function fetcherVia(port: number): (url: string, init?: RequestInit) => Promise<Response> {
   const ses = session.fromPartition(`bulldozer-lists-${port}`, { cache: false })
   const ready = ses.setProxy({ proxyRules: `socks5://127.0.0.1:${port}` })
-  return (url, init) => ready.then(() => withTimeout(ses.fetch(url, init), 30000))
+  return (url, init) => ready.then(() => withTimeout(safeFetch((u, i) => ses.fetch(u, i), url, init), 30000))
 }
 
 /** Downloads a text file through a local SOCKS port. */
 export async function fetchTextVia(port: number, url: string): Promise<string> {
   const res = await fetcherVia(port)(url)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return withTimeout(res.text(), 30000)
+  return withTimeout(readTextCapped(res, LIST_MAX_BYTES), 30000)
 }
 
 /** Looks up the exit location through the VPN-only SOCKS port. Undefined if every source fails. */
@@ -58,9 +59,10 @@ export async function lookupExit(probePort: number): Promise<ExitLocation | unde
   await ses.closeAllConnections()
   for (const { url, text, parse } of SOURCES) {
     try {
-      const res = await withTimeout(ses.fetch(url), 8000)
+      const res = await withTimeout(safeFetch((u, i) => ses.fetch(u, i), url), 8000)
       if (!res.ok) continue
-      const exit = parse(text ? await res.text() : await res.json())
+      const body = await readTextCapped(res, 64 * 1024)
+      const exit = parse(text ? body : JSON.parse(body))
       if (exit) return { ...exit, countryCode: exit.countryCode.toUpperCase() }
     } catch {
       // Try the next source.

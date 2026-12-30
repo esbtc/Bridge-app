@@ -1,6 +1,7 @@
 // Downloads and parses subscription URLs.
 import { noLinksReason } from './configfile'
 import { decodeBase64, extractLinks } from './parser'
+import { readTextCapped, safeFetch, SUBSCRIPTION_MAX_BYTES } from './safefetch'
 import type { Subscription } from '../shared/types'
 
 export interface SubscriptionResult {
@@ -87,7 +88,9 @@ export type Fetcher = (url: string, init: RequestInit) => Promise<Response>
 export class SubscriptionAnswer extends Error {}
 
 function download(url: string, get: Fetcher): Promise<Response> {
-  return get(url, {
+  // Redirects are followed under the safeFetch rules: panels redirect often, but never
+  // https down to http, and never with this request's headers carried to another host.
+  return safeFetch((u, i) => get(u, i ?? {}), url, {
     // Panels (Marzban, 3x-ui, Hiddify...) pick the output format from the User-Agent;
     // this one gets plain base64 share links.
     headers: { 'User-Agent': 'v2rayN/7.0 Bulldozer/0.1' },
@@ -120,11 +123,13 @@ async function downloadChecked(url: string, get: Fetcher): Promise<Response> {
 
 export async function fetchSubscription(url: string, get: Fetcher = fetch): Promise<SubscriptionResult> {
   let res = await downloadChecked(url, get)
-  const body = await res.text()
+  const body = await readTextCapped(res, SUBSCRIPTION_MAX_BYTES)
   let links = extractLinks(body)
   if (!links.length) {
     const others = panelSubscriptions(url)
-    const found = await Promise.all(others.map((u) => downloadChecked(u, get).then(async (r) => ({ r, links: extractLinks(await r.text()) })).catch(() => undefined)))
+    const found = await Promise.all(
+      others.map((u) => downloadChecked(u, get).then(async (r) => ({ r, links: extractLinks(await readTextCapped(r, SUBSCRIPTION_MAX_BYTES)) })).catch(() => undefined))
+    )
     links = [...new Set(found.flatMap((f) => f?.links ?? []))]
     if (!links.length) throw new SubscriptionAnswer(noLinksReason(body))
     res = found.find((f) => f?.links.length)!.r
