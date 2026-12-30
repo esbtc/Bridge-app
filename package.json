@@ -9,7 +9,7 @@
   "author": "m4hdisa",
   "scripts": {
     "fetch-core": "node scripts/fetch-core.mjs",
-    "make-icon": "tsx scripts/make-icon.ts",
+    "make-icon": "python3 scripts/make-icon.py",
     "dev": "electron-vite dev",
     "dev:ui": "vite --config vite.ui.config.ts",
     "build": "electron-vite build",
