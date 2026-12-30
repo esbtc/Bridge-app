@@ -21,18 +21,55 @@ about parts that are not listed.
   and `.bridgekit` files are still read; new ones are written as
   `bulldozer://…` and `.bulldozerkit`.
 
+## What the security phase changed
+
+- **Servers, subscriptions and passwords are encrypted at rest.** In
+  state.json, the server list, the subscription list (their URLs carry
+  tokens), the LAN password and the local proxy password are encrypted with
+  Windows DPAPI through Electron's safeStorage, bound to the signed-in
+  Windows account: the file copied to another PC or read under another
+  account gives nothing away. Ordinary settings, app rules and VPN sites
+  stay readable on purpose, so a broken file can still be inspected by hand.
+  The migration follows the same rule as Android's Keystore one: plaintext
+  is replaced only when the encrypted form decrypts back to exactly the
+  same text; if DPAPI is unavailable the file is left untouched and the
+  next start tries again; an encrypted value that can't be read (the file
+  came from another PC or account) is kept verbatim, never deleted by the
+  app, until the user themselves replaces that part.
+- **The local proxy asks for a password by default.** The mixed SOCKS5/HTTP
+  proxy on 127.0.0.1:2080 requires a generated password (user `bulldozer`)
+  in Per-App, Full VPN and Proxy only modes, so other programs on the PC
+  can't quietly use the VPN. The password is generated once and kept
+  (encrypted, above), shown on the Dashboard and in Settings so it can be
+  copied into apps pointed at the port by hand, and can be turned off or
+  replaced in Settings. The Per-App driver's internal inbounds already had
+  random per-run passwords.
+- **Downloads follow redirect rules and size caps.** Subscriptions, the
+  public config lists, the SNI list, WARP starter accounts, Tor bridge
+  suggestions, the exit-location lookup and updates are fetched with at
+  most five redirects, never from https down to http, with
+  Authorization/Cookie/Range headers not carried to a different host, and
+  with body size caps (subscriptions 8 MB, lists 16 MB). The installer
+  download stops if it grows past its published size, on top of the
+  existing SHA-256 check against GitHub's digest. A subscription panel on
+  plain http may still redirect within http; only the downgrade is refused.
+
 ## Residual risks (not yet hardened)
 
-- **Storage is plaintext.** state.json holds servers, subscriptions, app
-  rules and the LAN password unencrypted, and the cores' working files
-  (WARP identity, generated configs) are plaintext too. Encrypting the
-  sensitive fields with Windows DPAPI is planned (phase 2), with the same
-  safe-migration rule as Android: replace only when the round-trip is exact,
-  never delete.
-- **The local proxy has no password.** The mixed SOCKS5/HTTP proxy on
-  127.0.0.1:2080 accepts any local program. A per-run password is planned;
-  whether it is on by default is still the owner's decision, because it
-  changes behaviour for programs pointed at the port by hand.
+- **The cores' working files are still plaintext.** While connected,
+  sing-box's generated config (which contains the server credentials and
+  the local proxy password), the WARP identity and similar files under the
+  data folder are unencrypted, as on Android. DPAPI protects state.json at
+  rest; it does not protect against a program already running as the same
+  Windows user, which could also ask DPAPI to decrypt.
+- **System Proxy mode has no proxy password.** Windows' proxy settings
+  cannot carry a username and password, so in that mode the loopback proxy
+  stays open to programs on this PC. Settings and the connect log say so.
+  Every other mode asks for the password unless the user turned it off.
+- **Some network calls are not under the download rules.** API calls to a
+  known service (Cloudflare, Firefox, Proton, DNS-over-HTTPS) and loopback
+  calls to Bulldozer's own cores use the platform fetch directly; the
+  redirect and size rules above cover subscriptions, lists and updates.
 - **No kill switch yet.** strict_route blocks DNS leaks, but if the tunnel
   drops, traffic can leave directly. A firewall-based kill switch with
   boot behaviour is planned (phase 6) and needs testing on real Windows.
@@ -45,6 +82,7 @@ about parts that are not listed.
   Discord shows the name "Bridge". It never shows the server name or IP.
   A Bulldozer Discord application (or removing the feature) is pending the
   owner's decision.
-- **Nothing in this fork has been tested on real Windows yet.** The build
-  and typecheck pass on Linux; the installer, TUN, Per-App driver, firewall
-  and DNS rules can only be verified on a Windows machine.
+- **Nothing in this fork has been tested on real Windows yet.** The build,
+  typecheck and offline tests pass on Linux; DPAPI behaviour, the
+  installer, TUN, Per-App driver, firewall and DNS rules can only be
+  verified on a Windows machine.
