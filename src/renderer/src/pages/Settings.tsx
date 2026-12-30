@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { LoaderCircle, Send } from 'lucide-react'
 import { openTelegram } from '@/components/TelegramInvite'
 import type { Settings, UpdateStatus } from '../../../shared/types'
-import { LAN_USER } from '../../../shared/lan'
+import { LAN_USER, LOCAL_PROXY_USER } from '../../../shared/lan'
 import { ago } from '../format'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -174,6 +174,33 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             <Row title={t('Port')} description={t('Point apps here in Proxy only mode, e.g. Telegram\'s proxy settings.')}>
               <Input type="number" min={1024} max={65535} className="tabular w-28" value={draft.mixedPort} onChange={(e) => set('mixedPort', Number(e.target.value))} />
             </Row>
+            <Row
+              title={t('Password')}
+              description={t('Other programs on this PC need it to use the proxy, so nothing uses your VPN quietly. Apps you point here yourself need this name and password.')}
+            >
+              <div className="flex items-center gap-3">
+                {draft.localProxyAuth && draft.localProxyPassword && (
+                  <>
+                    <span dir="ltr" className="font-mono text-xs select-text">{`${LOCAL_PROXY_USER} / ${draft.localProxyPassword}`}</span>
+                    <Button variant="outline" size="sm" onClick={() => set('localProxyPassword', newPassword(16))}>
+                      {t('New password')}
+                    </Button>
+                  </>
+                )}
+                <Switch
+                  checked={draft.localProxyAuth}
+                  onCheckedChange={(v) => {
+                    set('localProxyAuth', v)
+                    if (v && !draft.localProxyPassword) set('localProxyPassword', newPassword(16))
+                  }}
+                />
+              </div>
+            </Row>
+            {draft.localProxyAuth && (
+              <p className="text-muted-foreground py-4 text-xs leading-relaxed last:pb-0">
+                {t('In System Proxy mode Windows can\'t send a password, so the proxy stays open to programs on this PC in that mode.')}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -294,9 +321,9 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
 }
 
 /** Easy to type on a phone: no letters or digits that look alike. */
-function newPassword(): string {
+function newPassword(length = 10): string {
   const from = 'abcdefghjkmnpqrstuvwxyz23456789'
-  return Array.from(crypto.getRandomValues(new Uint32Array(10)), (n) => from[n % from.length]).join('')
+  return Array.from(crypto.getRandomValues(new Uint32Array(length)), (n) => from[n % from.length]).join('')
 }
 
 function updateText(u: UpdateStatus): string {

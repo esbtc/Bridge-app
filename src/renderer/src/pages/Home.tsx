@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
 import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
+import { LOCAL_PROXY_USER } from '../../../shared/lan'
 import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
@@ -267,7 +268,15 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             <ExitCard status={status} viaWarp={viaWarp} warpCode={warpLocation(state.settings.warpPsiphon)} down={stats?.downSpeed} up={stats?.upSpeed} />
             <div className="bg-card/60 grid min-w-0 grid-cols-1 auto-rows-fr divide-y rounded-xl border shadow-[inset_0_1px_0_oklch(1_0_0/4%)] @max-[639px]:order-2">
               {state.settings.mode === 'per-app' && <VpnAppsRow rules={state.appRules} onAdd={() => go('apps')} />}
-              <ProxyRow address={proxyAddress} run={run} />
+              <ProxyRow
+                address={proxyAddress}
+                credentials={
+                  state.settings.localProxyAuth && state.settings.localProxyPassword && state.settings.mode !== 'system-proxy'
+                    ? `${LOCAL_PROXY_USER} / ${state.settings.localProxyPassword}`
+                    : undefined
+                }
+                run={run}
+              />
               {running && status.lan?.addresses[0] && <ProxyRow lan address={`${status.lan.addresses[0]}:${status.lan.port}`} run={run} />}
             </div>
           </div>
@@ -602,7 +611,7 @@ function ControlSection({ label, action, children }: { label: string; action?: R
 
 /** Where apps that take a proxy can be pointed. */
 /** `lan`: the one other devices use. */
-function ProxyRow({ address, lan, run }: { address: string; lan?: boolean; run: PageProps['run'] }) {
+function ProxyRow({ address, credentials, lan, run }: { address: string; credentials?: string; lan?: boolean; run: PageProps['run'] }) {
   return (
     <div className="flex min-h-15 items-center gap-3 px-3.5">
       <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-full">
@@ -612,6 +621,7 @@ function ProxyRow({ address, lan, run }: { address: string; lan?: boolean; run: 
         <div className="truncate text-sm font-medium">{lan ? t('For other devices on your network') : t('Local SOCKS5 / HTTP proxy')}</div>
         <div dir="ltr" className="text-muted-foreground truncate font-mono text-xs rtl:text-right">
           {address}
+          {credentials && <span className="select-text"> · {credentials}</span>}
         </div>
       </div>
       <Tooltip>

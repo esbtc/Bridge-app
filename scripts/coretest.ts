@@ -134,11 +134,15 @@ async function main() {
       check((await get(shared + 1, site)) === 204, 'another device reaches the internet through it')
       check((await get(shared, `http://127.0.0.1:${port + 33}/`)) === 200 && (await get(shared + 1, `http://127.0.0.1:${port + 33}/`)) !== 200 && (await get(shared + 1, `http://localhost:${port + 33}/`)) !== 200, "but not this computer's own programs")
       await core.stop()
-      await core.start(server, { ...settings, lanPassword: 'secret' }, [])
+      await core.start(server, { ...settings, lanPassword: 'secret', localProxyAuth: false }, [])
       const asked = [await get(shared + 1, site), await get(shared + 1, site, 'bulldozer:wrong'), await get(shared + 1, site, 'bulldozer:secret')]
       // A wrong password is answered with 407, or the connection is simply dropped.
       check(asked[0] === 407 && asked[1] !== 204 && asked[2] === 204, `with a password, only those who have it get in (${asked.join()})`)
-      check((await get(shared, site)) === 204, "this computer's own proxy still asks for none")
+      check((await get(shared, site)) === 204, "this computer's own proxy asks for none when its password is off")
+      await core.stop()
+      await core.start(server, { ...settings, lanShare: false, localProxyPassword: 'local-secret' }, [])
+      const local = [await get(shared, site), await get(shared, site, 'bulldozer:wrong'), await get(shared, site, 'bulldozer:local-secret')]
+      check(local[0] === 407 && local[1] !== 204 && local[2] === 204, `the local proxy asks for its password (${local.join()})`)
       await core.stop()
       const busy = createServer().listen(shared + 1, '127.0.0.1')
       await new Promise((r) => busy.once('listening', r))

@@ -17,6 +17,7 @@ import { buildXrayConfig, needsRelay, xrayServer, xrayWithServerIp, type XrayOut
 import { FAST_WARP_METHODS, h3Gateways, showsServerName, WARP_H3_GATEWAY_MS, WARP_WG_IDENTITY_FILE, SNI_BACKGROUND_PARALLEL, SNI_BACKGROUND_SCREEN, SNI_HOPELESS_AFTER, SNI_HOPELESS_WAIT_MS, steadyFirst, cutOften, WARP_CUTS_WINDOW_MS, WARP_FIREFOX_CONNECT_MS, WARP_FIREFOX_COUNTRY, WARP_FIREFOX_PEERS, WARP_FIREFOX_REST_MS, WARP_FIREFOX_TUNNEL_MS, psiphonArgs, rescueMethods, SPARE_AGAIN_MS, SPARE_RESCUE_MS, WARP_RESCUE_MS, cleanMasqueSnis, fastestTry, fastWay, markSnis, sniRecentlyCut, SNI_RESERVE, SNI_SEARCH_EVERY_MS, GOOL_RETRY_MS, isHostName, isWarp, masqueSni, masqueSniOrder, SPEED_FIND_AGAIN, SPEED_FIND_HOLD_MS, SPEED_FIND_MEASURE, speedFindTries, SNI_FINDER_ENOUGH, SNI_FINDER_NAME_MS, SNI_FINDER_PARALLEL, SNI_FINDER_MS, sniFinderNames, markFailedSnis, nameCutTunnel, SNI_SCREEN_MS, SNI_SCREEN_PARALLEL, WARP_SNI_CANDIDATES, WARP_TEST_ADDRESS, WARP_TEST_ADDRESS6, MASQUE_SNIS, orderSniWays, sniVerdict, type SniTally, type SniWay, WARP_TEST_NAME_MS, WARP_TEST_PARALLEL, WARP_TEST_PROBE_EVERY_MS, WARP_TEST_PROBE_MS, WARP_TEST_UDP_MS, nextMasqueSni, WARP_STALLED, WARP_STALL_WINDOW_MS, WARP_STALLS_TO_SWITCH, parseWarpLine, parseWarpShareLink, WARP_SHARE_SCHEME, WARP_STARTER_LIST, WARP_STARTER_MARK, prefersForeignExit, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_MAX_EXIT_REFUSED, WARP_NO_IPV6, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, warpArgs, warpExitCountry, warpGateway, warpLabel, warpMethods, warpReady, type PsiphonChain, type WarpHandoff, warpRegisterArgs, warpShareLink, type WarpState, forgetWay, knownWay, rememberWay, type WarpWay, SPARE_AFTER_FAILING_MS, WARP_EARLY_DEATH_MS, WARP_TEST_HIDDEN_MS, SPARE_AFTER_MS, SPARE_CHECK_MS, SPARE_CONNECT_MS, SPARE_FIRST_CHECK_MS, SPARE_WAIT_MAX_MS, spareMethods, takeGateway, takesGateway, WARP_OWN_GATEWAY_MS, WARP_WAY_MS, WARP_WAY_PROVEN_MS } from './warp'
 import { currentNetwork, startHelloRelay, type HelloRelay, type HelloStyle } from './hello'
 import { clearSystemProxy, flushDns, freePort, hasInternetIpv6, internetIpv6, stopOrphans, networkInfo, setHostRoutes, setSystemProxy } from './system'
+import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
@@ -991,9 +992,9 @@ export class Core extends EventEmitter {
   private async useStarterAccount(dir: string): Promise<boolean> {
     for (const url of WARP_STARTER_LIST) {
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
+        const res = await safeFetch(fetch, url, { signal: AbortSignal.timeout(15_000) })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const links = (await res.text()).split(/\r?\n/).filter((l) => l.startsWith(WARP_SHARE_SCHEME))
+        const links = (await readTextCapped(res, LIST_MAX_BYTES)).split(/\r?\n/).filter((l) => l.startsWith(WARP_SHARE_SCHEME))
         if (!links.length) throw new Error('the list is empty')
         writeFileSync(join(dir, WARP_IDENTITY_FILE), parseWarpShareLink(links[Math.floor(Math.random() * links.length)]).identity)
         writeFileSync(join(dir, WARP_STARTER_MARK), url)
@@ -4138,6 +4139,9 @@ export class Core extends EventEmitter {
       if (settings.mode === 'system-proxy' && this.paths.manageSystemProxy !== false) {
         await setSystemProxy(settings.mixedPort)
         this.proxyPort = settings.mixedPort
+        // Windows' proxy settings can't carry a username and password, so in this mode the
+        // local proxy asks for none (see localProxyUsers); say so instead of implying otherwise.
+        if (settings.localProxyAuth) this.log("System Proxy mode: Windows can't send a proxy password, so the local proxy is open to programs on this PC in this mode", 'warn')
       }
       const lan = lanFree ? { addresses: lanAddresses(net.otherTunnels), port: lanPort(settings) } : undefined
       if (lan) {

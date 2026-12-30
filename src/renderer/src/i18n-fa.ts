@@ -624,6 +624,11 @@ export const fa: Record<string, string> = {
   'SOCKS5 and HTTP on 127.0.0.1, available in every mode.': 'SOCKS5 و HTTP روی 127.0.0.1، در همه‌ی حالت‌ها در دسترس.',
   Port: 'پورت',
   "Point apps here in Proxy only mode, e.g. Telegram's proxy settings.": 'در حالت «فقط پروکسی» برنامه‌ها را به اینجا وصل کنید، مثلاً در تنظیمات پروکسی تلگرام.',
+  'Other programs on this PC need it to use the proxy, so nothing uses your VPN quietly. Apps you point here yourself need this name and password.':
+    'برنامه‌های دیگر این کامپیوتر برای استفاده از پروکسی به آن نیاز دارند تا هیچ‌چیز بی‌صدا از VPN شما استفاده نکند. برنامه‌هایی که خودتان به اینجا وصل می‌کنید به این نام و رمز نیاز دارند.',
+  'New password': 'رمز تازه',
+  "In System Proxy mode Windows can't send a password, so the proxy stays open to programs on this PC in that mode.":
+    'در حالت «پروکسی سیستمی» ویندوز نمی‌تواند رمز بفرستد، پس در آن حالت پروکسی برای برنامه‌های این کامپیوتر باز می‌ماند.',
   Diagnostics: 'عیب‌یابی',
   'For latency tests, health checks and logs.': 'برای تست پینگ، بررسی سلامت و لاگ‌ها.',
   'Test URL': 'آدرس تست',

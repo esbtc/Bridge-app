@@ -69,6 +69,8 @@ const settings: Settings = {
   mixedPort: 2080,
   lanShare: false,
   lanPassword: '',
+  localProxyAuth: true,
+  localProxyPassword: '',
   testUrl: 'https://www.gstatic.com/generate_204',
   strictRoute: false,
   dnsMode: 'real',

@@ -1,6 +1,7 @@
 // Builds sing-box JSON configs (written for sing-box 1.14).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { localProxyUsers } from './localproxy'
 import { normalizeOutbound } from './parser'
 import type { DirectDns } from './resolve'
 import { LAN_USER, lanPort } from '../shared/lan'
@@ -239,8 +240,9 @@ export function buildConfig(o: BuildOptions): Json {
   writeAppRuleSets(o.appRulesDir, o.appRules)
   writeSiteRuleSet(o.appRulesDir, o.sites ?? [])
 
+  const localUsers = localProxyUsers(settings)
   const inbounds: Json[] = [
-    { type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: settings.mixedPort }
+    { type: 'mixed', tag: 'mixed-in', listen: '127.0.0.1', listen_port: settings.mixedPort, ...(localUsers ? { users: localUsers } : {}) }
   ]
   if (o.lanListen) {
     const users = settings.lanPassword ? [{ username: LAN_USER, password: settings.lanPassword }] : undefined
