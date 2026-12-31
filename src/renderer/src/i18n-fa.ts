@@ -475,6 +475,7 @@ export const fa: Record<string, string> = {
   'Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.':
     'Bulldozer فهرست‌های عمومی را از GitHub می‌گیرد، حدود ۴۰۰ کانفیگ را روی شبکه‌ی شما تست می‌کند و {n} تای بهتر را نگه می‌دارد: سریع، پایدار و با دسترسی به سایت‌های فیلترشده. این کار تا ۵ دقیقه طول می‌کشد و تا ۱۲۵ مگابایت مصرف می‌کند.',
   'Downloading the public lists…': 'در حال گرفتن فهرست‌های عمومی…',
+  'Looking for public exits in {country}…': 'در حال پیدا کردن خروجی‌های عمومی در {country}…',
   'The lists are blocked on this network. Downloading them through WARP…': 'فهرست‌ها روی این شبکه مسدودند. در حال گرفتنشان از طریق WARP…',
   'Testing {n} configs on your network…': 'در حال تست {n} کانفیگ روی شبکه‌ی شما…',
   'Trying real traffic through {n} of them…': 'در حال امتحان ترافیک واقعی روی {n} کانفیگ…',

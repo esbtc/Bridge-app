@@ -8,7 +8,7 @@ import { DiscordPresence, type DiscordActivity } from './discord'
 import { fetcherVia, fetchTextVia, lookupExit } from './geo'
 import { SNI_LIST_FETCH_MS, SniList } from './snilist'
 import { describeLink, extractLinks, parseLink } from './parser'
-import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_ANDROID_SHARE, PUBLIC_KEEP, PUBLIC_TEST_MAX, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
+import { chooseCountryCandidates, choosePublicCandidates, countUsablePublic, fetchPublicLinks, mergePoolExits, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_COUNTRY_KEEP, PUBLIC_COUNTRY_MIN, PUBLIC_KEEP, PUBLIC_POOL_KEEP, PUBLIC_TEST_MAX, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
 import { SlowWatch } from './slowwatch'
 import { bandedRank, byPublicScore, isFreeConfig, isPoolExit, publicScore, rankedPublicExits } from '../shared/publicscore'
 import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
@@ -776,8 +776,8 @@ function refreshPublicConfigs(): Promise<ImportResult> {
       // from the other lists. Ones kept from before the separation have no origin and count
       // as Free configs, so the pool refills from mixed_iran.txt alone.
       const groups = [
-        { origin: 'pool' as const, links: poolLinks, old: old.filter(isPoolExit), budget: Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first: [] as { links: string[]; share: number }[], name: (i: number) => `Public exit ${i + 1}` },
-        { origin: 'free' as const, links: freeLinks, old: old.filter(isFreeConfig), budget: PUBLIC_TEST_MAX - Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first, name: (i: number) => `Public ${i + 1}` }
+        { origin: 'pool' as const, links: poolLinks, old: old.filter(isPoolExit), budget: Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first: [] as { links: string[]; share: number }[], keep: PUBLIC_POOL_KEEP, name: (i: number) => `Public exit ${i + 1}` },
+        { origin: 'free' as const, links: freeLinks, old: old.filter(isFreeConfig), budget: PUBLIC_TEST_MAX - Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first, keep: PUBLIC_KEEP, name: (i: number) => `Public ${i + 1}` }
       ]
       if (!poolLinks.length && !freeLinks.length && !old.length) throw new Error("The public lists can't be reached on this network right now")
       const keptAll: ServerProfile[] = []
@@ -794,8 +794,11 @@ function refreshPublicConfigs(): Promise<ImportResult> {
         const skip = new Set([...old, ...keptAll].map(publicKey))
         const candidates = trusted ? choosePublicCandidates(g.links, skip, g.budget, undefined, g.first) : []
         tested += candidates.length + g.old.length
-        const found = g.old.length || candidates.length ? await core.findPublicConfigs([...g.old, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n })) : []
-        const kept: ServerProfile[] = found.slice(0, PUBLIC_KEEP).map((f, i) => ({
+        const found =
+          g.old.length || candidates.length
+            ? await core.findPublicConfigs([...g.old, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n }), { keep: g.keep, diverse: g.origin === 'pool' })
+            : []
+        const kept: ServerProfile[] = found.slice(0, g.keep).map((f, i) => ({
           ...f.server,
           // The names in the lists are mostly adverts, and nobody checks them.
           name: g.name(i),
@@ -829,7 +832,98 @@ function refreshPublicConfigs(): Promise<ImportResult> {
       setPublicStatus(undefined)
     }
   })().finally(() => (publicRun = undefined))
+  // A chosen country the general ranking still left short (a far one, usually) gets its
+  // own targeted search right after, so picking it is enough.
+  void publicRun.then(() => maybeSearchChosenCountry()).catch(() => undefined)
   return publicRun
+}
+
+
+/** The Android list alone, whole: a country search needs all of it, not the first slice. */
+async function downloadAndroidLinks(country: string): Promise<string[]> {
+  const get = async (fetchText: (url: string) => Promise<string>): Promise<string[]> => {
+    for (const url of PUBLIC_ANDROID_LIST) {
+      try {
+        const links = extractLinks(await fetchText(url))
+        if (links.length) return links.slice(0, 30_000)
+      } catch (e) {
+        core.log(`Public exits: ${new URL(url).hostname} didn't answer (${e instanceof Error ? e.message : e})`)
+      }
+    }
+    return []
+  }
+  setPublicStatus({ step: 'download', country })
+  const direct = await get(directText)
+  if (direct.length) return direct
+  const port = core.vpnPort
+  if (port) return get((url) => fetchTextVia(port, url))
+  if (core.status.state !== 'stopped') return direct
+  setPublicStatus({ step: 'warp', country })
+  return core.withWarpProxy((warpPort) => get((url) => fetchTextVia(warpPort, url)))
+}
+
+/**
+ * A targeted search for one exit country in the Android list. The general ranking keeps
+ * the best-measured exits overall, and a far country's ping (~400 ms for the US from Iran)
+ * loses to nearby ones (~150 ms) however many of its configs the list holds, so its exits
+ * were never kept. Candidates are the links whose name claims the country; only exits
+ * measured to leave from there are kept, merged into the pool in place of its worst
+ * non-country exits (starred and in-use exits always stay). Shares the one public run
+ * with the general refresh, so the two never test at once.
+ */
+function searchCountryExits(country: string): Promise<ImportResult> {
+  publicRun ??= (async () => {
+    const sub = store.state.subscriptions.find((x) => x.public)
+    if (!sub) throw new Error('Find public exits first')
+    try {
+      const links = await downloadAndroidLinks(country)
+      const existing = poolServers()
+      const skip = new Set(store.state.servers.filter((x) => x.publicConfig).map(publicKey))
+      const candidates = chooseCountryCandidates(links, skip, country)
+      core.log(`Public exits: looking for ${country} exits among ${candidates.length} of its configs in the Android list`)
+      const held = existing.filter((x) => x.publicConfig?.exit === country)
+      const found = await core.findPublicConfigs([...held, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n, country }), {
+        keep: PUBLIC_COUNTRY_KEEP,
+        sampleMax: 48,
+        measureMax: 24
+      })
+      // The name only claimed the country; the measured exit decides.
+      const fresh: ServerProfile[] = found
+        .filter((f) => f.exit === country)
+        .map((f) => ({
+          ...f.server,
+          name: 'Public exit',
+          subscriptionId: sub.id,
+          latency: f.latency,
+          publicConfig: { origin: 'pool' as const, downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, ipProxy: f.ipProxy, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
+        }))
+      const protectedLinks = new Set<string>()
+      for (const x of existing) if (x.id === core.status.serverId || favoriteForLink(store.state.favorites, x.link)) protectedLinks.add(x.link)
+      const merged = mergePoolExits(existing, fresh, country, protectedLinks).map((x, i) => ({ ...x, name: `Public exit ${i + 1}` }))
+      store.update((st) => {
+        st.servers = [...st.servers.filter((x) => !isPoolExit(x)), ...merged]
+        if (st.settings.publicExitMode && core.status.state !== 'running' && core.status.state !== 'starting') {
+          const pinned = new Set((st.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
+          st.selectedServerId = rankedPublicExits(merged, pinned, st.settings.publicExitCountry ?? '')[0]?.id ?? st.selectedServerId
+        } else if (!st.servers.some((x) => x.id === st.selectedServerId)) st.selectedServerId = merged[0]?.id ?? st.servers[0]?.id
+      })
+      pushState()
+      const kept = merged.filter((x) => x.publicConfig?.exit === country).length
+      core.log(`Public exits: ${kept} ${country} exit${kept === 1 ? '' : 's'} ready`)
+      return importResult(kept, [])
+    } finally {
+      setPublicStatus(undefined)
+    }
+  })().finally(() => (publicRun = undefined))
+  return publicRun
+}
+
+/** The chosen country is short of kept exits: search for it. Nothing chosen, nothing to do. */
+function maybeSearchChosenCountry(): void {
+  const country = store.state.settings.publicExitCountry
+  if (!country || publicRun || !store.state.subscriptions.some((x) => x.public)) return
+  if (poolServers().filter((x) => x.publicConfig?.exit === country).length >= PUBLIC_COUNTRY_MIN) return
+  void searchCountryExits(country).catch((e) => core.log(`Public exits: the ${country} search failed (${e instanceof Error ? e.message : e})`, 'warn'))
 }
 
 /** Testing hundreds of servers stands out on a network, so it happens only when the configs have run low, or once a day. */
@@ -2078,10 +2172,24 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
     // A config with a relay of its own doesn't follow the setting.
     if (server && !isBuiltIn(server) && server.through === undefined) await connect()
   }
-  else if ('publicExitCountry' in patch && store.state.settings.publicExitMode && core.status.state === 'running') {
-    // Another exit country in Public exits mode: move to the best exit there.
-    const beforeId = store.state.selectedServerId
-    if (pickPublicExit() && store.state.selectedServerId !== beforeId) await moveToSelected()
+  else if ('publicExitCountry' in patch) {
+    // A country with too few kept exits gets a targeted search of the Android list;
+    // when it lands, a running Public exits connection moves to the best exit there.
+    const country = store.state.settings.publicExitCountry
+    if (country && poolServers().filter((x) => x.publicConfig?.exit === country).length < PUBLIC_COUNTRY_MIN && store.state.subscriptions.some((x) => x.public) && !publicRun) {
+      void searchCountryExits(country)
+        .then(async () => {
+          if (store.state.settings.publicExitCountry !== country || !store.state.settings.publicExitMode || core.status.state !== 'running') return
+          const beforeId = store.state.selectedServerId
+          if (pickPublicExit() && store.state.selectedServerId !== beforeId) await moveToSelected()
+        })
+        .catch((e) => core.log(`Public exits: the ${country} search failed (${e instanceof Error ? e.message : e})`, 'warn'))
+    }
+    if (store.state.settings.publicExitMode && core.status.state === 'running') {
+      // Another exit country in Public exits mode: move to the best exit there.
+      const beforeId = store.state.selectedServerId
+      if (pickPublicExit() && store.state.selectedServerId !== beforeId) await moveToSelected()
+    }
   }
 })
 

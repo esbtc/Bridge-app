@@ -10,6 +10,7 @@ import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { directLabel, ExitNote, hasPlaces, HopPlace, hopName, HopsLabel, InPanel, Path, WayIcon, WayPanel, WayTile, type OpenWay, type PathState, type PathStop } from '@/components/Ways'
 import { PublicDialog } from '@/components/PublicExits'
+import { PUBLIC_EXIT_COUNTRIES } from '../../../shared/publicscore'
 import { Emoji } from '@/components/Emoji'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
@@ -277,7 +278,9 @@ function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="any">{t('Any country')}</SelectItem>
-            {[...new Set(poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+            {[...new Set([...PUBLIC_EXIT_COUNTRIES, ...poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c), ...(settings.publicExitCountry ? [settings.publicExitCountry] : [])])]
+              .sort((a, b) => countryName(a).localeCompare(countryName(b)))
+              .map((code) => (
               <SelectItem key={code} value={code}>
                 <span className="flex items-center gap-2">
                   <RoundFlag code={code} className="size-4" />
@@ -450,7 +453,9 @@ export function AdvancedTile(props: Props & { open: OpenWay }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="any">{t('Any country')}</SelectItem>
-                  {[...new Set(poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+                  {[...new Set([...PUBLIC_EXIT_COUNTRIES, ...poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c), ...(settings.publicExitCountry ? [settings.publicExitCountry] : [])])]
+              .sort((a, b) => countryName(a).localeCompare(countryName(b)))
+              .map((code) => (
                     <SelectItem key={code} value={code}>
                       <span className="flex items-center gap-2">
                         <RoundFlag code={code} className="size-4" />

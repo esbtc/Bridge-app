@@ -146,3 +146,10 @@ export function rankedPublicExits<T extends { link?: string; latency?: number; p
     return publicScore(b) - publicScore(a)
   })
 }
+
+/**
+ * Countries the Public exits picker always offers, kept exits or not: picking one with
+ * too few kept exits starts a targeted search of the Android list for it. Countries with
+ * kept exits are offered beside these.
+ */
+export const PUBLIC_EXIT_COUNTRIES = ['US', 'DE', 'NL', 'GB', 'FR', 'CA', 'CH', 'SE', 'FI', 'AT', 'PL', 'ES', 'IT', 'TR', 'AE', 'SG', 'JP', 'AU', 'BR', 'IN']

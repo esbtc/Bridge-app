@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, Shuffle, TriangleAlert, Unplug } from 'lucide-react'
 import { PUBLIC_EXITS, type AppState, type CoreStatus, type ServerProfile } from '../../../shared/types'
-import { rankedPublicExits } from '../../../shared/publicscore'
+import { PUBLIC_EXIT_COUNTRIES, rankedPublicExits } from '../../../shared/publicscore'
 import { effectiveThrough, THROUGH_KINDS, WAY_NAMES, type FreeKind, type WayKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -26,6 +26,7 @@ export const PUBLIC_WARNING =
 
 /** What finding public configs is doing right now, in one line. */
 export function publicStepText(status: NonNullable<AppState['publicStatus']>): string {
+  if (status.country) return t('Looking for public exits in {country}…', { country: countryName(status.country) })
   switch (status.step) {
     case 'download':
       return t('Downloading the public lists…')
@@ -83,7 +84,11 @@ export function usePublicExits({ state, status, run }: { state: AppState; status
   const exits = state.servers.filter((s) => s.publicConfig?.origin === 'pool' && (!sub || s.subscriptionId === sub.id))
   const searching = state.publicStatus
   const chosen = state.settings.publicExitCountry ?? ''
-  const countries = [...new Set(exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort((a, b) => countryName(a).localeCompare(countryName(b)))
+  // Always offered, kept exits or not: picking a country with too few kept exits starts
+  // a targeted search for it, so it must be pickable before any of its exits are kept.
+  const countries = [...new Set([...PUBLIC_EXIT_COUNTRIES, ...exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c), ...(chosen ? [chosen] : [])])].sort((a, b) =>
+    countryName(a).localeCompare(countryName(b))
+  )
   const candidates = chosen ? exits.filter((s) => s.publicConfig?.exit === chosen) : exits
   const pinnedLinks = new Set((state.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
   const best = rankedPublicExits(candidates, pinnedLinks)[0]
@@ -231,7 +236,7 @@ function PublicExitsBody({ x, run, hideNext }: { x: PublicExits; run: PageProps[
             {!sub ? (
               t('Not set up yet. Bulldozer finds the best public exits on your network first.')
             ) : searching && !best ? (
-              t('Still looking for public configs; try again when it finishes')
+              searching.country ? publicStepText(searching) : t('Still looking for public configs; try again when it finishes')
             ) : !best ? (
               chosen ? t('No public exit in {country} right now. Pick Any country, or look for new configs.', { country: countryName(chosen) }) : t('None of the public configs works on this network right now')
             ) : (

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Core } from '../src/main/core'
 import { parseLink } from '../src/main/parser'
-import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
+import { capReadyPerSubnet, chooseCountryCandidates, choosePublicCandidates, countryHintOfLink, countryHintOfName, keepDiverse, mergePoolExits, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
 import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
@@ -103,6 +103,28 @@ function offline() {
   const tried = pickSample(answered, times, 20)
   check(tried.length === 20 && new Set(tried).size === 20 && tried[0] === answered[90] && tried.filter((s) => times.get(s.id)! > 500).length >= 6, 'the ones already held get a try, and so do higher pings')
   check(tried.slice(1).every((s) => times.get(s.id)! <= 1500), 'a ping that makes pages crawl gets none while there are others')
+  console.log('Country search and diversity')
+  check(countryHintOfName('🇺🇸 US | fast') === 'US' && countryHintOfName('🇩🇪 Frankfurt') === 'DE' && countryHintOfName('Netherlands 3') === 'NL' && countryHintOfName('no country here') === undefined, 'a flag or country name in the config name is the hint')
+  check(countryHintOfLink(reality('203.0.120.1').replace('#ad%20%40channel', '#' + encodeURIComponent('🇺🇸 United States'))) === 'US', 'the hint is read from the link name, encoded or not')
+  const mixed = [
+    ...Array.from({ length: 30 }, (_, i) => reality(`203.0.${130 + Math.floor(i / 8)}.${(i % 8) + 1}`).replace('#ad%20%40channel', '#' + encodeURIComponent('🇺🇸 US'))),
+    ...Array.from({ length: 30 }, (_, i) => reality(`198.51.${130 + Math.floor(i / 8)}.${(i % 8) + 1}`).replace('#ad%20%40channel', '#' + encodeURIComponent('🇩🇪 DE')))
+  ]
+  const usPicked = chooseCountryCandidates(mixed, new Set(), 'US', 10)
+  check(usPicked.length === 10 && usPicked.every((x) => x.server.startsWith('203.0.')), 'a country search tests only that country\'s configs, up to its budget')
+  check(chooseCountryCandidates(mixed, new Set(), 'FR', 10).length === 0, 'a country the list does not claim gives no candidates')
+  const rankedFound = [
+    ...Array.from({ length: 10 }, (_, i) => ({ exit: 'DE', n: i })),
+    ...Array.from({ length: 4 }, (_, i) => ({ exit: 'US', n: 10 + i })),
+    ...Array.from({ length: 4 }, (_, i) => ({ exit: 'NL', n: 20 + i }))
+  ]
+  const diverse = keepDiverse(rankedFound, 12)
+  check(diverse.length === 12 && diverse[0].n === 0 && diverse.filter((f) => f.exit === 'US').length === 2 && diverse.filter((f) => f.exit === 'NL').length === 2, 'diversity reserves two places per represented country; the best overall stays')
+  const profile = (id: string, exit: string, latency: number) => ({ id, name: id, protocol: 'vless' as const, server: '203.0.121.1', port: 443, link: `link-${id}`, latency, outbound: {}, publicConfig: { origin: 'pool' as const, exit, ipScore: 90 } })
+  const existing = [profile('de-starred', 'DE', 100), ...Array.from({ length: 15 }, (_, i) => profile(`de-${i}`, 'DE', 110 + i))]
+  const freshUs = Array.from({ length: 14 }, (_, i) => profile(`us-${i}`, 'US', 400 + i))
+  const merged = mergePoolExits(existing as never, freshUs as never, 'US', new Set(['link-de-starred']))
+  check(merged.length === 16 && merged.some((x) => x.id === 'de-starred') && merged.filter((x) => x.publicConfig?.exit === 'US').length === 12, 'a country search keeps up to 12 of its exits, replaces the worst others, never drops a starred exit')
   console.log('Anti-flood caps and the list guard')
   const floodHost = Array.from({ length: 20 }, (_, i) => reality('203.0.114.1').replace(':443', `:${443 + i}`))
   check(choosePublicCandidates(floodHost, new Set(), 100).length === 4, 'one host gives at most 4 configs, however many ports it lists')

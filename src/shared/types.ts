@@ -526,7 +526,7 @@ export interface AppState {
   /** Set while the user's own WARP+ key is on the Free WARP account. The key itself isn't kept. */
   warpPlus?: { accountType: string; at: number }
   /** What finding public configs is doing right now, with how many it is looking at. Never saved. */
-  publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
+  publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number; country?: string }
   /** Exits the user starred (see shared/favorites.ts). Encrypted at rest with the servers. */
   favorites?: Favorite[]
   /**

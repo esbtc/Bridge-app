@@ -4,7 +4,7 @@
 import { isIP } from 'node:net'
 import { extractLinks, parseLink } from './parser'
 import { needsRelay, type XrayOutbound } from './xray'
-import { publicScore, type PublicMeasured } from '../shared/publicscore'
+import { publicScore, rankedPublicExits, type PublicMeasured } from '../shared/publicscore'
 import type { ServerProfile } from '../shared/types'
 
 /** How many configs are tested on the user's network each time. */
@@ -27,6 +27,18 @@ export const PUBLIC_WATCH_MS = 10_000
 export const PUBLIC_LOST_MAX = 0.3
 /** How many are kept: public configs die by the day, so most of these are spares. */
 export const PUBLIC_KEEP = 12
+/**
+ * The Public exits pool keeps a few more than the Free configs: room for country diversity
+ * (see keepDiverse) and for a targeted country search's exits, without the best exit for
+ * "any country" getting any worse — ranking still puts it first.
+ */
+export const PUBLIC_POOL_KEEP = 16
+/** A targeted search for one country tests at most this many of its configs. */
+export const PUBLIC_COUNTRY_TEST_MAX = 100
+/** …and keeps at most this many exits of that country in the pool. */
+export const PUBLIC_COUNTRY_KEEP = 12
+/** Fewer kept exits than this for the chosen country, and a targeted search runs. */
+export const PUBLIC_COUNTRY_MIN = 3
 /** A ping worse than this makes pages crawl whatever the speed, so it isn't worth a try. */
 const SLOW_PING_MS = 1500
 /** Share of the tests that goes to TLS and Reality, which get through filtering most often. */
@@ -179,7 +191,9 @@ export async function fetchPublicLinks(get: (url: string) => Promise<string>, lo
       for (const url of urls) {
         try {
           const links = extractLinks(await get(url))
-          if (links.length) return links.slice(0, MAX_LINKS_PER_LIST)
+          // The Android list is ~20k links and the pool's only source: taking just its first
+          // 5,000 would bias the pool to whatever countries happen to sit at the top.
+          if (links.length) return links.slice(0, urls === PUBLIC_ANDROID_LIST ? 30_000 : MAX_LINKS_PER_LIST)
         } catch (e) {
           log(`Public configs: ${new URL(url).hostname} didn't answer (${e instanceof Error ? e.message : e})`)
         }
@@ -362,6 +376,16 @@ export function publicListAccepted(usable: number, previous: number, held: numbe
   return previous === 0 && held === 0 && usable > 0
 }
 
+
+/** Strong transports first (see STRONG_SHARE), the rest after, up to `limit`. */
+function pickStrongFirst(usable: ServerProfile[], limit: number): ServerProfile[] {
+  const strong = usable.filter(isStrong)
+  const rest = usable.filter((s) => !isStrong(s))
+  const leading = strong.slice(0, Math.ceil(limit * STRONG_SHARE))
+  const others = rest.slice(0, limit - leading.length)
+  return [...leading, ...others, ...strong.slice(leading.length)].slice(0, limit)
+}
+
 /**
  * Picks which configs to test: one for each address, none that `publicRefusal` turns down and none
  * in `skip` (their publicKey, the ones already held), at random so that each try looks at different ones.
@@ -373,14 +397,7 @@ export function publicListAccepted(usable: number, previous: number, held: numbe
  */
 export function choosePublicCandidates(links: string[], skip: Set<string>, max = PUBLIC_TEST_MAX, random: () => number = Math.random, first: { links: string[]; share: number }[] = []): ServerProfile[] {
   const caps: FloodCaps = { perHost: new Map(), perSubnet: new Map() }
-  const pick = (from: string[], held: Set<string>, limit: number): ServerProfile[] => {
-    const usable = usablePublic(shuffled(from, random), held, caps)
-    const strong = usable.filter(isStrong)
-    const rest = usable.filter((s) => !isStrong(s))
-    const leading = strong.slice(0, Math.ceil(limit * STRONG_SHARE))
-    const others = rest.slice(0, limit - leading.length)
-    return [...leading, ...others, ...strong.slice(leading.length)].slice(0, limit)
-  }
+  const pick = (from: string[], held: Set<string>, limit: number): ServerProfile[] => pickStrongFirst(usablePublic(shuffled(from, random), held, caps), limit)
   if (!first.length) return pick(links, skip, max)
   const chosen: ServerProfile[] = []
   const held = new Set(skip)
@@ -410,4 +427,116 @@ export function capReadyPerSubnet<T extends { server: ServerProfile; exitIp?: st
     kept.push(f)
   }
   return kept
+}
+
+/** Country names as list makers write them in config names, for the countries people ask for. */
+const COUNTRY_NAMES: Record<string, string[]> = {
+  US: ['united states', 'usa', 'america'],
+  DE: ['germany', 'deutschland'],
+  NL: ['netherlands', 'holland'],
+  GB: ['united kingdom', 'britain', 'england'],
+  FR: ['france'],
+  CA: ['canada'],
+  CH: ['switzerland'],
+  SE: ['sweden'],
+  FI: ['finland'],
+  AT: ['austria'],
+  PL: ['poland'],
+  ES: ['spain'],
+  IT: ['italy'],
+  TR: ['turkey', 'türkiye', 'turkiye'],
+  AE: ['united arab emirates', 'uae', 'dubai'],
+  SG: ['singapore'],
+  JP: ['japan'],
+  AU: ['australia'],
+  BR: ['brazil'],
+  IN: ['india']
+}
+
+/**
+ * The country a config's name claims, from its flag emoji or a country name/code in it.
+ * Only a hint for picking candidates to test: the exit country that counts is the one
+ * measured through the config itself, and a lying name just wastes one test.
+ */
+export function countryHintOfName(name: string): string | undefined {
+  const flag = name.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u)?.[0]
+  if (flag) return [...flag].map((c) => String.fromCharCode(c.codePointAt(0)! - 0x1f1e6 + 65)).join('')
+  const lower = ` ${name.toLowerCase()} `
+  for (const [code, names] of Object.entries(COUNTRY_NAMES)) {
+    if (names.some((n) => lower.includes(n))) return code
+    if (new RegExp(`[^a-z]${code.toLowerCase()}[^a-z]`).test(lower)) return code
+  }
+  return undefined
+}
+
+/** The country hint in a link's own name (its #fragment), without parsing the whole link. */
+export function countryHintOfLink(link: string): string | undefined {
+  const hashAt = link.indexOf('#')
+  if (hashAt < 0) return undefined
+  let name = link.slice(hashAt + 1)
+  try {
+    name = decodeURIComponent(name)
+  } catch {
+    // A malformed escape keeps the name as it is; the flag may still be readable.
+  }
+  return countryHintOfName(name)
+}
+
+/**
+ * Candidates for a targeted country search: only links whose name claims that country,
+ * through the same refusals and anti-flood caps as the general pick, strong transports
+ * first. A far country (the US from Iran, ~400 ms) loses every general ranking to nearby
+ * ones (~150 ms), so without this its exits are never kept however many the list holds.
+ */
+export function chooseCountryCandidates(links: string[], skip: Set<string>, country: string, max = PUBLIC_COUNTRY_TEST_MAX, random: () => number = Math.random): ServerProfile[] {
+  const claimed = links.filter((l) => countryHintOfLink(l) === country)
+  const caps: FloodCaps = { perHost: new Map(), perSubnet: new Map() }
+  return pickStrongFirst(usablePublic(shuffled(claimed, random), skip, caps), max)
+}
+
+/**
+ * Which of the measured exits to keep, best first, with country diversity reserved: the
+ * top half overall stays whatever it is, then the best remaining exits of each represented
+ * country (up to `perCountry` per country, counting ones already in) take the next places
+ * round-robin, then the rest overall. Tradeoff, deliberate: a spare slot may hold a slower
+ * far-country exit instead of the next nearby one, so the country picker is not empty for
+ * common countries; the best exit overall is never displaced.
+ */
+export function keepDiverse<T>(ranked: T[], max: number, perCountry = 2, exitOf: (f: T) => string | undefined = (f) => (f as { exit?: string }).exit): T[] {
+  const kept: T[] = []
+  const take = (f: T) => {
+    if (kept.length < max && !kept.includes(f)) kept.push(f)
+  }
+  ranked.slice(0, Math.ceil(max / 2)).forEach(take)
+  const countries = [...new Set(ranked.map(exitOf).filter((c): c is string => !!c))]
+  for (let round = 0; round < perCountry; round++) {
+    for (const country of countries) {
+      if (kept.filter((f) => exitOf(f) === country).length > round) continue
+      const next = ranked.find((f) => exitOf(f) === country && !kept.includes(f))
+      if (next) take(next)
+    }
+  }
+  ranked.forEach(take)
+  return ranked.filter((f) => kept.includes(f))
+}
+
+/**
+ * Merges a targeted country search's exits into the pool: protected exits (starred, or the
+ * one in use) always stay, then the best `countryKeep` of the searched country, then the
+ * best of the rest with diversity reserved, up to `max` in all. The worst non-country
+ * exits are what a country search replaces.
+ */
+export function mergePoolExits(existing: ServerProfile[], fresh: ServerProfile[], country: string, protectedLinks: Set<string>, max = PUBLIC_POOL_KEEP, countryKeep = PUBLIC_COUNTRY_KEEP): ServerProfile[] {
+  const byLink = new Map<string, ServerProfile>()
+  for (const s of [...existing, ...fresh]) byLink.set(s.link, s)
+  const ranked = rankedPublicExits([...byLink.values()])
+  const kept: ServerProfile[] = []
+  const take = (s: ServerProfile) => {
+    if (kept.length < max && !kept.includes(s)) kept.push(s)
+  }
+  ranked.filter((s) => protectedLinks.has(s.link)).forEach(take)
+  ranked.filter((s) => s.publicConfig?.exit === country).slice(0, countryKeep).forEach(take)
+  keepDiverse(ranked, max, 2, (x) => x.publicConfig?.exit).forEach(take)
+  ranked.forEach(take)
+  return ranked.filter((s) => kept.includes(s))
 }

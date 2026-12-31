@@ -22,7 +22,7 @@ import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
 import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickIpReport, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
-import { capReadyPerSubnet, isPrivateAddress, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
+import { capReadyPerSubnet, isPrivateAddress, keepDiverse, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
 import { getWarpAccount, isWarpKey, putWarpLicense, WarpApiError, warpCredentials, type WarpAccountInfo, type WarpCredentials } from './warpplus'
 import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel } from './waytest'
 import { FreeWays, isAutoFree, isEmergency, isWay, type OpenOptions, type Opened } from './ways'
@@ -3272,18 +3272,23 @@ export class Core extends EventEmitter {
    * finally, for the best, whether they stay steady, which blocked sites open and how fast they
    * are. Returns those it would keep, best first.
    */
-  async findPublicConfigs(candidates: ServerProfile[], testUrl: string, progress: (step: 'test' | 'measure' | 'speed', n: number) => void): Promise<PublicFound[]> {
+  async findPublicConfigs(
+    candidates: ServerProfile[],
+    testUrl: string,
+    progress: (step: 'test' | 'measure' | 'speed', n: number) => void,
+    options: { keep?: number; diverse?: boolean; sampleMax?: number; measureMax?: number } = {}
+  ): Promise<PublicFound[]> {
     const usable = await this.publicOutsideOwnNetwork(candidates)
     progress('test', usable.length)
     const latency = await this.testLatency(usable, testUrl, { workers: 40, timeoutMs: 5000, name: 'public-test', quiet: true, tries: 1 })
     const answering = usable.filter((s) => (latency.get(s.id) ?? -1) >= 0).sort((a, b) => latency.get(a.id)! - latency.get(b.id)!)
     this.log(`Public configs: ${answering.length} of ${usable.length} answer on this network`)
 
-    const shortlist = pickSample(answering, latency, PUBLIC_SAMPLE_MAX)
+    const shortlist = pickSample(answering, latency, options.sampleMax ?? PUBLIC_SAMPLE_MAX)
     progress('measure', shortlist.length)
     const sampled = await this.samplePublic(shortlist, PUBLIC_SAMPLE_WORKERS)
     sampled.sort((a, b) => (b.rough ?? 0) * ipFactor(b) - (a.rough ?? 0) * ipFactor(a) || latency.get(a.server.id)! - latency.get(b.server.id)!)
-    const finalists = sampled.slice(0, PUBLIC_MEASURE_MAX)
+    const finalists = sampled.slice(0, options.measureMax ?? PUBLIC_MEASURE_MAX)
 
     // The best ones get two more pings, so one lucky answer doesn't count for much.
     progress('speed', finalists.length)
@@ -3322,7 +3327,11 @@ export class Core extends EventEmitter {
       })).catch(() => undefined)
       found.push({ ...f, downMbps: measured?.down ?? f.downMbps, upMbps: measured?.up })
     }
-    const kept = capReadyPerSubnet(rankPublic(found), PUBLIC_KEEP)
+    const keep = options.keep ?? PUBLIC_KEEP
+    // The subnet cap first, over everything measured, so diversity cannot reserve a
+    // place for an exit the cap would then drop.
+    const capped = capReadyPerSubnet(rankPublic(found), found.length)
+    const kept = options.diverse ? keepDiverse(capped, keep) : capped.slice(0, keep)
     this.log(`Public configs: ${kept.length} kept, ${kept.map((f) => `${f.downMbps ?? '?'} Mbps down / ${f.upMbps ?? '?'} up / ${f.latency} ms / ${f.sites?.ok} sites${f.lost ? ` / ${f.lost} lost` : ''}`).join(', ')}`)
     return kept
   }
