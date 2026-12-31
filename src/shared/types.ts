@@ -452,7 +452,8 @@ export interface Settings {
    */
   warpPsiphon: string
   /**
-   * What the user's own configs go through (see Through in shared/ways.ts): '' straight (default), 'auto'
+   * What the user's own configs go through (see Through in shared/ways.ts): '' no choice (own configs
+   * straight, public exits through free WARP), 'none' straight on purpose, 'auto'
    * the free way "Auto connection" finds, or one free way, opened first as a local SOCKS port.
    */
   through?: string

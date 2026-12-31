@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
 import type { AppState, CoreStatus, ServerProfile } from '../../../shared/types'
 import { publicScore, scoreBand } from '../../../shared/publicscore'
+import { effectiveThrough, WAY_NAMES, type FreeKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -118,6 +119,15 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
   const currentAt = current ? ranked.findIndex((s) => s.id === current.id) : -1
   const next = current && ranked.length > 1 ? ranked[(currentAt + 1) % ranked.length] : undefined
 
+  // The relay the best exit would really use: free WARP by default, or the user's own choice.
+  const relay = effectiveThrough(best ?? { publicConfig: {} }, state.settings.through)
+  const relayName =
+    relay === '' ? t('Straight (no free way)')
+    : relay === 'auto' ? t('Auto connection')
+    : relay === 'warp' ? t('Free WARP')
+    : relay.startsWith('server:') ? (state.servers.find((s) => s.id === relay.slice(7))?.name ?? t('Your server'))
+    : t(WAY_NAMES[relay as FreeKind | 'firefox'] ?? relay)
+
   const connect = () =>
     best &&
     run(async () => {
@@ -171,7 +181,7 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        {/* The route, as on Android: you, WARP, the pool, then the country the exit leaves from. */}
+        {/* The route, as on Android: you, the relay (free WARP by default), the pool, then the country. */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="flex items-center gap-1.5">
             <RoundFlag code="IR" className="size-5" />
@@ -180,7 +190,7 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
           <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
           <span className="flex items-center gap-1.5">
             <span className="bg-destructive/80 inline-block size-2.5 rounded-full" />
-            {t('Free WARP')}
+            {relayName}
           </span>
           <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
           <span className="flex items-center gap-1.5">

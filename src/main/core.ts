@@ -31,7 +31,7 @@ import { ProtonVpn } from './proton'
 import { confOfServer, confWithEndpoint, isAmnezia, launchAmnezia } from './amnezia'
 import { emergencyOrder, isSlowWay, raceWays, type Candidate, type EmergencyMemory } from './emergency'
 import { SteadyTunnel, SwitchPort } from './steady'
-import { autoOrder, autoOrderOn, FREE_KINDS, hopsKey, isConfigThrough, isThrough, relayHop, relayOrder, WAY_NAMES, wayScore, type AutoSeen, type FreeKind, type Hop, type Relay, type Through, type WayKind, type WayTest, type WayTry } from '../shared/ways'
+import { autoOrder, autoOrderOn, FREE_KINDS, hopsKey, effectiveThrough, relayHop, relayOrder, WAY_NAMES, wayScore, type AutoSeen, type FreeKind, type Hop, type Relay, type Through, type WayKind, type WayTest, type WayTry } from '../shared/ways'
 import { HEALTH_INTERVAL_MS, usesTun, WARP_FIREFOX, WARP_FULL_SPEED_REGIONS, warpFullSpeedRegion } from '../shared/types'
 import type { PublicMeasured } from '../shared/publicscore'
 import type { AppRoute, AppRule, AppTraffic, CoreStatus, EmergencyTry, FirefoxInfo, HealthCheck, LogLine, MtuResult, ServerProfile, Settings, SpeedPath, SpeedResult, SpeedTestResult, TrafficStats, WarpCheck, WarpDiagnosis, WarpFirefox, WarpSpeedFind, WarpSpeedTry, WarpFound, WarpMethod, WarpNameResult, WarpNames } from '../shared/types'
@@ -73,13 +73,13 @@ export interface CorePaths {
 
 /** "WARP → Opera", as the log and the connecting steps say it. */
 /**
- * What one of the user's own configs goes through on a connection: its own choice (ServerProfile.through)
- * first, else "Your configs go through" (Settings.through). Undefined goes straight.
+ * What a config goes through on a connection: its own choice (ServerProfile.through) first, else
+ * "Your configs go through" (Settings.through), else — for a public exit — free WARP (see
+ * effectiveThrough). Undefined goes straight.
  */
-function throughOf(server: ServerProfile, settings: Settings): Exclude<Through, ''> | `server:${string}` | undefined {
-  const own = server.through !== undefined && isConfigThrough(server.through) && server.through !== `server:${server.id}` ? server.through : undefined
-  const value = own ?? (settings.through && isThrough(settings.through) ? settings.through : '')
-  return value ? (value as Exclude<Through, ''> | `server:${string}`) : undefined
+function throughOf(server: ServerProfile, settings: Settings): Exclude<Through, '' | 'none'> | `server:${string}` | undefined {
+  const value = effectiveThrough(server, settings.through)
+  return value ? (value as Exclude<Through, '' | 'none'> | `server:${string}`) : undefined
 }
 
 function wayNames(hops: Hop[]): string {
@@ -1869,10 +1869,10 @@ export class Core extends EventEmitter {
    * Opens the free way the user's own configs go through. If it doesn't connect, connecting stops there:
    * the config never goes straight instead, which the user chose against.
    */
-  private async openThrough(kind: Exclude<Through, ''> | `server:${string}`, gen: number): Promise<{ hops: Hop[]; port: number; auth?: { user: string; password: string } }> {
+  private async openThrough(kind: Exclude<Through, '' | 'none'> | `server:${string}`, gen: number): Promise<{ hops: Hop[]; port: number; auth?: { user: string; password: string } }> {
     const cancelled = () => this.status.state !== 'starting' || gen !== this.startGen
     const own: Hop | undefined = kind.startsWith('server:') ? { kind: 'server', serverId: kind.slice(7) } : undefined
-    const name = own ? this.hopName(own) : kind === 'auto' ? 'Auto connection' : WAY_NAMES[kind as Exclude<Through, '' | 'auto'>]
+    const name = own ? this.hopName(own) : kind === 'auto' ? 'Auto connection' : WAY_NAMES[kind as Exclude<Through, '' | 'none' | 'auto'>]
     this.log(`Your config goes through ${name}: opening it first`)
     this.progress(`Opening ${name} for your config`, kind === 'auto' ? undefined : [own ?? { kind: kind as WayKind }])
     try {

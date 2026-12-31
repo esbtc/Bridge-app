@@ -100,6 +100,14 @@ about parts that are not listed.
 
 ## What the public-exit and IP-quality phase added
 
+- **Public exits are relayed by default.** With no relay choice made, a
+  public exit connects inside free WARP, as on Android, so its unknown
+  operator sees Cloudflare's address instead of this computer's. Going
+  straight is possible only as an explicit choice: "Straight" for that
+  config, or for all configs under "Your configs go through" (stored as
+  `none`, distinct from "no choice"). Any other relay the user picks is
+  used as picked.
+
 - **The public pool has anti-flood caps and a list guard.** From the public
   lists, at most 4 configs from one host and 8 from one subnet (/24, or IPv6
   /64) are ever taken, at most 2 kept exits leave from one subnet, and a

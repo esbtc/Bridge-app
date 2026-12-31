@@ -5,7 +5,7 @@ import { api, type PageProps } from '../App'
 import { ago, bytes } from '../format'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
-import { THROUGH_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
+import { effectiveThrough, THROUGH_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
 import { byPing, Flag, LatencyPill, PageHeader } from '@/components/common'
 import { FoldButton, foldedCard, foldedHeader, foldTitle, useFolded } from '@/components/Fold'
 import { hopName, Path, relayConfigs, showPanel, WayIcon, type PathStop } from '@/components/Ways'
@@ -226,13 +226,14 @@ function ThroughCard({ through, firefox, status, run }: { through: string; firef
               <TooltipContent className="max-w-80">{t(THROUGH_HINT)}</TooltipContent>
             </Tooltip>
           </div>
-          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('A free way your configs connect inside. Each config can have its own.')}</p>
+          <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('A free way your configs connect inside. Each config can have its own. Public exits go through Free WARP unless you choose otherwise.')}</p>
         </div>
-        <Select value={through || STRAIGHT} onValueChange={(v) => run(() => api.updateSettings({ through: v === STRAIGHT ? '' : v }))}>
+        <Select value={through === 'none' ? STRAIGHT : through || 'default'} onValueChange={(v) => run(() => api.updateSettings({ through: v === 'default' ? '' : v === STRAIGHT ? 'none' : v }))}>
           <SelectTrigger className="w-48 max-w-full" aria-label={t('Your configs go through')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
+            <SelectItem value="default">{t('Default (public exits through Free WARP)')}</SelectItem>
             <SelectItem value={STRAIGHT}>{t('Straight (no free way)')}</SelectItem>
             <SelectItem value="auto">
               <span className="flex items-center gap-2">
@@ -414,7 +415,7 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
   const shown = !!details && details.id === s.id
   const relayable = !!servers
   const own = s.through !== undefined
-  const via = own ? s.through! : (through ?? '')
+  const via = effectiveThrough(s, through)
   return (
     <div className={cn(shown && 'border-brand/30 bg-muted/15 my-1 overflow-hidden rounded-xl border')}>
     <div
@@ -590,7 +591,7 @@ function ConfigPanel({ server: s, servers, through, selected, run }: { server: S
     return api.onFirefoxInfo(take)
   }, [firefox])
   const value = s.through === undefined ? FOLLOW : s.through || STRAIGHT
-  const via = s.through ?? through
+  const via = effectiveThrough(s, through)
   const kinds = THROUGH_KINDS.filter((k) => k !== 'firefox' || signedIn || s.through === 'firefox')
   // Another config can carry this one, but not one that goes through this one.
   const others = relayConfigs(servers).filter((x) => x.id !== s.id && !x.publicConfig && x.through !== `server:${s.id}` && x.engine !== 'xray' && x.protocol !== 'hysteria2' && x.protocol !== 'tuic')

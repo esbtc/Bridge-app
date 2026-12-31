@@ -193,20 +193,39 @@ export function autoOrder(last?: WayKind): WayKind[] {
 }
 
 /**
- * What the user's own configs go through (Settings.through): '' straight from this computer, 'auto' the
+ * What the user's own configs go through (Settings.through): '' no choice made, 'none' straight on
+ * purpose, 'auto' the
  * free way "Auto connection" finds, or one free way. The way opens first as a local SOCKS port and the config
  * connects inside it.
  */
-export type Through = '' | 'auto' | 'warp' | 'firefox' | Exclude<FreeKind, 'proton'>
+export type Through = '' | 'none' | 'auto' | 'warp' | 'firefox' | Exclude<FreeKind, 'proton'>
 /** Never Proton VPN: it carries nothing but its own line. */
 export const THROUGH_KINDS: WayKind[] = ['warp', 'firefox', ...FREE_KINDS.filter((k) => k !== 'proton')]
-export const isThrough = (v: unknown): v is Through => v === '' || v === 'auto' || THROUGH_KINDS.includes(v as WayKind)
+export const isThrough = (v: unknown): v is Through => v === '' || v === 'none' || v === 'auto' || THROUGH_KINDS.includes(v as WayKind)
 
 /**
  * What one of the user's own configs goes through (ServerProfile.through), over Settings.through: the same
  * values, or `server:<id>`, another of the user's own configs that opens first. Missing follows the setting.
  */
 export const isConfigThrough = (v: unknown): v is string => isThrough(v) || (typeof v === 'string' && /^server:.+/.test(v))
+
+/**
+ * What a config actually goes through: its own choice first ('' or 'none' there is an explicit
+ * "straight"), then "Your configs go through" (Settings.through, where 'none' is the explicit
+ * "straight" and '' means no choice was made). With no choice anywhere, a public exit goes
+ * through free WARP, as on Android — nobody knows who runs it, so it should not see this
+ * computer's address unless the user chose straight on purpose. '' in the result is straight.
+ */
+export function effectiveThrough(
+  server: { id?: string; through?: string; publicConfig?: unknown },
+  settingsThrough?: string
+): string {
+  const own =
+    server.through !== undefined && isConfigThrough(server.through) && server.through !== `server:${server.id}` ? server.through : undefined
+  if (own !== undefined) return own === 'none' ? '' : own
+  if (settingsThrough && isThrough(settingsThrough)) return settingsThrough === 'none' ? '' : settingsThrough
+  return server.publicConfig ? 'warp' : ''
+}
 
 /**
  * What the full test tries: each free way alone, and each inside each other. Proton VPN only alone, and only

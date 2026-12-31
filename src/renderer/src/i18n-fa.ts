@@ -1072,6 +1072,8 @@ export const fa: Record<string, string> = {
   "The free way connects first, then your config connects inside it, so your server is reached even where it is filtered. Sites see your server's address. Most free ways carry TCP only, so configs that need UDP (Hysteria, TUIC, WireGuard) may not connect through them.":
     'اول راه رایگان وصل می‌شود، بعد کانفیگ شما از داخل آن وصل می‌شود؛ پس سرور شما حتی اگر فیلتر باشد در دسترس است. سایت‌ها آدرس سرور شما را می‌بینند. بیشتر راه‌های رایگان فقط TCP را رد می‌کنند، پس کانفیگ‌هایی که UDP لازم دارند (Hysteria، TUIC، WireGuard) ممکن است از داخلشان وصل نشوند.',
   'Straight (no free way)': 'مستقیم (بدون راه رایگان)',
+  'Default (public exits through Free WARP)': 'پیش‌فرض (خروجی‌های عمومی از راه WARP رایگان)',
+  'A free way your configs connect inside. Each config can have its own. Public exits go through Free WARP unless you choose otherwise.': 'راه رایگانی که کانفیگ‌هایتان داخل آن وصل می‌شوند. هر کانفیگ می‌تواند رله‌ی خودش را داشته باشد. خروجی‌های عمومی از راه WARP رایگان می‌روند، مگر خودتان چیز دیگری انتخاب کنید.',
   'Changing this reconnects.': 'تغییر این گزینه دوباره وصل می‌کند.',
   'Opening {name} for your config': 'در حال باز کردن {name} برای کانفیگ شما',
   'Connecting your config through {name}': 'در حال اتصال کانفیگ شما از داخل {name}',

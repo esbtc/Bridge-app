@@ -12,6 +12,7 @@ import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favori
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
 import { bandedRank, byPublicScore, publicScore, scoreBand } from '../src/shared/publicscore'
+import { effectiveThrough } from '../src/shared/ways'
 
 const root = join(__dirname, '..')
 let failed = 0
@@ -25,6 +26,17 @@ const reality = (host: string) => `vless://${UUID}@${host}:443?security=reality&
 const tls = (host: string, extra = '') => `trojan://secret@${host}:443?security=tls&sni=example.com${extra}#x`
 
 function offline() {
+  console.log('Public exits are relayed by default')
+  const pub = { id: 'p1', publicConfig: {} }
+  const own = { id: 'o1' }
+  check(effectiveThrough(pub, '') === 'warp', 'public exit, no choice anywhere: through free WARP')
+  check(effectiveThrough(pub, undefined) === 'warp', 'public exit, setting missing: through free WARP')
+  check(effectiveThrough(own, '') === '', 'own config, no choice: straight as before')
+  check(effectiveThrough(pub, 'none') === '', 'public exit, global Straight chosen: straight')
+  check(effectiveThrough(pub, 'opera') === 'opera', 'public exit, global relay chosen: that relay')
+  check(effectiveThrough({ ...pub, through: '' }, '') === '', 'public exit, its own Straight chosen: straight')
+  check(effectiveThrough({ ...pub, through: 'auto' }, 'none') === 'auto', "public exit, its own relay beats the global choice")
+  check(effectiveThrough({ ...pub, through: 'server:o1' }, '') === 'server:o1', 'public exit through another config, as chosen')
   console.log('Refused links')
   const refusal = (link: string) => publicRefusal(parseLink(link))
   check(!refusal(reality('203.0.113.1')), 'VLESS with Reality is fine')
