@@ -1,6 +1,7 @@
-// The public exits (free configs from public lists) as Android shows them: a card on the
-// Dashboard with the route and a country choice, and the one-time dialog that explains them
-// before Bulldozer goes looking. The Free page keeps the full list; this card is the short way in.
+// The public exits (free configs from public lists) as Android shows them: a tile on the
+// Free page with the route and a country choice, a compact line inside the Dashboard's
+// Connection path when it is the tunnel, and the one-time dialog that explains them
+// before Bulldozer goes looking. The Free page keeps the full list.
 import { useState } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, Shuffle, TriangleAlert, Unplug } from 'lucide-react'
 import { PUBLIC_EXITS, type AppState, type CoreStatus, type ServerProfile } from '../../../shared/types'
@@ -16,7 +17,6 @@ import { importMessage } from '@/pages/Servers'
 import { Alert, AlertDescription } from '@/components/ui/misc'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -71,9 +71,9 @@ export function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpe
 }
 
 /**
- * "Public exits" on the Dashboard, like Android's card: the route (you → WARP → the pool →
- * the chosen country), how many exits are ready, the best one, and Connect. Before the first
- * search it offers the same dialog as the Free page; the full list stays there.
+ * The public exits' own facts for the Dashboard's Connection path, where the route and the
+ * country are already drawn: how many exits are ready, the best one, Next exit, and looking
+ * for new ones. No second card repeating the path.
  */
 function usePublicExits({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -138,7 +138,7 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
 
 type PublicExits = ReturnType<typeof usePublicExits>
 
-/** The route, the best exit and the buttons: shared by the Dashboard card and the Free page tile. */
+/** The route, the best exit and the buttons: used by the Free page tile. */
 function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) {
   const { dialogOpen, setDialogOpen, movedTo, sub, searching, chosen, countries, best, busy, connectedHere, current, next, relayValue, ownRelays, hasFirefox, setRelay, connect, nextExit, pinnedLinks } = x
   return (
@@ -276,46 +276,78 @@ function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) 
   )
 }
 
-export function PublicExitsCard({ state, status, run, go }: { state: AppState; status: CoreStatus; run: PageProps['run']; go: PageProps['go'] }) {
+export function PublicExitsPathInfo({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const x = usePublicExits({ state, status, run })
-  const { sub, exits, searching, responding } = x
+  const { sub, exits, searching, responding, best, current, next, busy, nextExit, movedTo, chosen, pinnedLinks, dialogOpen, setDialogOpen } = x
   return (
-    <Card className={cn(x.connectedHere && 'border-brand/50')}>
-      <CardHeader>
-        <CardTitle className="flex min-w-0 items-center gap-2">
-          <Emoji name="compass" className="size-6" />
-          <span className="truncate">{t('Public exits')}</span>
-          <Badge variant="warning" className="shrink-0">
-            {t('Unknown servers')}
-          </Badge>
-        </CardTitle>
-        <CardDescription className="min-w-0">
-          {searching ? (
-            <span className="flex items-center gap-1.5" role="status">
-              <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
-              <span className="truncate">{publicStepText(searching)}</span>
-            </span>
-          ) : sub ? (
-            t('{n} exits ready', { n: exits.length }) + (responding !== exits.length ? ` · ${t('{n} responding', { n: responding })}` : '')
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3 text-sm">
+      <Badge variant="warning" className="shrink-0">
+        {t('Unknown servers')}
+      </Badge>
+      <span className="text-muted-foreground min-w-0">
+        {searching ? (
+          <span className="flex items-center gap-1.5" role="status">
+            <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+            <span className="truncate">{publicStepText(searching)}</span>
+          </span>
+        ) : sub ? (
+          t('{n} exits ready', { n: exits.length }) + (responding !== exits.length ? ` · ${t('{n} responding', { n: responding })}` : '')
+        ) : (
+          t('Not set up yet. Bulldozer finds the best public exits on your network first.')
+        )}
+      </span>
+      {sub && !searching && (
+        <span className="text-muted-foreground flex min-w-0 items-center gap-2">
+          {best ? (
+            <>
+              <RoundFlag code={best.publicConfig?.exit} className="size-5 shrink-0" />
+              <span className="truncate">
+                {[
+                  t('Best exit: {country}', { country: best.publicConfig?.exit ? countryName(best.publicConfig.exit) : best.name }),
+                  best.latency !== undefined && best.latency >= 0 ? `${best.latency} ms` : undefined,
+                  best.publicConfig?.ipScore !== undefined ? t('IP score {n}/100 (self-reported by the exit)', { n: best.publicConfig.ipScore }) : undefined,
+                  pinnedLinks.has(best.link) ? t('Pinned public exit') : undefined
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </>
+          ) : chosen ? (
+            t('No public exit in {country} right now. Pick Any country, or look for new configs.', { country: countryName(chosen) })
           ) : (
-            t('Free servers shared online, tested on your network.')
+            t('None of the public configs works on this network right now')
           )}
-        </CardDescription>
-        <CardAction className="flex items-center gap-1">
-          {sub && (
-            <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!searching} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
-              <RefreshCw className={cn(searching && 'animate-spin')} />
-            </Button>
-          )}
-          <button className="text-muted-foreground hover:text-brand cursor-pointer text-xs font-medium" onClick={() => go('free')}>
-            {t('All free ways →')}
-          </button>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <PublicExitsBody x={x} run={run} />
-      </CardContent>
-    </Card>
+        </span>
+      )}
+      <span className="ms-auto flex shrink-0 items-center gap-2">
+        {current && (
+          <Button size="sm" variant="outline" disabled={!next || busy} title={!next ? t('Only one public exit is ready right now') : undefined} onClick={nextExit}>
+            {t('Next exit')}
+          </Button>
+        )}
+        {sub ? (
+          <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!searching} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
+            <RefreshCw className={cn(searching && 'animate-spin')} />
+          </Button>
+        ) : (
+          <Button size="sm" disabled={!!searching} onClick={() => setDialogOpen(true)}>
+            {t('Find public exits')}
+          </Button>
+        )}
+      </span>
+      {sub?.lastError && !searching && (
+        <Alert variant="destructive" className="w-full">
+          <TriangleAlert />
+          <AlertDescription>{t('Last update failed: {error}', { error: t(sub.lastError) })}</AlertDescription>
+        </Alert>
+      )}
+      {movedTo && current && (
+        <p className="text-muted-foreground w-full text-xs" role="status">
+          {t('Moved to the next exit: {country}', { country: movedTo })}
+        </p>
+      )}
+      <PublicDialog open={dialogOpen} onOpenChange={setDialogOpen} run={run} />
+    </div>
   )
 }
 

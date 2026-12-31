@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { directLabel, ExitNote, hasPlaces, HopPlace, hopName, HopsLabel, InPanel, Path, WayIcon, WayPanel, WayTile, type OpenWay, type PathState, type PathStop } from '@/components/Ways'
-import { PublicDialog } from '@/components/PublicExits'
+import { PublicDialog, PublicExitsPathInfo } from '@/components/PublicExits'
 import { Emoji } from '@/components/Emoji'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
@@ -368,7 +368,14 @@ function Presets({ a }: { a: ReturnType<typeof useAdvanced> }) {
 
 /** On the Dashboard, in its professional mode: every change is applied at once. */
 export function AdvancedPath(props: Props) {
-  return <Drawing a={useAdvanced({ ...props, live: true })} run={props.run} />
+  const a = useAdvanced({ ...props, live: true })
+  return (
+    <>
+      <Drawing a={a} run={props.run} />
+      {/* The pool's own facts, inside the path that already shows its route and country. */}
+      {a.tunnel.kind === 'public' && <PublicExitsPathInfo state={props.state} status={props.status} run={props.run} />}
+    </>
+  )
 }
 
 /** Out of the advanced connection: its tunnel by itself, as any other server, with Bulldozer choosing the relay. */
