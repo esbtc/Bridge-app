@@ -20,7 +20,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AdvancedPath, leaveAdvanced, quiet } from '@/components/Advanced'
-import { PublicExitsPathInfo } from '@/components/PublicExits'
+import { PublicExitsCard } from '@/components/PublicExits'
 import { COLOR, hasPlaces, HopPlace, HopsLabel, IconTile, PathDiagram, PlaceSelect, warpPlaces, WayIcon } from '@/components/Ways'
 import { EMERGENCY_COLOR, EmergencyTries, startEmergency } from '@/components/OwnWays'
 import { FREE_KINDS, isOwnKind, OWN_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
@@ -335,6 +335,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
 
         {/* Primary: the connection path, right under the hero. */}
         {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
+        <PublicExitsCard state={state} status={status} run={run} go={go} />
 
         {/* Secondary details, paired so the page reads in rows instead of one long stack. */}
         <div className="grid items-start gap-4 @min-[900px]:grid-cols-2">
@@ -746,7 +747,6 @@ function ConnectionPanel({ state, status, run }: { state: AppState; status: Core
           })()}
         />
       )}
-      {!editing && settings.publicExitMode && <PublicExitsPathInfo state={state} status={status} run={run} />}
       {picked === 'emergency' && <EmergencyTries status={status} className="mt-5 justify-center border-t pt-4" />}
     </div>
   )

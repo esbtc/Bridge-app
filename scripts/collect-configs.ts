@@ -87,7 +87,7 @@ async function main() {
   const channelFile = arg('--channels')
   const names = channelFile && existsSync(channelFile) ? readFileSync(channelFile, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => /^[A-Za-z0-9_]{4,40}$/.test(l)) : []
 
-  const fromLists = (await fetchPublicLinks(getText, (t) => console.log(t), [...PUBLIC_SOURCE_LISTS, ...COLLECTOR_EXTRA_LISTS])).links
+  const fromLists = (await fetchPublicLinks(getText, (t) => console.log(t), [...PUBLIC_SOURCE_LISTS, ...COLLECTOR_EXTRA_LISTS])).freeLinks
   const channels = await fromChannels(names)
   const all = [...new Set([...channels.links, ...fromLists])]
   console.log(`${fromLists.length} links from lists, ${channels.links.length} from ${channels.answered} of ${names.length} channels, ${all.length} different`)

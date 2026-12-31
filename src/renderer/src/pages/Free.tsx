@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { AUTO_FREE_ORDER, FREE_KINDS, OWN_KINDS, WAY_NAMES, type FreeKind, type Hop, type WayTry } from '../../../shared/ways'
 import { byPing, CloudflareMark, countryName, FASTEST, FirefoxMark, Flag, LatencyPill, PageHeader, RoundFlag, warpLocation, warpUsesPsiphon } from '@/components/common'
-import { byPublicScore } from '../../../shared/publicscore'
+import { byPublicScore, isFreeConfig, isPoolExit } from '../../../shared/publicscore'
 import { AdvancedTile } from '@/components/Advanced'
 import { COLOR, FreeRow, hopName, PlaceGrid, showPanel, useTested, warpPlaces, WayAdvanced, WayIcon, WayLayout, WayRow, type OpenWay, type Place } from '@/components/Ways'
 import { CloudRow, EmergencyRow, OwnWayRow, PrepareRow, useOwnWays } from '@/components/OwnWays'
@@ -57,7 +57,7 @@ export function Free({ state, status, run, tab }: PageProps) {
   // Proton VPN or Firefox VPN here to sign in), else the one in use, else Auto connection. Pressing another
   // tile shows that one instead; one is always shown.
   const inUse = state.servers.find((s) => s.id === pickedId)
-  const inUseId = !inUse ? undefined : inUse.protocol === 'autofree' ? 'autofree' : inUse.protocol === 'chain' ? 'chain' : inUse.engine === 'aether' ? 'warp' : inUse.firefox ? 'firefox' : inUse.publicConfig ? 'public' : (FREE_KINDS as readonly string[]).includes(inUse.protocol) ? inUse.protocol : undefined
+  const inUseId = !inUse ? undefined : inUse.protocol === 'autofree' ? 'autofree' : inUse.protocol === 'chain' ? 'chain' : inUse.engine === 'aether' ? 'warp' : inUse.firefox ? 'firefox' : isPoolExit(inUse) ? 'public' : (FREE_KINDS as readonly string[]).includes(inUse.protocol) ? inUse.protocol : undefined
   const [openId, setOpenId] = useState<string>(tab ?? inUseId ?? 'autofree')
   useEffect(() => void (tab && setOpenId(tab)), [tab])
   const [panel, setPanel] = useState<HTMLElement | null>(null)
@@ -123,7 +123,7 @@ export function Free({ state, status, run, tab }: PageProps) {
 
         <FreeConfigs
           sub={publicSub}
-          servers={publicSub ? byPublicScore(state.servers.filter((s) => s.subscriptionId === publicSub.id)) : []}
+          servers={publicSub ? byPublicScore(state.servers.filter((s) => s.subscriptionId === publicSub.id && isFreeConfig(s))) : []}
           all={state.servers}
           through={state.settings.through ?? ''}
           selectedId={state.selectedServerId}

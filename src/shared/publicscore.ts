@@ -3,6 +3,12 @@
 
 /** What was measured through a public config when Bulldozer found it. */
 export interface PublicMeasured {
+  /**
+   * Where it came from: 'pool' is the Public exits pool, only ever the Android list
+   * (mixed_iran.txt); 'free' is a Free config from the other public lists. Missing is
+   * from before the two were separated, and counts as a Free config.
+   */
+  origin?: 'pool' | 'free'
   downMbps?: number
   /** 0 when a small upload didn't get through in time. */
   upMbps?: number
@@ -38,6 +44,11 @@ const SLOW_PING_MS = 1500
  * Its speed, less the longer and the less evenly requests take, less for every one that got lost, every
  * site that didn't open and an upload that is held back. 0 when it doesn't answer.
  */
+/** A Public exits pool exit: only the Android list ever feeds the pool. */
+export const isPoolExit = (s: { publicConfig?: PublicMeasured }): boolean => s.publicConfig?.origin === 'pool'
+/** A Free config: from the other public lists, or kept from before the separation. */
+export const isFreeConfig = (s: { publicConfig?: PublicMeasured }): boolean => !!s.publicConfig && s.publicConfig.origin !== 'pool'
+
 export function publicScore(s: { latency?: number; publicConfig?: PublicMeasured }): number {
   if (s.latency === undefined || s.latency < 0) return 0
   const m = s.publicConfig ?? {}

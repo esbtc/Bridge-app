@@ -94,13 +94,9 @@ function offline() {
   const firstUp = choosePublicCandidates(links, new Set(), 10, Math.random, [{ links: Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1))), share: 0.5 }])
   check(firstUp.length === 10 && firstUp.slice(0, 5).every((s) => s.server.startsWith('192.0.2.')) && firstUp.slice(5).every((s) => !s.server.startsWith('192.0.2.')), 'a list that goes first takes its share, no more')
   const android = Array.from({ length: 40 }, (_, i) => reality(`192.0.${10 + Math.floor(i / 8)}.${(i % 8) + 1}`))
-  const shared = choosePublicCandidates([...links, ...android], new Set(), 40, Math.random, [
-    { links: Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1))), share: 0.125 },
-    { links: Array.from({ length: 8 }, (_, i) => reality('192.0.3.' + (i + 1))), share: 0.125 },
-    { links: android, share: PUBLIC_ANDROID_SHARE }
-  ])
-  check(shared.length === 40 && shared.slice(10, 20).every((s) => android.some((l) => l.includes('@' + s.server + ':'))), `the Android list is guaranteed its quarter of the tests (${shared.slice(10, 20).length} of 40)`)
-  check(PUBLIC_ANDROID_SHARE === 0.25 && PUBLIC_ANDROID_LIST[0].includes('justVisiting992/xray-Config-Collector/main/mixed_iran.txt'), 'the Android share is a quarter, from mixed_iran.txt')
+  const poolPicked = choosePublicCandidates(android, new Set(), 40)
+  check(poolPicked.length === 40 && poolPicked.every((s) => android.some((l) => l.includes('@' + s.server + ':'))), 'the pool tests only the Android list')
+  check(PUBLIC_ANDROID_SHARE === 0.5 && PUBLIC_ANDROID_LIST[0].includes('justVisiting992/xray-Config-Collector/main/mixed_iran.txt'), 'the pool gets half the test budget, from mixed_iran.txt alone')
   const answered = Array.from({ length: 100 }, (_, i) => parseLink(reality(`10${Math.floor(i / 10)}.${i % 10}.5.1`)))
   const times = new Map(answered.map((s, i) => [s.id, 50 + i * 20]))
   answered[90].publicConfig = { downMbps: 30 }
@@ -211,14 +207,14 @@ async function fallback() {
     () => undefined
   )
   check(asked.filter((u) => u.includes('jsdelivr')).length === PUBLIC_SOURCE_LISTS.length + 4, 'a blocked GitHub falls back to the CDN')
-  check(links.links.length === 2 && links.first.length === 3 && links.first.every((g) => g.links.length === 2) && links.first[2].share === PUBLIC_ANDROID_SHARE, 'the same link from several lists counts once, and the lists that go first are told apart, Android with its quarter')
-  check((await fetchPublicLinks(() => Promise.reject(new Error('blocked')), () => undefined)).links.length === 0, 'nothing reachable gives no links instead of an error')
+  check(links.poolLinks.length === 2 && links.freeLinks.length === 0 && links.first.length === 0, 'a link the Android list holds is the pool\'s alone, never a Free config')
+  check((await fetchPublicLinks(() => Promise.reject(new Error('blocked')), () => undefined)).poolLinks.length === 0, 'nothing reachable gives no links instead of an error')
 }
 
 async function live() {
   console.log('Live: the real lists on this network')
   const started = Date.now()
-  const { links, first } = await fetchPublicLinks(
+  const { poolLinks, freeLinks, first } = await fetchPublicLinks(
     async (url) => {
       const res = await fetch(url, { signal: AbortSignal.timeout(20000) })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -226,8 +222,8 @@ async function live() {
     },
     (t) => console.log(`  ${t}`)
   )
-  check(links.length > 500 && first.length === 3, `the lists give ${links.length} links, ${first.map((g) => g.links.length).join(', ')} of them from the ones that go first`)
-  const candidates = choosePublicCandidates(links, new Set(), undefined, undefined, first)
+  check(poolLinks.length > 100 && freeLinks.length > 500 && first.length === 2 && !freeLinks.some((l) => poolLinks.includes(l)), `the Android list gives ${poolLinks.length} pool links, the other lists ${freeLinks.length} free ones, none shared`)
+  const candidates = choosePublicCandidates(freeLinks, new Set(), undefined, undefined, first)
   const anonymous = new Set(first[1]?.links)
   check(candidates.length > 100, `${candidates.length} candidates after the filters (${candidates.filter((s) => s.engine === 'xray').length} on Xray)`)
 

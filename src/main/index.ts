@@ -8,9 +8,9 @@ import { DiscordPresence, type DiscordActivity } from './discord'
 import { fetcherVia, fetchTextVia, lookupExit } from './geo'
 import { SNI_LIST_FETCH_MS, SniList } from './snilist'
 import { describeLink, extractLinks, parseLink } from './parser'
-import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_KEEP, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
+import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_ANDROID_SHARE, PUBLIC_KEEP, PUBLIC_TEST_MAX, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
 import { SlowWatch } from './slowwatch'
-import { bandedRank, byPublicScore, publicScore, rankedPublicExits } from '../shared/publicscore'
+import { bandedRank, byPublicScore, isFreeConfig, isPoolExit, publicScore, rankedPublicExits } from '../shared/publicscore'
 import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
 import { checkIpQuality, type IpReport } from '../shared/ipcheck'
 import { IpcheckWindow } from './ipcheckwindow'
@@ -746,11 +746,11 @@ async function directText(url: string): Promise<string> {
 }
 
 /** The lists, from the network itself if it lets them through, otherwise through the VPN or a temporary WARP tunnel. */
-async function downloadPublicLinks(): Promise<{ links: string[]; first: { links: string[]; share: number }[] }> {
+async function downloadPublicLinks(): Promise<{ poolLinks: string[]; freeLinks: string[]; first: { links: string[]; share: number }[] }> {
   const log = (text: string) => core.log(text)
   setPublicStatus({ step: 'download' })
   const direct = await fetchPublicLinks(directText, log)
-  if (direct.links.length) return direct
+  if (direct.poolLinks.length || direct.freeLinks.length) return direct
   const port = core.vpnPort
   if (port) return fetchPublicLinks((url) => fetchTextVia(port, url), log)
   if (core.status.state !== 'stopped') return direct
@@ -770,49 +770,56 @@ function refreshPublicConfigs(): Promise<ImportResult> {
     }
     const { id } = sub
     try {
-      const { links, first } = await downloadPublicLinks()
+      const { poolLinks, freeLinks, first } = await downloadPublicLinks()
       const old = store.state.servers.filter((s) => s.subscriptionId === id)
-      // During a shutdown: the ones already here, from before or out of a kit, are still worth a look.
-      if (!links.length && !old.length) throw new Error("The public lists can't be reached on this network right now")
-      // The replacement guard, as on Android: a download that no longer holds a real list
-      // (truncated, replaced, or most lists blocked) must not wipe out the configs already
-      // kept, and a starred exit among them least of all. The kept ones are still retested.
-      let usable = 0
-      if (links.length) {
-        usable = countUsablePublic(links)
-        if (!publicListAccepted(usable, sub.publicListUsable ?? 0, old.length)) {
-          core.log(`Public configs: the lists came back with only ${usable} usable configs (the last good download had ${sub.publicListUsable ?? '?'}) so they are not trusted to replace the ones already kept`, 'warn')
-          if (!old.length) throw new Error("The public lists can't be reached on this network right now")
-        }
+      // The two kinds stay apart: Public exits only ever from the Android list, Free configs
+      // from the other lists. Ones kept from before the separation have no origin and count
+      // as Free configs, so the pool refills from mixed_iran.txt alone.
+      const groups = [
+        { origin: 'pool' as const, links: poolLinks, old: old.filter(isPoolExit), budget: Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first: [] as { links: string[]; share: number }[], name: (i: number) => `Public exit ${i + 1}` },
+        { origin: 'free' as const, links: freeLinks, old: old.filter(isFreeConfig), budget: PUBLIC_TEST_MAX - Math.floor(PUBLIC_TEST_MAX * PUBLIC_ANDROID_SHARE), first, name: (i: number) => `Public ${i + 1}` }
+      ]
+      if (!poolLinks.length && !freeLinks.length && !old.length) throw new Error("The public lists can't be reached on this network right now")
+      const keptAll: ServerProfile[] = []
+      const stayAll: ServerProfile[] = []
+      let tested = 0
+      let usableTotal = 0
+      for (const g of groups) {
+        // The replacement guard, as on Android: a download that no longer holds a real list
+        // must not wipe out the ones already kept; those are still retested.
+        const usable = g.links.length ? countUsablePublic(g.links) : 0
+        usableTotal += usable
+        const trusted = g.links.length > 0 && publicListAccepted(usable, 0, g.old.length)
+        if (g.links.length && !trusted) core.log(`Public configs: the ${g.origin === 'pool' ? 'Android list' : 'free lists'} came back with only ${usable} usable configs, so they are not trusted to replace the ones already kept`, 'warn')
+        const skip = new Set([...old, ...keptAll].map(publicKey))
+        const candidates = trusted ? choosePublicCandidates(g.links, skip, g.budget, undefined, g.first) : []
+        tested += candidates.length + g.old.length
+        const found = g.old.length || candidates.length ? await core.findPublicConfigs([...g.old, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n })) : []
+        const kept: ServerProfile[] = found.slice(0, PUBLIC_KEEP).map((f, i) => ({
+          ...f.server,
+          // The names in the lists are mostly adverts, and nobody checks them.
+          name: g.name(i),
+          subscriptionId: id,
+          latency: f.latency,
+          publicConfig: { origin: g.origin, downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, ipProxy: f.ipProxy, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
+        }))
+        keptAll.push(...kept)
+        // The test can miss the config this PC is connected through; it stays until the user moves.
+        // A starred (pinned) exit stays too, exactly as starred: a refresh never drops it.
+        stayAll.push(...g.old.filter((x) => (x.id === core.status.serverId || !trusted || !!favoriteForLink(store.state.favorites, x.link)) && !kept.some((k) => k.id === x.id)))
       }
-      const trusted = links.length > 0 && publicListAccepted(usable, sub.publicListUsable ?? 0, old.length)
-      const candidates = trusted ? choosePublicCandidates(links, new Set(old.map(publicKey)), undefined, undefined, first) : []
-      const found = await core.findPublicConfigs([...old, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n }))
-      if (!found.length) throw new Error('None of the public configs works on this network right now')
-      const kept: ServerProfile[] = found.slice(0, PUBLIC_KEEP).map((f, i) => ({
-        ...f.server,
-        // The names in the lists are mostly adverts, and nobody checks them.
-        name: `Public ${i + 1}`,
-        subscriptionId: id,
-        latency: f.latency,
-        publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, ipProxy: f.ipProxy, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
-      }))
-      // The test can miss the config this PC is connected through; it stays until the user moves.
-      // A starred (pinned) public exit stays too, exactly as starred: a list refresh never drops it.
-      const stay = (s: ServerProfile) =>
-        (s.id === core.status.serverId || !trusted || !!favoriteForLink(store.state.favorites, s.link)) && !kept.some((k) => k.id === s.id)
-      const others = old.filter(stay)
+      if (!keptAll.length && !stayAll.length) throw new Error('None of the public configs works on this network right now')
       store.update((s) => {
-        s.servers = [...s.servers.filter((x) => x.subscriptionId !== id), ...kept, ...others]
-        // Public exits mode is not one config: after a refresh it stands on the best exit now
-        // held (unless the connection is running through one, which stays until the user moves).
+        s.servers = [...s.servers.filter((x) => x.subscriptionId !== id), ...keptAll, ...stayAll]
+        // Public exits mode is not one config: after a refresh it stands on the best pool exit
+        // now held (unless the connection is running through one, which stays until the user moves).
         if (s.settings.publicExitMode && core.status.state !== 'running' && core.status.state !== 'starting') {
           const pinned = new Set((s.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
-          s.selectedServerId = rankedPublicExits(s.servers.filter((x) => x.publicConfig), pinned, s.settings.publicExitCountry ?? '')[0]?.id ?? kept[0].id
-        } else if (!s.servers.some((x) => x.id === s.selectedServerId)) s.selectedServerId = kept[0].id
-        Object.assign(s.subscriptions.find((x) => x.id === id)!, { updatedAt: Date.now(), lastError: undefined, total: candidates.length + old.length, ...(trusted && usable >= 50 ? { publicListUsable: usable } : {}) })
+          s.selectedServerId = rankedPublicExits(s.servers.filter(isPoolExit), pinned, s.settings.publicExitCountry ?? '')[0]?.id ?? keptAll[0]?.id ?? s.selectedServerId
+        } else if (!s.servers.some((x) => x.id === s.selectedServerId)) s.selectedServerId = keptAll[0]?.id ?? stayAll[0]?.id
+        Object.assign(s.subscriptions.find((x) => x.id === id)!, { updatedAt: Date.now(), lastError: undefined, total: tested, ...(usableTotal >= 50 ? { publicListUsable: usableTotal } : {}) })
       })
-      return importResult(kept.length, [])
+      return importResult(keptAll.length, [])
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
       // The time is kept too, so a failure doesn't send hundreds of test connections again in ten minutes.
@@ -878,7 +885,8 @@ function lowestLatency(servers: ServerProfile[], exclude?: string): ServerProfil
 /** The ways in that come with Bulldozer, which have no address to ping and are never Auto's choice. */
 const isBuiltIn = (s: ServerProfile) => isWarp(s) || isFirefox(s) || isWay(s)
 const ownServers = () => store.state.servers.filter((s) => !s.publicConfig)
-const publicServers = () => store.state.servers.filter((s) => s.publicConfig)
+const publicServers = () => store.state.servers.filter(isFreeConfig)
+const poolServers = () => store.state.servers.filter(isPoolExit)
 
 /**
  * The public config Auto (or a move off a dead/slow one) goes to. The cleanest IP-score band
@@ -898,7 +906,7 @@ function bestPublic(exclude?: string): ServerProfile | undefined {
 /** The exit Public exits mode connects to: best-ranked for the chosen country, pinned first. */
 function bestPublicExit(): ServerProfile | undefined {
   const pinned = new Set((store.state.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
-  return rankedPublicExits(publicServers(), pinned, store.state.settings.publicExitCountry ?? '')[0]
+  return rankedPublicExits(poolServers(), pinned, store.state.settings.publicExitCountry ?? '')[0]
 }
 
 /** An exit picked by hand (Next exit) that the next connect must keep instead of re-picking the best. */
@@ -1307,7 +1315,7 @@ function importKit(text: string): KitResult {
       let sub = s.subscriptions.find((x) => x.public)
       if (!sub) s.subscriptions.push((sub = { id: randomUUID(), name: 'Public configs', url: '', public: true, updatedAt: Date.now() }))
       const at = s.servers.filter((x) => x.subscriptionId === sub!.id).length
-      s.servers.push(...publicOnes.map((x, i) => ({ ...x, name: `Public ${at + i + 1}`, subscriptionId: sub!.id, publicConfig: {} })))
+      s.servers.push(...publicOnes.map((x, i) => ({ ...x, name: `Public ${at + i + 1}`, subscriptionId: sub!.id, publicConfig: { origin: 'free' as const } })))
     })
   if (kit.bridges.length) core.free.addSuggestedBridges(kit.bridges)
   if (kit.ownBridges.length) core.free.setOwnBridges([...new Set([...core.free.ownBridges, ...kit.ownBridges])].join('\n'))
@@ -1559,8 +1567,8 @@ handle('selectServer', async (id: string) => {
   // Next exit: in Public exits mode, picking another public exit while connected through
   // one moves the connection and keeps the mode (the override survives the reconnect).
   const nextExit =
-    !auto && !pool && !!store.state.settings.publicExitMode && !!picked?.publicConfig &&
-    core.status.state === 'running' && !!store.state.servers.find((s) => s.id === core.status.serverId)?.publicConfig
+    !auto && !pool && !!store.state.settings.publicExitMode && !!picked && isPoolExit(picked) &&
+    core.status.state === 'running' && isPoolExit(store.state.servers.find((s) => s.id === core.status.serverId) ?? {})
   if (pool && !bestPublicExit()) throw new Error('No public exits are ready yet. Find public exits first.')
   store.update((s) => {
     s.settings.autoServer = auto
@@ -1918,7 +1926,7 @@ handle('starCurrentExit', (): Favorite => {
   const fav: Favorite = {
     id: randomUUID(),
     name: server.name,
-    kind: server.publicConfig ? 'pool' : isBuiltIn(server) ? 'way' : 'config',
+    kind: isPoolExit(server) ? 'pool' : isBuiltIn(server) ? 'way' : 'config',
     link: isBuiltIn(server) ? undefined : server.link,
     serverId: server.id,
     way: isBuiltIn(server)
@@ -1955,7 +1963,7 @@ handle('connectFavorite', async (id: string) => {
           const created = sub
           store.update((st) => st.subscriptions.push(created))
         }
-        server = { ...server, name: fav.name, subscriptionId: sub.id, publicConfig: {} }
+        server = { ...server, name: fav.name, subscriptionId: sub.id, publicConfig: { origin: 'pool' } }
       } else {
         server = { ...server, name: fav.name }
       }

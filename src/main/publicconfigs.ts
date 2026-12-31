@@ -71,8 +71,8 @@ const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string;
 export const PUBLIC_SOURCE_LISTS = SOURCES.map(where)
 /** The list Bulldozer for Android uses for its public exits (republished every 12 hours). */
 export const PUBLIC_ANDROID_LIST = where({ repo: 'justVisiting992/xray-Config-Collector', path: 'mixed_iran.txt' })
-/** Share of the test budget reserved for the Android list, so it is really tested, not crowded out. */
-export const PUBLIC_ANDROID_SHARE = 0.25
+/** Share of the whole test budget the Public exits pool gets; Free configs get the rest. */
+export const PUBLIC_ANDROID_SHARE = 0.5
 /** Bulldozer's own daily lists, already tested by the Bridge-configs repo. They still get tested on the user's network. */
 export const PUBLIC_CLEAN_LIST = where({ repo: 'm4hdisa/Bridge-configs', path: 'clean.txt' })
 /** Its configs behind Cloudflare's CDN, moved onto a Cloudflare address that answers from Iran (see cloudflarecdn.ts). */
@@ -167,9 +167,13 @@ export function pickSample(answering: ServerProfile[], latency: Map<string, numb
 
 /**
  * Downloads every list it can. A list that fails is skipped; no links at all means nothing got
- * through. `first` is what came from Bulldozer's own daily lists, from Anonymous and from the Android list, which get tested first, each with its share of the budget.
+ * through. The two kinds are kept apart from the download on: `poolLinks` is only the Android
+ * list (mixed_iran.txt), which alone feeds Public exits; `freeLinks` is every other list, which
+ * feeds the Free configs, with any link the Android list also holds taken out of it. `first` is
+ * what came from Bulldozer's own daily lists and from Anonymous, tested first within the Free
+ * configs' share of the budget.
  */
-export async function fetchPublicLinks(get: (url: string) => Promise<string>, log: (text: string) => void, sources = [PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, PUBLIC_ANDROID_LIST, ...PUBLIC_SOURCE_LISTS]): Promise<{ links: string[]; first: { links: string[]; share: number }[] }> {
+export async function fetchPublicLinks(get: (url: string) => Promise<string>, log: (text: string) => void, sources = [PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, PUBLIC_ANDROID_LIST, ...PUBLIC_SOURCE_LISTS]): Promise<{ poolLinks: string[]; freeLinks: string[]; first: { links: string[]; share: number }[] }> {
   const lists = await Promise.all(
     sources.map(async (urls) => {
       for (const url of urls) {
@@ -184,14 +188,16 @@ export async function fetchPublicLinks(get: (url: string) => Promise<string>, lo
     })
   )
   const from = (...urls: string[][]) => [...new Set(urls.flatMap((u) => lists[sources.indexOf(u)] ?? []))]
-  // The lists that go first, with their share of the test budget: Bulldozer's own and Anonymous an
-  // eighth each, the Android list a quarter. Together half; the rest of the lists take the other half.
+  const poolLinks = from(PUBLIC_ANDROID_LIST)
+  const inPool = new Set(poolLinks)
+  const freeLinks = [...new Set(lists.flat())].filter((l) => !inPool.has(l))
+  // Within the Free configs' half of the budget: Bulldozer's own lists and Anonymous a quarter
+  // each of it, the rest of the lists the other half.
   const first = [
-    { links: from(PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST), share: 0.125 },
-    { links: from(PUBLIC_ANONYMOUS_LIST), share: 0.125 },
-    { links: from(PUBLIC_ANDROID_LIST), share: PUBLIC_ANDROID_SHARE }
+    { links: from(PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST).filter((l) => !inPool.has(l)), share: 0.25 },
+    { links: from(PUBLIC_ANONYMOUS_LIST).filter((l) => !inPool.has(l)), share: 0.25 }
   ].filter((g) => g.links.length)
-  return { links: [...new Set(lists.flat())], first }
+  return { poolLinks, freeLinks, first }
 }
 
 /** Addresses on the user's own machine or network, which a list has no business pointing at. */

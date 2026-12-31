@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { directLabel, ExitNote, hasPlaces, HopPlace, hopName, HopsLabel, InPanel, Path, WayIcon, WayPanel, WayTile, type OpenWay, type PathState, type PathStop } from '@/components/Ways'
-import { PublicDialog, PublicExitsPathInfo } from '@/components/PublicExits'
+import { PublicDialog } from '@/components/PublicExits'
 import { Emoji } from '@/components/Emoji'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
@@ -119,7 +119,7 @@ function partsOf(s: ServerProfile, status: CoreStatus, settings: Settings): Part
   // say so, not "No relay". In Public exits mode the tunnel is the pool itself.
   const through = effectiveThrough(s, settings.through)
   const carrier: Carrier = through === '' ? 'none' : through === 'auto' ? 'auto' : through.startsWith('server:') ? { kind: 'server', serverId: through.slice(7) } : { kind: through as WayKind }
-  return { carrier, tunnel: s.publicConfig && settings.publicExitMode ? { kind: 'public' } : { kind: 'server', serverId: s.id } }
+  return { carrier, tunnel: s.publicConfig?.origin === 'pool' && settings.publicExitMode ? { kind: 'public' } : { kind: 'server', serverId: s.id } }
 }
 
 /** Only sing-box can run a server inside another tunnel; Hysteria2 and TUIC need UDP, which most outer ones don't carry. */
@@ -148,7 +148,8 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
 
   const own = servers.filter((s) => !s.way && !s.firefox && s.engine !== 'aether' && !s.publicConfig)
   const ownInside = own.filter(canBeInside)
-  const publics = servers.filter((s) => s.publicConfig)
+  const publics = servers.filter((s) => s.publicConfig && s.publicConfig.origin !== 'pool')
+  const poolExits = servers.filter((s) => s.publicConfig?.origin === 'pool')
   const [publicDialog, setPublicDialog] = useState(false)
   // Firefox VPN needs a Mozilla account, added on its own card.
   const usable = (h: Hop) => h.kind !== 'firefox' || servers.some((s) => s.firefox)
@@ -156,7 +157,7 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
   // that fits (WARP first), and the same one twice changes places.
   const setTunnel = (h: Hop) => {
     // No exits held yet: the same find flow as the card, before anything is chosen.
-    if (h.kind === 'public' && !publics.length) return setPublicDialog(true)
+    if (h.kind === 'public' && !poolExits.length) return setPublicDialog(true)
     if (h.kind === 'public') {
       // The pool's relay is free WARP by default; keep a relay already chosen here.
       const keep = typeof carrier === 'object' || carrier === 'auto' ? carrier : undefined
@@ -197,12 +198,12 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
   const why = typeof carrier === 'object' ? WAY_PRESETS.find((p) => p.outer === carrier.kind && p.inner === tunnel.kind)?.why : undefined
   // A server of the user's own that can't run inside another tunnel: only the tunnel can be changed.
   const alone = tunnel.kind === 'public' ? undefined : servers.find((s) => tunnel.kind === 'server' && s.id === tunnel.serverId && !canBeInside(s))
-  return { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone: !!alone, inUse, path, on, outer, exit, ping: on ? status.health?.server : undefined, own, ownInside, publics, publicDialog, setPublicDialog, usable, use, why }
+  return { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone: !!alone, inUse, path, on, outer, exit, ping: on ? status.health?.server : undefined, own, ownInside, publics, poolExits, publicDialog, setPublicDialog, usable, use, why }
 }
 
 /** The way itself, drawn; pressing a name changes that part of it. */
 function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps['run'] }) {
-  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, path, on, outer, exit, ping, own, ownInside, publics, publicDialog, setPublicDialog, usable } = a
+  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, path, on, outer, exit, ping, own, ownInside, publics, poolExits, publicDialog, setPublicDialog, usable } = a
   const auto = carrier === 'auto'
   const connecting = path === 'connecting'
   // Automatic: the relay in use or being tried stands here by its own name.
@@ -276,7 +277,7 @@ function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="any">{t('Any country')}</SelectItem>
-            {[...new Set(publics.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+            {[...new Set(poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
               <SelectItem key={code} value={code}>
                 <span className="flex items-center gap-2">
                   <RoundFlag code={code} className="size-4" />
@@ -368,14 +369,7 @@ function Presets({ a }: { a: ReturnType<typeof useAdvanced> }) {
 
 /** On the Dashboard, in its professional mode: every change is applied at once. */
 export function AdvancedPath(props: Props) {
-  const a = useAdvanced({ ...props, live: true })
-  return (
-    <>
-      <Drawing a={a} run={props.run} />
-      {/* The pool's own facts, inside the path that already shows its route and country. */}
-      {a.tunnel.kind === 'public' && <PublicExitsPathInfo state={props.state} status={props.status} run={props.run} />}
-    </>
-  )
+  return <Drawing a={useAdvanced({ ...props, live: true })} run={props.run} />
 }
 
 /** Out of the advanced connection: its tunnel by itself, as any other server, with Bulldozer choosing the relay. */
@@ -399,7 +393,7 @@ export function leaveAdvanced(state: AppState): Promise<void> {
 export function AdvancedTile(props: Props & { open: OpenWay }) {
   const shown = props.open.id === 'chain'
   const a = useAdvanced(props)
-  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, inUse, outer, own, ownInside, publics, usable, exit, use } = a
+  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, inUse, outer, own, ownInside, publics, poolExits, usable, exit, use } = a
   const hops = outer ? [outer, tunnel] : [tunnel]
   const relayShown = outer ? hopName(outer, servers) : carrier === 'auto' ? t('Automatic') : t('No relay')
   const icon = <SlidersHorizontal className="text-brand size-5" />
@@ -456,7 +450,7 @@ export function AdvancedTile(props: Props & { open: OpenWay }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="any">{t('Any country')}</SelectItem>
-                  {[...new Set(publics.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+                  {[...new Set(poolExits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
                     <SelectItem key={code} value={code}>
                       <span className="flex items-center gap-2">
                         <RoundFlag code={code} className="size-4" />

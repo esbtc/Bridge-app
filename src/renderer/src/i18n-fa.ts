@@ -451,6 +451,7 @@ export const fa: Record<string, string> = {
     'اشتراک WARP+ دارید؟ در برنامه‌ی 1.1.1.1 منو، Account و بعد Key را باز کنید و کلیدتان را اینجا بگذارید. کلید فقط به Cloudflare فرستاده می‌شود و Bulldozer آن را نگه نمی‌دارد. هر کلید روی حداکثر پنج دستگاه کار می‌کند و کلیدهای کلیدساز یا دعوت معمولاً کار نمی‌کنند. WARP+ ممکن است سریع‌تر باشد، ولی مسدود شدن WARP را سخت‌تر نمی‌کند.',
   "That doesn't look like a WARP+ key. It has three groups of eight letters and digits, like AAAAAAAA-BBBBBBBB-CCCCCCCC": 'این شبیه کلید WARP+ نیست. کلید سه بخش هشت‌تایی از حرف و عدد دارد، مثل AAAAAAAA-BBBBBBBB-CCCCCCCC',
   "This key has no WARP+ on it: Cloudflare accepted it, but its account has no WARP+ data. Every 1.1.1.1 account has a key, even a free one. Your Free WARP account hasn't changed": 'این کلید WARP+ ندارد: Cloudflare آن را پذیرفت، ولی حسابش حجم WARP+ ندارد. هر حساب 1.1.1.1 یک کلید دارد، حتی حساب رایگان. حساب WARP رایگان شما تغییری نکرده است',
+  'Only from the same list as Android (mixed_iran.txt)': 'فقط از همان لیست اندروید (mixed_iran.txt)',
   'Public exits': 'خروجی‌های عمومی',
   'Next exit': 'خروجی بعدی',
   'Only one public exit is ready right now': 'الان فقط یک خروجی عمومی آماده است',
