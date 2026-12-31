@@ -1,0 +1,180 @@
+name: Build
+
+# Bulldozer for Windows: typecheck, the offline tests, fetch every core, and build the
+# installer people download ("Bulldozer Setup <version>.exe", the name the in-app updater
+# looks for in src/main/updater.ts). A manual run or a v* tag also puts that one file in a
+# draft release; nothing is published until the draft is published by hand.
+#
+# This file belongs at .github/workflows/build.yml. It is kept here because the Muse
+# GitHub App cannot create or edit workflow files; it is committed through the browser.
+
+on:
+  push:
+    branches: [bulldozer]
+    tags: ['v*']
+  workflow_dispatch:
+
+# Read-only by default; only the release job, which makes the draft release, can write.
+permissions:
+  contents: read
+
+# A newer push to the branch replaces the build still running for the older one.
+# Manual runs and tags are never cancelled this way.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Test and build the installer
+    runs-on: windows-latest
+    # Fetching every core and packing with maximum compression is slow.
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # Node 22: what the repository targets (@types/node 22, the bundle scripts'
+      # --target=node22; Electron 38 and Vite 7 both run on it). The npm cache is keyed
+      # on package-lock.json by setup-node itself.
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: The version being built
+        id: version
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Bulldozer $version"
+          # A release tag must name the version in package.json, or the updater would
+          # offer a release whose installer is some other version.
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF does not match package.json version $version"
+            exit 1
+          fi
+
+
+      # Go 1.26: scripts/fetch-core.mjs and scripts/build-setup.mjs need it for
+      # Bulldozer's own helpers (perapp, hello, free, lantern, proton, amnezia, setup),
+      # whose go.mod files say go 1.26.0. Same patch version the Android CI builds
+      # Lantern's core with. The module cache is keyed on every helper's go.sum.
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: 1.26.12
+          cache-dependency-path: |
+            native/*/go.sum
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # The offline tests: no network, no Electron, no Windows. The live tests
+      # (selftest and the other scripts/*test.ts) need real cores or the network
+      # and are not run here.
+      - name: Offline tests
+        shell: bash
+        run: |
+          npx --no-install tsx scripts/securitytest.ts
+          npx --no-install tsx scripts/ipchecktest.ts
+          npx --no-install tsx scripts/killswitchtest.ts
+          npx --no-install tsx scripts/amneziatest.ts
+          npx --no-install tsx scripts/configfiletest.ts
+          npx --no-install tsx scripts/publicconfigtest.ts --offline
+
+      # Every core and helper into resources/ (sing-box, Xray, Aether, Tor, Arman,
+      # the Go helpers, Lantern's radiance, the rule-sets). Not cached: fetch-core
+      # deletes and rebuilds each resources/<core> folder, so a restored cache
+      # would be thrown away anyway.
+      - name: Fetch the cores and build the helpers
+        run: npm run fetch-core
+
+      # check-resources, electron-vite build, electron-builder (NSIS, x64), then
+      # build-setup wraps that installer in Bulldozer's own setup window.
+      - name: Build the installer
+        run: npm run dist
+
+      - name: Show the installer and its SHA-256
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ls -l dist
+          test -f "dist/Bulldozer Setup $VERSION.exe"
+          sha256sum "dist/Bulldozer Setup $VERSION.exe"
+
+      # Only the installer people download. The inner Bulldozer-Update-<version>.exe
+      # stays behind: with both in a release, people download the wrong one, and the
+      # updater's fallback (any .exe) could pick it too.
+      - name: Keep the installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bulldozer-windows-installer
+          path: dist/Bulldozer Setup ${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Draft release with the installer
+    runs-on: ubuntu-latest
+    needs: build
+    # Only a manual run or a v* tag makes a release, and only ever a draft.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Get the installer
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bulldozer-windows-installer
+
+      - name: Put it in a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          installer="Bulldozer Setup $VERSION.exe"
+          test -f "$installer"
+          sha256sum "$installer"
+          tag="v$VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Never touch a published release; only refresh the installer's copy in
+            # a draft that is still being prepared.
+            draft="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+            if [ "$draft" != "true" ]; then
+              echo "::error::Release $tag is already published; bump the version in package.json instead"
+              exit 1
+            fi
+            gh release upload "$tag" "$installer" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            notes="$(cat <<EOF
+          Based on Bridge by m4hdisa: https://github.com/m4hdisa/Bridge-app
+
+          Bulldozer is a modified, unofficial version of Bridge for Windows. It is not
+          made, sponsored or endorsed by m4hdisa.
+
+          Download **$installer** and run it. The installer is not code-signed, so
+          Windows SmartScreen may warn about it.
+
+          SHA-256 of the installer, as built by CI run $GITHUB_RUN_ID:
+          $(sha256sum "$installer" | cut -d' ' -f1)
+          EOF
+          )"
+            gh release create "$tag" "$installer" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "Bulldozer $VERSION" \
+              --notes "$notes"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,isDraft --jq '"\(.url) draft=\(.isDraft)"'
