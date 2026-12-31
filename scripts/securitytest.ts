@@ -9,6 +9,7 @@ import { generateLocalProxyPassword, localProxyUsers } from '../src/main/localpr
 import { readTextCapped, safeFetch, type SafeFetcher } from '../src/main/safefetch'
 import { decodeField, encodeField, unavailableBox, type SecretBox } from '../src/main/secrets'
 import { DEFAULT_SETTINGS, Store } from '../src/main/store'
+import { buildConfig } from '../src/main/config'
 
 let failed = 0
 const check = (cond: boolean, msg: string) => {
@@ -191,6 +192,50 @@ async function redirectPolicy() {
   const file = join(dir, 'installer.exe')
   const endless: SafeFetcher = async () => ok('x'.repeat(4096))
   check(await refused(downloadTo('https://example.com/setup.exe', file, endless, { size: 1024 })), 'an installer bigger than its published size is refused mid-download')
+  rmSync(dir, { recursive: true, force: true })
+}
+
+
+console.log('Favorites and IP keys at rest')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-security-'))
+  const file = join(dir, 'state.json')
+  const box = fakeBox('A:')
+  const store = new Store(file, box)
+  store.update((s) => {
+    s.favorites = [{ id: 'f1', name: 'Public 1', kind: 'pool', link: 'vless://secret-uuid@example.com:443', savedAt: 1 }]
+    s.settings.ipKeys = { ipapiIs: 'ipapi-secret', ipqs: 'ipqs-secret', scamalytics: 'user:scam-secret', ip2location: 'ip2-secret' }
+  })
+  const onDisk = readFileSync(file, 'utf8')
+  check(!onDisk.includes('secret-uuid') && !onDisk.includes('ipapi-secret') && !onDisk.includes('ipqs-secret') && !onDisk.includes('scam-secret') && !onDisk.includes('ip2-secret'), 'a favorite config and the IP keys are encrypted in state.json')
+  const reopened = new Store(file, box)
+  check(reopened.state.favorites?.[0]?.link === 'vless://secret-uuid@example.com:443' && reopened.state.settings.ipKeys.ipqs === 'ipqs-secret', 'and read back exactly')
+  // Another account: unreadable, kept verbatim, and an empty save does not replace them.
+  const foreign = new Store(file, fakeBox('B:'))
+  check((foreign.state.favorites ?? []).length === 0 && foreign.state.settings.ipKeys.ipqs === '', 'unreadable favorites and keys load as empty')
+  foreign.update((s) => (s.settings.mixedPort = 3001))
+  const backHome = new Store(file, box)
+  check(backHome.state.favorites?.[0]?.id === 'f1' && backHome.state.settings.ipKeys.ipapiIs === 'ipapi-secret', 'saving something else keeps them verbatim')
+  rmSync(dir, { recursive: true, force: true })
+}
+
+console.log('The ipcheck.ing window port')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-security-'))
+  const server = { id: 's1', name: 'Mine', protocol: 'vless', server: 'example.com', port: 443, link: 'vless://x@example.com:443', outbound: { type: 'vless', server: 'example.com', server_port: 443, uuid: 'x' } } as never
+  const config = buildConfig({
+    server,
+    settings: { ...DEFAULT_SETTINGS, mode: 'per-app' },
+    appRules: [],
+    clashApi: { port: 19090, secret: 'x' },
+    appRulesDir: join(dir, 'app-rules'),
+    ipcheck: { port: 19096, user: 'bulldozer-ipcheck', password: 'window-password' }
+  }) as { inbounds: Record<string, unknown>[]; route: { rules: Record<string, unknown>[] } }
+  const inbound = config.inbounds.find((i) => i.tag === 'ipcheck-in')
+  check(inbound?.listen === '127.0.0.1' && inbound?.listen_port === 19096 && JSON.stringify(inbound?.users).includes('window-password'), 'loopback only, with its own password')
+  const ruleAt = config.route.rules.findIndex((r) => JSON.stringify(r.inbound) === '["ipcheck-in"]')
+  const privateAt = config.route.rules.findIndex((r) => r.ip_is_private === true)
+  check(ruleAt >= 0 && config.route.rules[ruleAt].outbound === 'proxy' && ruleAt < privateAt, 'always routed to the VPN, before the private-address rule')
   rmSync(dir, { recursive: true, force: true })
 }
 

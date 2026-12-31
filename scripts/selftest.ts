@@ -183,6 +183,7 @@ for (const mode of ['tun', 'per-app'] as ConnectionMode[]) {
 }
 check('Other VPN apps bound to another adapter', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [{ id: 'd', name: 'Discord.exe', path: 'C:\\Users\\me\\AppData\\Local\\Discord\\app-1.0\\Discord.exe', action: 'other', enabled: true }], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), otherInterface: 'Ezconnect Virtual Adapter', defaultInterface: 'Wi-Fi' }))
 check('VPN-only probe port (per-app)', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), probePort: 19095 }))
+check('ipcheck.ing window port', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), probePort: 19095, ipcheck: { port: 19096, user: 'bulldozer-ipcheck', password: 'test-password' } }))
 for (const mode of ['tun', 'per-app', 'proxy-only'] as const) {
   const shared = buildConfig({ server: profiles[0], settings: { ...settings, mode, lanShare: true, lanPassword: 'abc' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, rulesDir, appRulesDir: join(dir, 'app-rules'), lanListen: '0.0.0.0' })
   check(`shared over LAN (${mode})`, shared)

@@ -47,6 +47,13 @@ export interface BuildOptions {
    */
   probePort?: number
   /**
+   * The ipcheck.ing window's own local port: mixed HTTP/SOCKS on loopback, password-protected
+   * with a fresh password per connection, always routed to the VPN. The window's session
+   * proxy points here and nowhere else, so the site can only ever see the exit's address —
+   * and when the tunnel is down the port is gone, so nothing falls back to direct.
+   */
+  ipcheck?: { port: number; user: string; password: string }
+  /**
    * Leave IPv6 off the TUN adapter because this network has none. With it on, Windows and apps
    * believe IPv6 works and try it first, but Direct and "Other VPN" traffic can't leave over
    * IPv6 here, so those connections fail (Discord's voice never got past this next to EZConnect).
@@ -251,6 +258,7 @@ export function buildConfig(o: BuildOptions): Json {
     inbounds.push({ type: 'mixed', tag: 'lan-in', listen: o.lanListen, listen_port: lanPort(settings), ...(users ? { users } : {}) })
   }
   if (o.probePort) inbounds.push({ type: 'socks', tag: 'probe-in', listen: '127.0.0.1', listen_port: o.probePort })
+  if (o.ipcheck) inbounds.push({ type: 'mixed', tag: 'ipcheck-in', listen: '127.0.0.1', listen_port: o.ipcheck.port, users: [{ username: o.ipcheck.user, password: o.ipcheck.password }] })
   if (o.redirect) {
     const users = [{ username: o.redirect.user, password: o.redirect.password }]
     inbounds.push(
@@ -310,6 +318,7 @@ export function buildConfig(o: BuildOptions): Json {
     ...(o.dnsListen ? [{ inbound: ['dns-in'], action: 'hijack-dns' }] : []),
     ...(o.redirect ? [{ inbound: ['block-in'], action: 'reject' }] : []),
     ...(o.probePort ? [{ inbound: ['probe-in'], outbound: 'proxy' }] : []),
+    ...(o.ipcheck ? [{ inbound: ['ipcheck-in'], outbound: 'proxy' }] : []),
     ...(useTun ? [{ inbound: ['tun-in'], source_port_range: [`${SPEED_TEST_PORTS.first}:${SPEED_TEST_PORTS.last}`], outbound: 'proxy' }] : []),
     { ip_is_private: true, outbound: 'direct' }
   ]

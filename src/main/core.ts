@@ -510,6 +510,8 @@ export class Core extends EventEmitter {
   private proxyPort?: number
   /** SOCKS port that always exits through the VPN (see BuildOptions.probePort); set while running. */
   probePort?: number
+  /** The ipcheck.ing window's password-protected local port for this connection (see BuildOptions.ipcheck). */
+  private ipcheckState?: { port: number; user: string; password: string }
   /** The WARP tunnel in use, if any; Aether keeps its exit country up to date. */
   private wonWarp?: WarpWinner
   /** Exit country Aether reported for the WARP tunnel in use, e.g. "DE". */
@@ -3104,6 +3106,11 @@ export class Core extends EventEmitter {
     return this.status.state === 'running' ? this.probePort || undefined : undefined
   }
 
+  /** The ipcheck.ing window's local proxy for the connection in use; undefined when not connected. Never sent to the window UI. */
+  get ipcheckProxy(): { port: number; user: string; password: string } | undefined {
+    return this.status.state === 'running' ? this.ipcheckState : undefined
+  }
+
   /** Calls Cloudflare's account API: through the VPN if connected, otherwise directly, then through a temporary WARP tunnel. */
   private async overWarpApi<T>(use: (port?: number) => Promise<T>): Promise<T> {
     if (this.status.state === 'running' && this.probePort) return use(this.probePort)
@@ -4030,6 +4037,7 @@ export class Core extends EventEmitter {
     try {
       const api: ClashApi = { port: await freePort(), secret: randomUUID() }
       const probePort = await freePort()
+      const ipcheck = { port: await freePort(), user: 'bulldozer-ipcheck', password: randomUUID().replace(/-/g, '') }
       // Direct traffic must resolve with the real network's DNS; read it before TUN takes over.
       const log = (text: string, level?: 'info' | 'warn') => this.log(text, level)
       const usesWarp = isWarp(server)
@@ -4170,6 +4178,7 @@ export class Core extends EventEmitter {
           defaultInterface,
           otherInterface: tun ? net.otherInterface : undefined,
           probePort,
+          ipcheck,
           alternates: [...others, ...spares],
           throughPort: this.throughPort,
           throughAuth: this.throughAuth,
@@ -4209,6 +4218,7 @@ export class Core extends EventEmitter {
       this.child = child
       this.api = api
       this.probePort = probePort
+      this.ipcheckState = ipcheck
       this.tunUp = tun
       this.selectable = new Set(kept.length ? [server.id, ...kept.map((s) => s.id)] : [])
       if (kept.length || spares.length) {
@@ -4639,6 +4649,7 @@ export class Core extends EventEmitter {
     this.dnsRelay = undefined
     this.realAdapter = undefined
     this.probePort = undefined
+    this.ipcheckState = undefined
     this.wonWarp = undefined
     if (this.statsTimer) clearInterval(this.statsTimer)
     if (this.healthTimer) clearInterval(this.healthTimer)

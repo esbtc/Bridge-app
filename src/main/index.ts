@@ -13,6 +13,7 @@ import { SlowWatch } from './slowwatch'
 import { bandedRank, byPublicScore, publicScore } from '../shared/publicscore'
 import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
 import { checkIpQuality, type IpReport } from '../shared/ipcheck'
+import { IpcheckWindow } from './ipcheckwindow'
 import { installPerAppDriver, perAppDriverReady, removeOldProxiFyre, restoreDns } from './perapp'
 import { Store } from './store'
 import { electronSafeStorageBox } from './safestorage'
@@ -37,6 +38,9 @@ import { AUTO_SERVER, PSIPHON_REGIONS, usesTun } from '../shared/types'
 import type { AppRule, AppState, CoreStatus, DnsSetup, Engine, ImportResult, LogLine, PlacesKind, RunningProcess, ServerProfile, Settings, SkippedConfig, SpeedTestStatus, PrepareInfo, KitResult, Subscription, TrafficStats, UpdateStatus, WarpOptions } from '../shared/types'
 
 if (!app.requestSingleInstanceLock()) app.quit()
+// WebRTC must never send UDP outside a proxy: the ipcheck.ing window's page would otherwise
+// show this PC's real address. Its WebRTC is also removed before page scripts (ipcheckwindow.ts).
+app.commandLine.appendSwitch('webrtc-ip-handling-policy', 'disable_non_proxied_udp')
 
 const resourcesDir = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources')
 const dataDir = app.getPath('userData')
@@ -332,6 +336,25 @@ async function refreshIpQuality(force = false): Promise<void> {
   return ipCheckRun
 }
 handle('recheckIpQuality', () => refreshIpQuality(true))
+
+/** ipcheck.ing itself, through the tunnel in use only (see ipcheckwindow.ts). */
+const ipcheckWindow = new IpcheckWindow({
+  dataDir,
+  parent: () => win,
+  fa: () => store.state.settings.language === 'fa',
+  proxy: () => core.ipcheckProxy,
+  exitIp: () => core.status.exit?.ip || undefined,
+  onScore: (ip, score) => {
+    store.update((st) => {
+      const scores = { ...(st.ipcheckScores ?? {}), [ip]: { score, at: Date.now() } }
+      st.ipcheckScores = Object.fromEntries(Object.entries(scores).sort((a, b) => b[1].at - a[1].at).slice(0, 50))
+    })
+    if (core.status.exit?.ip === ip) core.setIpQuality(core.status.ipQuality, score)
+  },
+  log: (text, level) => core.log(text, level)
+})
+handle('openIpcheck', () => ipcheckWindow.open())
+handle('clearIpcheckData', () => ipcheckWindow.clearData())
 
 // The server names the SNI finder goes through, from the list shared with Bulldozer for Android:
 // through the VPN while connected (it may be blocked otherwise), else on the user's own network.
@@ -801,7 +824,8 @@ function watchHealth(s: CoreStatus): void {
   const selected = store.state.servers.find((x) => x.id === store.state.selectedServerId)
   // A starred public exit is the one the user chose: slowness alone never moves off it
   // (Android keeps a pinned exit that stalls; only the user, or a dead tunnel, moves it).
-  const onPublic = !!selected?.publicConfig && !favoriteForLink(store.state.favorites, selected.link)
+  const onPublic =
+    !!selected?.publicConfig && !favoriteForLink(store.state.favorites, selected.link) && !ipcheckWindow.isOpen()
   if (selected && onPublic && s.serverId === selected.id && !failingOver) {
     const internet = s.health?.internet
     const slow = slowWatch.note(selected.id, selected.latency, { at: h.checkedAt, ms: h.ok ? h.latency : undefined, down: downSpeed, internet: internet && { ok: internet.ok, ms: internet.latency } })
