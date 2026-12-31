@@ -17,7 +17,7 @@ import { COLOR, FreeRow, hopName, PlaceGrid, showPanel, useTested, warpPlaces, W
 import { CloudRow, EmergencyRow, OwnWayRow, PrepareRow, useOwnWays } from '@/components/OwnWays'
 import { FullTestCard } from '@/components/WayTest'
 import { ProtonRow } from '@/components/Proton'
-import { PUBLIC_WARNING, PublicDialog, publicStepText } from '@/components/PublicExits'
+import { PUBLIC_WARNING, PublicDialog, PublicExitsTile, publicStepText } from '@/components/PublicExits'
 import { importMessage, ServerRow } from './Servers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,7 +36,7 @@ const DAY = 86400_000
 
 /** The free networks' tiles, in this order after Free WARP and Firefox VPN. */
 const GRID_KINDS: FreeKind[] = ['proton', 'psiphon', 'lantern', 'opera', 'veepn', 'onevpn', 'vpngate', 'tor']
-const GRID_IDS: string[] = ['warp', 'firefox', ...GRID_KINDS]
+const GRID_IDS: string[] = ['warp', 'firefox', ...GRID_KINDS, 'public']
 /** How many of the public configs show before "Show all". */
 const PUBLIC_SHOWN = 5
 
@@ -57,7 +57,7 @@ export function Free({ state, status, run, tab }: PageProps) {
   // Proton VPN or Firefox VPN here to sign in), else the one in use, else Auto connection. Pressing another
   // tile shows that one instead; one is always shown.
   const inUse = state.servers.find((s) => s.id === pickedId)
-  const inUseId = !inUse ? undefined : inUse.protocol === 'autofree' ? 'autofree' : inUse.protocol === 'chain' ? 'chain' : inUse.engine === 'aether' ? 'warp' : inUse.firefox ? 'firefox' : (FREE_KINDS as readonly string[]).includes(inUse.protocol) ? inUse.protocol : undefined
+  const inUseId = !inUse ? undefined : inUse.protocol === 'autofree' ? 'autofree' : inUse.protocol === 'chain' ? 'chain' : inUse.engine === 'aether' ? 'warp' : inUse.firefox ? 'firefox' : inUse.publicConfig ? 'public' : (FREE_KINDS as readonly string[]).includes(inUse.protocol) ? inUse.protocol : undefined
   const [openId, setOpenId] = useState<string>(tab ?? inUseId ?? 'autofree')
   useEffect(() => void (tab && setOpenId(tab)), [tab])
   const [panel, setPanel] = useState<HTMLElement | null>(null)
@@ -106,6 +106,8 @@ export function Free({ state, status, run, tab }: PageProps) {
                   <WarpRow server={warp} servers={state.servers} configs={warpConfigs} plus={!!state.warpPlus} psiphon={state.settings.warpPsiphon} firefox={!!firefox} selectedId={pickedId} connected={connected} tested={tested('warp')} open={openWay} run={run} />
                 ) : id === 'firefox' ? (
                   <FirefoxRow server={firefox} selectedId={pickedId} connected={connected} tested={tested('firefox')} open={openWay} run={run} />
+                ) : id === 'public' ? (
+                  <PublicExitsTile state={state} status={status} run={run} open={openWay} />
                 ) : id === 'proton' ? (
                   <ProtonRow server={byKind(id)} servers={state.servers} selected={!!byKind(id) && byKind(id)!.id === pickedId} tested={tested(id as FreeKind)} open={openWay} run={run} />
                 ) : (

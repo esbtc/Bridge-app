@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { Emoji } from '@/components/Emoji'
+import { WayRow, type OpenWay } from '@/components/Ways'
 import { importMessage } from '@/pages/Servers'
 import { Alert, AlertDescription } from '@/components/ui/misc'
 import { Badge } from '@/components/ui/badge'
@@ -98,7 +99,7 @@ function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): Server
  * the chosen country), how many exits are ready, the best one, and Connect. Before the first
  * search it offers the same dialog as the Free page; the full list stays there.
  */
-export function PublicExitsCard({ state, status, run, go }: { state: AppState; status: CoreStatus; run: PageProps['run']; go: PageProps['go'] }) {
+function usePublicExits({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [movedTo, setMovedTo] = useState<string>()
   const sub = state.subscriptions.find((s) => s.public)
@@ -147,40 +148,17 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
       setMovedTo(next.publicConfig?.exit ? countryName(next.publicConfig.exit) : next.name)
     })
 
+  return { dialogOpen, setDialogOpen, movedTo, sub, exits, searching, chosen, countries, best, busy, connectedHere, responding, current, next, relayName, connect, nextExit, pinnedLinks }
+}
+
+type PublicExits = ReturnType<typeof usePublicExits>
+
+/** The route, the best exit and the buttons: shared by the Dashboard card and the Free page tile. */
+function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) {
+  const { dialogOpen, setDialogOpen, movedTo, sub, searching, chosen, countries, best, busy, connectedHere, current, next, relayName, connect, nextExit, pinnedLinks } = x
   return (
-    <Card className={cn(connectedHere && 'border-brand/50')}>
-      <CardHeader>
-        <CardTitle className="flex min-w-0 items-center gap-2">
-          <Emoji name="compass" className="size-6" />
-          <span className="truncate">{t('Public exits')}</span>
-          <Badge variant="warning" className="shrink-0">
-            {t('Unknown servers')}
-          </Badge>
-        </CardTitle>
-        <CardDescription className="min-w-0">
-          {searching ? (
-            <span className="flex items-center gap-1.5" role="status">
-              <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
-              <span className="truncate">{publicStepText(searching)}</span>
-            </span>
-          ) : sub ? (
-            t('{n} exits ready', { n: exits.length }) + (responding !== exits.length ? ` · ${t('{n} responding', { n: responding })}` : '')
-          ) : (
-            t('Free servers shared online, tested on your network.')
-          )}
-        </CardDescription>
-        <CardAction className="flex items-center gap-1">
-          {sub && (
-            <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!searching} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
-              <RefreshCw className={cn(searching && 'animate-spin')} />
-            </Button>
-          )}
-          <button className="text-muted-foreground hover:text-brand cursor-pointer text-xs font-medium" onClick={() => go('free')}>
-            {t('All free ways →')}
-          </button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
+
         {/* The route, as on Android: you, the relay (free WARP by default), the pool, then the country. */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="flex items-center gap-1.5">
@@ -269,8 +247,86 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
             {t('Moved to the next exit: {country}', { country: movedTo })}
           </p>
         )}
+            <PublicDialog open={dialogOpen} onOpenChange={setDialogOpen} run={run} />
+    </div>
+  )
+}
+
+export function PublicExitsCard({ state, status, run, go }: { state: AppState; status: CoreStatus; run: PageProps['run']; go: PageProps['go'] }) {
+  const x = usePublicExits({ state, status, run })
+  const { sub, exits, searching, responding } = x
+  return (
+    <Card className={cn(x.connectedHere && 'border-brand/50')}>
+      <CardHeader>
+        <CardTitle className="flex min-w-0 items-center gap-2">
+          <Emoji name="compass" className="size-6" />
+          <span className="truncate">{t('Public exits')}</span>
+          <Badge variant="warning" className="shrink-0">
+            {t('Unknown servers')}
+          </Badge>
+        </CardTitle>
+        <CardDescription className="min-w-0">
+          {searching ? (
+            <span className="flex items-center gap-1.5" role="status">
+              <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+              <span className="truncate">{publicStepText(searching)}</span>
+            </span>
+          ) : sub ? (
+            t('{n} exits ready', { n: exits.length }) + (responding !== exits.length ? ` · ${t('{n} responding', { n: responding })}` : '')
+          ) : (
+            t('Free servers shared online, tested on your network.')
+          )}
+        </CardDescription>
+        <CardAction className="flex items-center gap-1">
+          {sub && (
+            <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!searching} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
+              <RefreshCw className={cn(searching && 'animate-spin')} />
+            </Button>
+          )}
+          <button className="text-muted-foreground hover:text-brand cursor-pointer text-xs font-medium" onClick={() => go('free')}>
+            {t('All free ways →')}
+          </button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <PublicExitsBody x={x} run={run} />
       </CardContent>
-      <PublicDialog open={dialogOpen} onOpenChange={setDialogOpen} run={run} />
     </Card>
+  )
+}
+
+/**
+ * "Public exits" among the free ways on the Free page, as on Android: a tile like the other
+ * networks, its panel with the route, the country choice, the best exit, Connect and Next exit.
+ * The full list of configs stays in the Free configs panel under the grid.
+ */
+export function PublicExitsTile({ state, status, run, open }: { state: AppState; status: CoreStatus; run: PageProps['run']; open: OpenWay }) {
+  const x = usePublicExits({ state, status, run })
+  const flags = [...new Set(x.exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))]
+  const selected = !!x.current || (!!x.best && state.selectedServerId === x.best.id && !state.settings.autoServer)
+  return (
+    <WayRow
+      id="public"
+      icon={<Emoji name="compass" className="size-6" />}
+      color="#E8A33D"
+      title={t('Public exits')}
+      badge={
+        <Badge variant="warning" className="shrink-0">
+          {t('Unknown servers')}
+        </Badge>
+      }
+      description={
+        x.searching ? publicStepText(x.searching) : x.sub ? t('{n} exits ready', { n: x.exits.length }) : t('Free servers shared online, tested on your network.')
+      }
+      place={x.chosen ? { code: x.chosen, name: countryName(x.chosen) } : undefined}
+      flags={x.chosen ? undefined : flags.length ? flags : undefined}
+      where={!x.chosen && !flags.length ? t('Any country') : undefined}
+      selected={selected}
+      onUse={x.sub && x.best && !selected ? x.connect : !x.sub ? () => x.setDialogOpen(true) : undefined}
+      useLabel={!x.sub ? t('Find') : undefined}
+      open={open}
+    >
+      <PublicExitsBody x={x} run={run} />
+    </WayRow>
   )
 }

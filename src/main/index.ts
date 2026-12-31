@@ -1973,7 +1973,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, discordClientId: _dc, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, connectionSounds: _cs, publicExitCountry: _pec, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, discordClientId: _dc, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, connectionSounds: _cs, publicExitCountry: _pec, professionalPath: _pp, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through

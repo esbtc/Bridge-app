@@ -485,6 +485,11 @@ export interface Settings {
   connectionSounds: boolean
   /** The Dashboard's Public exits card leaves from this country (a code such as 'DE'); '' is any country. */
   publicExitCountry?: string
+  /**
+   * "Professional" in the Dashboard's Connection path: each part of the way (relay, server,
+   * exit country) can be changed right in the drawing. On by default; turning it off is kept.
+   */
+  professionalPath?: boolean
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }

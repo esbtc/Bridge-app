@@ -44,7 +44,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStart: false,
   connectionSounds: true,
   publicExitCountry: '',
-  settingsVersion: 5
+  professionalPath: true,
+  settingsVersion: 6
 }
 
 export class Store {
@@ -122,6 +123,10 @@ export class Store {
       // upstream Discord application id (it showed "Bridge"), so it goes off once, for everyone,
       // until the user puts in their own id and turns it on.
       if (version < 5) settings.showInDiscord = false
+      // Professional mode in the Connection path used to be a switch that forgot itself on
+      // every start, off each time. It is a setting now, on by default; whoever never had
+      // the setting gets it on, and an explicit choice saved later is kept as saved.
+      if (version < 6 && savedSettings.professionalPath === undefined) settings.professionalPath = true
       settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
       // The "Via EZConnect" server of the 0.4.7 test builds was removed again.
       const servers = (Array.isArray(savedServers) ? (savedServers as AppState['servers']) : []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)

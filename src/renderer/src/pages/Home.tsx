@@ -681,7 +681,7 @@ function exitChoice(state: AppState, status: CoreStatus, run: PageProps['run']):
  */
 function ConnectionPanel({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const { servers, settings } = state
-  const [pro, setPro] = useState(false)
+  const pro = settings.professionalPath ?? true
   const picked = settings.autoServer ? undefined : servers.find((s) => s.id === state.selectedServerId)?.protocol
   const advanced = picked === 'chain'
   // Emergency mode and the ways the user set up have no parts to choose.
@@ -698,7 +698,7 @@ function ConnectionPanel({ state, status, run }: { state: AppState; status: Core
           <Switch
             checked={editing}
             onCheckedChange={(v) => {
-              setPro(v)
+              void run(() => api.updateSettings({ professionalPath: v }))
               if (!v && advanced) void run(() => leaveAdvanced(state))
             }}
           />

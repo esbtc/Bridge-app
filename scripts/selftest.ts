@@ -450,6 +450,13 @@ console.log('Defaults (a PC with no other VPN or game tool open)')
   )
     ok('the Discord activity goes off once (no upstream id ships), and stays as chosen after that')
   else fail('Discord activity once', 'wrong')
+  if (
+    load({ settingsVersion: 5 }).professionalPath === true &&
+    load({ professionalPath: false, settingsVersion: 6 }).professionalPath === false &&
+    load({}).professionalPath === true
+  )
+    ok('Professional path is on by default, and an explicit off stays off')
+  else fail('Professional path default', 'wrong')
   {
     const tries = speedFindTries(['chatgpt.com', 'openai.com', 'stackoverflow.com', 'claude.ai'])
     if (tries.length === 8 && ['h3', 'h2-hidden'].every((m) => tries.filter((x) => x.method === m).length === 1) && !tries.some((x) => x.name === 'claude.ai')) ok('the speed finder measures HTTP/2 and the split ClientHello for the three best names, and a hidden name and HTTP/3 once')
