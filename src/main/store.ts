@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   killSwitch: false,
   killOffered: false,
   autoStart: false,
+  connectionSounds: true,
   settingsVersion: 4
 }
 

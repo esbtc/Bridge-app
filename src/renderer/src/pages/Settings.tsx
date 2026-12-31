@@ -95,6 +95,9 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             >
               <Switch checked={draft.autoStart} onCheckedChange={(v) => set('autoStart', v)} />
             </Row>
+            <Row title={t('Connection sounds')} description={t('A short soft sound when the connection comes up, and another when it goes down, at the Windows volume.')}>
+              <Switch checked={draft.connectionSounds} onCheckedChange={(v) => set('connectionSounds', v)} />
+            </Row>
           </CardContent>
         </Card>
 

@@ -624,6 +624,9 @@ export const fa: Record<string, string> = {
   'Turn it on': 'روشنش کن',
   'No thanks': 'نه، ممنون',
   'Start with Windows': 'شروع با ویندوز',
+  'Connection sounds': 'صدای اتصال و قطع',
+  'A short soft sound when the connection comes up, and another when it goes down, at the Windows volume.':
+    'یک صدای کوتاه و ملایم هنگام وصل شدن و یکی دیگر هنگام قطع شدن، با صدای خود ویندوز.',
   'Bulldozer starts when you sign in, hidden in the tray. With the kill switch on and a connection you never disconnected, it blocks traffic first and reconnects by itself after a restart. Turning the kill switch on turns this on too; you can turn it off here on its own, and then a restart leaves you unconnected until you open Bulldozer.':
     'بولدوزر هنگام ورود شما به ویندوز، پنهان در سینی سیستم، شروع می‌شود. با کیل‌سوییچ روشن و اتصالی که قطعش نکرده‌اید، اول ترافیک را مسدود می‌کند و بعد از ری‌استارت خودش دوباره وصل می‌شود. روشن کردن کیل‌سوییچ این را هم روشن می‌کند؛ می‌توانید اینجا جداگانه خاموشش کنید، و آن‌وقت ری‌استارت تا وقتی بولدوزر را باز نکنید شما را بدون اتصال می‌گذارد.',
   "Blocks DNS outside Bulldozer's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'DNS بیرون از آداپتور Bulldozer را می‌بندد تا نشتی و جواب‌های فیلترشده نباشد. اگر VPN یا ابزار بازی دیگری باز است، خاموشش کنید.',

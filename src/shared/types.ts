@@ -478,6 +478,8 @@ export interface Settings {
    * can be turned off again here on its own.
    */
   autoStart: boolean
+  /** A short soft sound when the connection comes up, and another when it goes down. On by default, as on Android. */
+  connectionSounds: boolean
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }

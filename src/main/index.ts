@@ -23,6 +23,7 @@ import { forgetLan } from './lan'
 import { clearSystemProxy, flushDns, isAdmin, listProcesses, networkInfo, relaunchAsAdmin, setAutoStart, stopLeftoverEngines } from './system'
 import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../shared/killswitch'
 import { FirewallKillSwitch } from './killswitch'
+import { ConnectionSounds } from './sounds'
 import { checkForUpdate, latestRelease, runInstaller, type Release } from './updater'
 import { downloadTo, type Fetcher } from './download'
 import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
@@ -122,6 +123,9 @@ const ENGINE_PATHS = [
 // (main/killswitch.ts) holds traffic back. This shell connects the two to connect/disconnect.
 const ks = new KillSwitch(() => store.state.settings.killSwitch)
 const firewall = new FirewallKillSwitch(dataDir)
+const sounds = new ConnectionSounds(dataDir, (text, level) => core.log(text, level))
+/** The last core state, for the connect/disconnect sounds. */
+let prevCoreState: CoreStatus['state'] = 'stopped'
 let ksError: string | undefined
 let ksRetryAt: number | undefined
 let ksRetryTimer: NodeJS.Timeout | undefined
@@ -543,6 +547,14 @@ function refreshSniListSoon(port: number): void {
 }
 
 core.on('status', (s) => {
+  // A short sound when the connection comes up, and another when it goes down (the user's
+  // Disconnect or a drop). A first connect that fails never came up, so it stays quiet.
+  if (store.state.settings.connectionSounds) {
+    if (s.state === 'running' && prevCoreState !== 'running') sounds.play('connect')
+    else if (s.state === 'stopped' && prevCoreState === 'running') sounds.play('disconnect')
+    else if (s.state === 'stopped' && prevCoreState === 'stopping') sounds.play('disconnect')
+  }
+  prevCoreState = s.state
   // The kill switch follows the tunnel: up lets the block go; a stop nobody asked for, after
   // the tunnel was up, puts it up and starts the retries. A connect() in flight settles its
   // own failure, and the user's Disconnect settles itself.
@@ -1961,7 +1973,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, connectionSounds: _cs, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through

@@ -5,6 +5,8 @@
 import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../src/shared/killswitch'
 import { engageAllScript, engageAppsScript, isRuleProgram, parsePolicy, releaseScript } from '../src/main/killswitch'
 import { autoStartCommand } from '../src/main/system'
+import { SAMPLE_RATE, soundSamples } from '../src/shared/sounds'
+import { soundWav } from '../src/main/sounds'
 import type { AppRule } from '../src/shared/types'
 
 let failed = 0
@@ -77,6 +79,19 @@ console.log('The firewall scripts')
 console.log('Boot')
 {
   check(autoStartCommand('C:\\Program Files\\Bulldozer\\Bulldozer.exe') === '"C:\\Program Files\\Bulldozer\\Bulldozer.exe" --boot', 'the Run key starts Bulldozer told it is a boot start')
+}
+
+console.log('Sounds')
+{
+  for (const kind of ['connect', 'disconnect'] as const) {
+    const wav = soundWav(kind)
+    const samples = soundSamples(kind)
+    check(wav.toString('ascii', 0, 4) === 'RIFF' && wav.toString('ascii', 8, 12) === 'WAVE', `${kind}: a WAV file`)
+    check(wav.readUInt32LE(24) === SAMPLE_RATE && wav.length === 44 + samples.length * 2, `${kind}: 16-bit mono at ${SAMPLE_RATE} Hz`)
+    check(samples.length / SAMPLE_RATE > 0.3 && samples.length / SAMPLE_RATE < 0.6, `${kind}: short (${(samples.length / SAMPLE_RATE).toFixed(2)} s)`)
+    check(Math.max(...samples.map(Math.abs)) <= 0.33, `${kind}: soft, never clipping`)
+  }
+  check(soundWav('connect').equals(soundWav('connect')) && !soundWav('connect').equals(soundWav('disconnect')), 'the two sounds differ and are stable')
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall ok')

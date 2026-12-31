@@ -71,7 +71,7 @@ const settings: Settings = {
   lanPassword: '',
   localProxyAuth: true,
   localProxyPassword: '',
-  ipKeys: { ipapiIs: '', ipqs: '', scamalytics: '', ip2location: '' }, killSwitch: false, killOffered: false, autoStart: false,
+  ipKeys: { ipapiIs: '', ipqs: '', scamalytics: '', ip2location: '' }, killSwitch: false, killOffered: false, autoStart: false, connectionSounds: true,
   testUrl: 'https://www.gstatic.com/generate_204',
   strictRoute: false,
   dnsMode: 'real',
