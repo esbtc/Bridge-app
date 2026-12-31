@@ -28,6 +28,7 @@ import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel
 import { FreeWays, isAutoFree, isEmergency, isWay, type OpenOptions, type Opened } from './ways'
 import { OwnWays } from './ownways'
 import { ProtonVpn } from './proton'
+import { confOfServer, confWithEndpoint, isAmnezia, launchAmnezia } from './amnezia'
 import { emergencyOrder, isSlowWay, raceWays, type Candidate, type EmergencyMemory } from './emergency'
 import { SteadyTunnel, SwitchPort } from './steady'
 import { autoOrder, autoOrderOn, FREE_KINDS, hopsKey, isConfigThrough, isThrough, relayHop, relayOrder, WAY_NAMES, wayScore, type AutoSeen, type FreeKind, type Hop, type Relay, type Through, type WayKind, type WayTest, type WayTry } from '../shared/ways'
@@ -66,6 +67,8 @@ export interface CorePaths {
   lantern?: string
   /** bulldozer-proton.exe, Bulldozer's own client for Proton VPN with the user's own account (see proton.ts). */
   proton?: string
+  /** bulldozer-awg.exe, Bulldozer's own client for AmneziaWG / WireGuard configs (see amnezia.ts). */
+  awg?: string
 }
 
 /** "WARP → Opera", as the log and the connecting steps say it. */
@@ -83,8 +86,14 @@ function wayNames(hops: Hop[]): string {
   return hops.map((h) => WAY_NAMES[h.kind as Exclude<WayKind, 'server'>] ?? h.kind).join(' → ') || 'a free way'
 }
 
-function socksOutbound(port: number): ServerProfile['outbound'] {
-  return { type: 'socks', server: '127.0.0.1', server_port: port, version: '5' } as unknown as ServerProfile['outbound']
+function socksOutbound(port: number, auth?: { user: string; password: string }): ServerProfile['outbound'] {
+  return {
+    type: 'socks',
+    server: '127.0.0.1',
+    server_port: port,
+    version: '5',
+    ...(auth ? { username: auth.user, password: auth.password } : {})
+  } as unknown as ServerProfile['outbound']
 }
 
 function portOpen(port: number): Promise<boolean> {
@@ -470,6 +479,8 @@ export class Core extends EventEmitter {
 
   private child?: ChildProcess
   private xrayChild?: ChildProcess
+  /** bulldozer-awg.exe processes by server id: the one in use and the others kept ready (at most four). */
+  private amneziaChildren = new Map<string, ChildProcess>()
   /** The servers the running xray.exe carries. */
   private xrayServers = new Set<string>()
   /** aether.exe processes: several while WARP methods race, one once connected. */
@@ -607,7 +618,7 @@ export class Core extends EventEmitter {
   }
 
   /** Starts xray.exe with one local SOCKS inbound per entry; resolves once the first port accepts connections. */
-  private async launchXray(entries: { port: number; outbound: XrayOutbound; through?: number }[], name: string, bindInterface?: string): Promise<ChildProcess> {
+  private async launchXray(entries: { port: number; outbound: XrayOutbound; through?: number; throughAuth?: { user: string; password: string } }[], name: string, bindInterface?: string): Promise<ChildProcess> {
     const exe = this.paths.xray
     if (!exe || !existsSync(exe)) throw new Error('Xray core not found; this server needs it (reinstall Bulldozer)')
     const file = join(this.paths.dataDir, `${name}.json`)
@@ -631,6 +642,17 @@ export class Core extends EventEmitter {
 
   /** Resolves a server's address (pinAddress, or pinXray for a server Xray runs). */
   private async pinServer(server: ServerProfile, quiet = false): Promise<ServerProfile> {
+    if (isAmnezia(server)) {
+      // The endpoint name is resolved before TUN starts and pinned into the .conf the helper
+      // gets, so its UDP never does a lookup that could enter the TUN or leak. When the name
+      // doesn't resolve here, the helper looks it up itself (DNS-over-HTTPS first); through a
+      // relay it always does, inside the relay (see viaAmnezia).
+      if (isIP(server.server)) return { ...server, amnezia: { ...server.amnezia!, endpointIp: server.server } }
+      const r = await this.resolver.resolve(server.server).catch(() => undefined)
+      if (!r) return server
+      if (!quiet && r.ip !== server.server) this.log(`Server ${server.server} -> ${r.ip} (${r.source}, AmneziaWG)`)
+      return { ...server, outbound: { ...server.outbound, server: r.ip }, amnezia: { ...server.amnezia!, endpointIp: r.ip } }
+    }
     if (server.engine !== 'xray') return this.pinAddress(server, quiet)
     if (!server.xray) throw new Error('This server has no Xray settings; update its subscription or import it again')
     return { ...server, xray: await this.pinXray(server.xray as XrayOutbound, quiet) }
@@ -651,7 +673,7 @@ export class Core extends EventEmitter {
     for (const s of forXray) ports.set(s.id, await freePort())
     const launch = (list: ServerProfile[]) =>
       // The server in use comes first: launchXray waits for its port.
-      this.launchXray(list.map((s) => ({ port: ports.get(s.id)!, outbound: s.xray as XrayOutbound, through: this.throughPort })), 'xray-config', bindInterface)
+      this.launchXray(list.map((s) => ({ port: ports.get(s.id)!, outbound: s.xray as XrayOutbound, through: this.throughPort, throughAuth: this.throughAuth })), 'xray-config', bindInterface)
     try {
       this.xrayChild = await launch(forXray)
     } catch (e) {
@@ -675,6 +697,59 @@ export class Core extends EventEmitter {
     if (essential && needsRelay(main.xray as XrayOutbound)) this.log(`${main.name} has no TLS, REALITY or VLESS Encryption: the VPN hop itself is not encrypted`, 'warn')
     const hop = (s: ServerProfile): ServerProfile => (ports.has(s.id) ? { ...s, outbound: socksOutbound(ports.get(s.id)!) } : s)
     return { server: hop(main), alternates: alternates.map(hop) }
+  }
+
+  /**
+   * AmneziaWG / WireGuard servers (the one in use and up to three others kept ready, as on
+   * Android) each get their own bulldozer-awg.exe on its own password SOCKS port, and
+   * sing-box sees each as a SOCKS hop into it. Takes servers already pinned (pinServer).
+   * Through a way (Settings.through), the tunnel's UDP runs inside that way's SOCKS port;
+   * the helper refuses a way that can't carry UDP, with the reason, instead of looking dead.
+   * An alternate that doesn't start is left out; the server in use failing fails the connect.
+   */
+  private async viaAmnezia(main: ServerProfile, alternates: ServerProfile[]): Promise<{ server: ServerProfile; alternates: ServerProfile[] }> {
+    const wanted = [main, ...alternates].filter(isAmnezia).slice(0, 4)
+    if (!wanted.length) return { server: main, alternates }
+    const essential = isAmnezia(main)
+    if (essential) this.progress('Starting AmneziaWG')
+    const hops = new Map<string, ServerProfile['outbound']>()
+    const startOne = async (s: ServerProfile): Promise<void> => {
+      const port = await freePort()
+      // Pinned address only when going straight: through a relay the name is looked up
+      // inside the relay, so this network neither sees it nor can forge the answer.
+      const conf = !this.throughPort && s.amnezia?.endpointIp ? confWithEndpoint(confOfServer(s), s.amnezia.endpointIp, s.port) : confOfServer(s)
+      const launched = await launchAmnezia(this.paths.awg, conf, port, {
+        relayPort: this.throughPort,
+        relayUser: this.throughAuth?.user,
+        relayPassword: this.throughAuth?.password,
+        log: (text, level) => this.log(text, level)
+      })
+      this.amneziaChildren.set(s.id, launched.child)
+      launched.child.once('exit', (code) => {
+        this.amneziaChildren.delete(s.id)
+        if (this.status.state !== 'running' || this.status.serverId !== s.id) return
+        this.log(`AmneziaWG core stopped unexpectedly (exit code ${code})`, 'error')
+        void this.stop().then(() => this.setStatus({ state: 'stopped', error: 'AmneziaWG core stopped unexpectedly, see Logs' }))
+      })
+      hops.set(s.id, socksOutbound(port, { user: launched.user, password: launched.password }))
+    }
+    const results = await Promise.allSettled(wanted.map(startOne))
+    const failed = new Set<string>()
+    results.forEach((r, i) => {
+      if (r.status === 'rejected') {
+        failed.add(wanted[i].id)
+        if (wanted[i].id !== main.id) this.log(`${wanted[i].name}: AmneziaWG did not start, so switching to it needs a reconnect (${r.reason instanceof Error ? r.reason.message : r.reason})`, 'warn')
+      }
+    })
+    if (essential && failed.has(main.id)) {
+      const r = results[wanted.findIndex((s) => s.id === main.id)]
+      throw r.status === 'rejected' ? r.reason : new Error('AmneziaWG did not start')
+    }
+    const hop = (s: ServerProfile): ServerProfile => (hops.has(s.id) ? { ...s, outbound: hops.get(s.id)! } : s)
+    const kept = alternates.filter((s) => !isAmnezia(s) || hops.has(s.id))
+    const others = hops.size - (essential ? 1 : 0)
+    this.log(`Using AmneziaWG core for ${essential ? main.name : `${others} other server(s)`}${essential && others ? ` and ${others} other server(s)` : ''}${this.throughPort ? ', through the relay' : ''}`)
+    return { server: hop(main), alternates: kept.map(hop) }
   }
 
   /** Counts start() calls, so a slow start that was cancelled can't mistake a newer one for itself. */
@@ -939,15 +1014,32 @@ export class Core extends EventEmitter {
    * returns its port and process, or undefined when there is no server to use or it doesn't start.
    */
   /** Starts a separate core that offers just this server on a local SOCKS port. */
-  private async launchLocalProxy(server: ServerProfile, name: string, through?: number): Promise<{ port: number; child: ChildProcess }> {
+  private async launchLocalProxy(
+    server: ServerProfile,
+    name: string,
+    through?: number,
+    throughAuth?: { user: string; password: string }
+  ): Promise<{ port: number; child: ChildProcess; auth?: { user: string; password: string } }> {
     const port = await freePort()
+    if (isAmnezia(server)) {
+      // The tunnel's UDP runs inside the relay port; the helper refuses one that can't carry it.
+      const pinned = through ? server : await this.pinServer(server, true)
+      const conf = !through && pinned.amnezia?.endpointIp ? confWithEndpoint(confOfServer(pinned), pinned.amnezia.endpointIp, pinned.port) : confOfServer(pinned)
+      const launched = await launchAmnezia(this.paths.awg, conf, port, {
+        relayPort: through,
+        relayUser: throughAuth?.user,
+        relayPassword: throughAuth?.password,
+        log: (text, level) => this.log(text, level)
+      })
+      return { port, child: launched.child, auth: { user: launched.user, password: launched.password } }
+    }
     if (server.engine === 'xray' && server.xray) {
       if (through) throw new Error(`${server.name} runs on Xray, and only a sing-box server can run inside another tunnel`)
       return { port, child: await this.launchXray([{ port, outbound: await this.pinXray(server.xray as XrayOutbound, true) }], name, this.realAdapter) }
     }
     const api: ClashApi = { port: await freePort(), secret: randomUUID() }
     const file = join(this.paths.dataDir, `${name}.json`)
-    writeFileSync(file, JSON.stringify(buildHelperConfig(await this.pinAddress(server, true), port, api, through), null, 2))
+    writeFileSync(file, JSON.stringify(buildHelperConfig(await this.pinAddress(server, true), port, api, through, throughAuth), null, 2))
     return { port, child: await launch(this.paths.singBox, file, this.paths.dataDir, api, (line, isErr) => isErr && /FATAL/.test(line) && this.coreLine(line, true)) }
   }
 
@@ -1165,11 +1257,11 @@ export class Core extends EventEmitter {
       case 'server': {
         const server = hop.serverId ? this.findServer?.(hop.serverId) : undefined
         if (!server) throw new Error('The server chosen for this tunnel is gone; pick another one')
-        const { port, child } = await this.launchLocalProxy(server, `hop-${(this.hopFile = (this.hopFile + 1) % 8)}`, o.through)
+        const { port, child, auth } = await this.launchLocalProxy(server, `hop-${(this.hopFile = (this.hopFile + 1) % 8)}`, o.through)
         this.warpChildren.add(child)
         child.once('exit', () => this.warpChildren.delete(child))
-        const opened = tracked(child, port)
-        for (let i = 0; i < 3 && !o.cancelled(); i++) if ((await quickPing(port, 6000)) !== undefined) return opened
+        const opened = { ...tracked(child, port), auth }
+        for (let i = 0; i < 3 && !o.cancelled(); i++) if ((await quickPing(port, 6000, 'google', auth)) !== undefined) return opened
         await opened.stop()
         throw new Error(`${server.name} did not answer`)
       }
@@ -1763,6 +1855,8 @@ export class Core extends EventEmitter {
 
   /** The local SOCKS port of the free way the user's own configs go through on this connection (Settings.through), if they do. */
   private throughPort?: number
+  /** That port's user name and password, when the way is an AmneziaWG config of the user's own. */
+  private throughAuth?: { user: string; password: string }
   /** What the connection's config goes through, as throughOf gave it ('' straight). */
   private throughFor = ''
 
@@ -1770,7 +1864,7 @@ export class Core extends EventEmitter {
    * Opens the free way the user's own configs go through. If it doesn't connect, connecting stops there:
    * the config never goes straight instead, which the user chose against.
    */
-  private async openThrough(kind: Exclude<Through, ''> | `server:${string}`, gen: number): Promise<{ hops: Hop[]; port: number }> {
+  private async openThrough(kind: Exclude<Through, ''> | `server:${string}`, gen: number): Promise<{ hops: Hop[]; port: number; auth?: { user: string; password: string } }> {
     const cancelled = () => this.status.state !== 'starting' || gen !== this.startGen
     const own: Hop | undefined = kind.startsWith('server:') ? { kind: 'server', serverId: kind.slice(7) } : undefined
     const name = own ? this.hopName(own) : kind === 'auto' ? 'Auto connection' : WAY_NAMES[kind as Exclude<Through, '' | 'auto'>]
@@ -1778,6 +1872,7 @@ export class Core extends EventEmitter {
     this.progress(`Opening ${name} for your config`, kind === 'auto' ? undefined : [own ?? { kind: kind as WayKind }])
     try {
       let port: number
+      let auth: { user: string; password: string } | undefined
       if (own) {
         // Another of the user's own configs carries this one: it opens on a local port of its own, straight.
         const opened = await this.openHop(own, { cancelled }, () => this.openWarpApart(cancelled))
@@ -1788,6 +1883,7 @@ export class Core extends EventEmitter {
         this.watchOpened(name, opened, gen)
         this.openedWay = { hops: [own], failed: [] }
         port = opened.port
+        auth = opened.auth
       } else if (kind === 'auto') port = (await this.openAutoFree(cancelled, gen, true)).port
       else {
         if (!this.wayInstalled(kind as WayKind)) throw new Error(`${name} is not installed`)
@@ -1795,7 +1891,7 @@ export class Core extends EventEmitter {
       }
       this.checkCancelled(gen)
       // What really carries it (a relay too, when it needed one), for the path on the Dashboard.
-      return { hops: this.openedWay?.hops ?? [], port }
+      return { hops: this.openedWay?.hops ?? [], port, auth }
     } catch (e) {
       if (cancelled() || e instanceof Cancelled) throw e
       this.log(`${name} didn't connect (${e instanceof Error ? e.message : e}), so your configs couldn't go through it`, 'error')
@@ -3907,6 +4003,7 @@ export class Core extends EventEmitter {
     this.openedWay = undefined
     this.autoConnected = undefined
     this.throughPort = undefined
+    this.throughAuth = undefined
     this.warpRelayed = undefined
     this.endEmergency()
     this.relayAuto = server.way?.hops.length === 1 && server.way.relay !== 'none' && !relayHop(server.way.relay)
@@ -3960,6 +4057,7 @@ export class Core extends EventEmitter {
       const ownServer = throughOpen
         ? Promise.all([throughOpen, pinning]).then(([w, [m]]) => {
             this.throughPort = w.port
+            this.throughAuth = w.auth
             this.openedWay = { hops: [...w.hops, { kind: 'server', serverId: server.id }], failed: [] }
             const via = w.hops.map((h) => this.hopName(h)).join(' → ') || wayNames(w.hops)
             this.log(`${server.name} connects through ${via} (local SOCKS ${w.port})`)
@@ -3976,7 +4074,9 @@ export class Core extends EventEmitter {
       ])
       this.checkCancelled(gen)
       // In TUN modes Xray goes straight out of the real adapter instead of looping through TUN.
-      const { server: pinned, alternates: ready } = await timed('Xray', this.viaXray(main, alternatesPinned, tun ? net.interfaceAlias : undefined))
+      const xrayed = await timed('Xray', this.viaXray(main, alternatesPinned, tun ? net.interfaceAlias : undefined))
+      this.checkCancelled(gen)
+      const { server: pinned, alternates: ready } = await timed('AmneziaWG', this.viaAmnezia(xrayed.server, xrayed.alternates))
       this.checkCancelled(gen)
       // Free WARP gets spare ports in the config, so it can move to another tunnel without
       // reconnecting (see WarpSlots). Nothing listens there until it does.
@@ -4059,13 +4159,14 @@ export class Core extends EventEmitter {
           // xray.exe's traffic (a safety net; it is bound to the real adapter) and aether.exe's
           // (which can't be bound on Windows, so it does reach TUN) must not loop back into the VPN.
           // bulldozer-hello.exe finds its own way past TUN (see dial in native/hello). aether.exe always: the network test and SNI finder run it while connected to any server.
-          bypassProcesses: [...(this.xrayChild && this.paths.xray ? [this.paths.xray] : []), ...[this.paths.aether, this.paths.hello, ...(usesWarp || usesWay || throughKind || usesFirefox ? [this.paths.fox] : []), ...(usesWay || this.warpRelayed || throughKind ? [this.paths.psiphon, this.paths.free, this.own.googleExe, this.paths.tor, this.paths.lantern, this.paths.proton, ...(this.paths.tor ? [join(dirname(this.paths.tor), 'lyrebird.exe')] : [])] : [])].flatMap((p) => p ?? [])],
+          bypassProcesses: [...(this.xrayChild && this.paths.xray ? [this.paths.xray] : []), ...(this.amneziaChildren.size && this.paths.awg ? [this.paths.awg] : []), ...[this.paths.aether, this.paths.hello, ...(usesWarp || usesWay || throughKind || usesFirefox ? [this.paths.fox] : []), ...(usesWay || this.warpRelayed || throughKind ? [this.paths.psiphon, this.paths.free, this.own.googleExe, this.paths.tor, this.paths.lantern, this.paths.proton, ...(this.paths.tor ? [join(dirname(this.paths.tor), 'lyrebird.exe')] : [])] : [])].flatMap((p) => p ?? [])],
           dnsProcess: usesWay ? this.own.dnsExe : undefined,
           defaultInterface,
           otherInterface: tun ? net.otherInterface : undefined,
           probePort,
           alternates: [...others, ...spares],
           throughPort: this.throughPort,
+          throughAuth: this.throughAuth,
           redirect: redirectTo,
           dnsListen,
           sites: siteDomains(this.sites)
@@ -4419,7 +4520,7 @@ export class Core extends EventEmitter {
 
   /** Bulldozer's own programs, which the Per-App driver must never hand back to Bulldozer. */
   private ownPrograms(): string[] {
-    return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.proton, this.paths.tor && join(dirname(this.paths.tor), 'lyrebird.exe')].filter((p): p is string => !!p)
+    return [process.execPath, this.paths.singBox, this.paths.xray, this.paths.aether, this.paths.psiphon, this.paths.perApp, this.paths.hello, this.paths.free, this.paths.tor, this.paths.lantern, this.paths.proton, this.paths.awg, this.paths.tor && join(dirname(this.paths.tor), 'lyrebird.exe')].filter((p): p is string => !!p)
   }
 
   /** The rules bulldozer-perapp.exe reads. */
@@ -4520,6 +4621,7 @@ export class Core extends EventEmitter {
     this.warpFirefox = undefined
     this.foxPsiphon = undefined
     this.throughPort = undefined
+    this.throughAuth = undefined
     this.throughFor = ''
     void this.firefox.disconnect()
     this.dnsRelay?.stop()
@@ -4568,6 +4670,9 @@ export class Core extends EventEmitter {
     this.xrayChild = undefined
     this.xrayServers.clear()
     await killProcess(xrayChild)
+    const amneziaChildren = [...this.amneziaChildren.values()]
+    this.amneziaChildren.clear()
+    await Promise.all(amneziaChildren.map((c) => killProcess(c)))
     const warpChildren = [...this.warpChildren]
     this.warpChildren.clear()
     await Promise.all(warpChildren.map((c) => killProcess(c)))
@@ -4670,6 +4775,31 @@ export class Core extends EventEmitter {
     const results = new Map<string, number>()
     // The free WARP server has no fixed address to ping; finding one is part of connecting.
     servers = servers.filter((s) => !isWarp(s) && !isWay(s))
+    // AmneziaWG / WireGuard is UDP: no fake TCP ping. Each is tested for real, one helper
+    // at a time (a handshake plus one small page through the tunnel), then stopped.
+    const amneziaServers = servers.filter(isAmnezia)
+    servers = servers.filter((s) => !isAmnezia(s))
+    for (const s of amneziaServers) {
+      let child: ChildProcess | undefined
+      try {
+        const proxy = await this.launchLocalProxy(s, 'amnezia-test')
+        child = proxy.child
+        const started = child
+        this.testChildren.add(started)
+        started.once('exit', () => this.testChildren.delete(started))
+        const first = await quickPing(proxy.port, Math.max(timeoutMs, 8000), 'google', proxy.auth)
+        const second = tries > 1 ? await quickPing(proxy.port, Math.max(timeoutMs, 8000), 'google', proxy.auth) : undefined
+        const ok = [first, second].filter((ms): ms is number => ms !== undefined)
+        results.set(s.id, ok.length ? Math.min(...ok) : -1)
+      } catch (e) {
+        if (!quiet) this.log(`Latency test: ${s.name} did not answer (${e instanceof Error ? e.message : e})`, 'warn')
+        results.set(s.id, -1)
+      } finally {
+        if (child) this.testChildren.delete(child)
+        await killProcess(child)
+      }
+      onResult?.(s.id, results.get(s.id)!)
+    }
     if (!servers.length) return results
     const configFile = join(this.paths.dataDir, `${name}.json`)
     const workDir = join(this.paths.dataDir, name)

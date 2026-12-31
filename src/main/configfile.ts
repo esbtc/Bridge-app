@@ -220,6 +220,6 @@ export function linksFromConfigFile(text: string): string[] {
 export function noLinksReason(text: string): string {
   const body = text.trim()
   if (/^<(!doctype|html)/i.test(body)) return "This address is a web page, not a subscription. If it is a panel, copy the subscription link from inside it; Bulldozer couldn't find one by itself"
-  if (/"(wireguard|WireGuard)"/.test(body)) return "This subscription only has WireGuard (WARP) configs, which Bulldozer doesn't import. Use Bulldozer's Free WARP instead"
+  if (/"(wireguard|WireGuard)"/.test(body)) return "This subscription only has WireGuard configs in JSON form, which Bulldozer doesn't import from a subscription. Add the .conf or vpn:// key from Servers, Add an AmneziaVPN key or config"
   return 'The subscription returned no share links'
 }

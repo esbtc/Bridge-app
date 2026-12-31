@@ -63,6 +63,8 @@ export interface BuildOptions {
    * goes through the way on its own (see buildXrayConfig).
    */
   throughPort?: number
+  /** That port's user name and password, when the way is an AmneziaWG config of the user's own. */
+  throughAuth?: { user: string; password: string }
   /**
    * Per-App through the driver instead of TUN: the chosen apps reach sing-box through this SOCKS
    * inbound and apps set to Block through `blockPort`; nothing else on the system is touched.
@@ -374,7 +376,7 @@ export function buildConfig(o: BuildOptions): Json {
     dns: buildDns(o, useTun, !!iranRules),
     inbounds,
     outbounds: [
-      ...serverOutbounds(o.server, o.alternates, o.throughPort),
+      ...serverOutbounds(o.server, o.alternates, o.throughPort, o.throughAuth),
       { type: 'direct', tag: 'direct' },
       // Apps set to "Other VPN" leave through the other tool's adapter, so that tool
       // (e.g. EZConnect) carries them; without one they simply go direct.
@@ -392,11 +394,14 @@ export function buildConfig(o: BuildOptions): Json {
 /** The free way the user's own configs go through. */
 const THROUGH_TAG = 'through'
 
-function serverOutbounds(server: ServerProfile, alternates: ServerProfile[] = [], throughPort?: number): Json[] {
+function serverOutbounds(server: ServerProfile, alternates: ServerProfile[] = [], throughPort?: number, throughAuth?: { user: string; password: string }): Json[] {
   const others = alternates.filter((s) => s.id !== server.id)
-  // Through a free way: the server is dialed inside its local SOCKS port.
-  const via = (s: ServerProfile) => (throughPort && s.engine !== 'xray' ? { detour: THROUGH_TAG } : {})
-  const through = throughPort ? [{ type: 'socks', tag: THROUGH_TAG, server: '127.0.0.1', server_port: throughPort, version: '5' }] : []
+  // Through a free way: the server is dialed inside its local SOCKS port. Xray and AmneziaWG
+  // servers are already a SOCKS hop into their own core, which goes through the way itself.
+  const via = (s: ServerProfile) => (throughPort && s.engine !== 'xray' && s.engine !== 'amnezia' ? { detour: THROUGH_TAG } : {})
+  const through = throughPort
+    ? [{ type: 'socks', tag: THROUGH_TAG, server: '127.0.0.1', server_port: throughPort, version: '5', ...(throughAuth ? { username: throughAuth.user, password: throughAuth.password } : {}) }]
+    : []
   if (!others.length) return [{ ...normalizeOutbound(server.outbound), tag: 'proxy', ...via(server) }, ...through]
   const members = [server, ...others]
   return [
@@ -407,7 +412,7 @@ function serverOutbounds(server: ServerProfile, alternates: ServerProfile[] = []
 }
 
 /** A plain local SOCKS proxy into one server, nothing else: used to create the WARP account through it. */
-export function buildHelperConfig(server: ServerProfile, port: number, clashApi: ClashApi, through?: number): Json {
+export function buildHelperConfig(server: ServerProfile, port: number, clashApi: ClashApi, through?: number, throughAuth?: { user: string; password: string }): Json {
   return {
     log: { level: 'warn', timestamp: true },
     dns: { servers: [{ type: 'local', tag: 'dns-local' }] },
@@ -415,7 +420,7 @@ export function buildHelperConfig(server: ServerProfile, port: number, clashApi:
     // `through`: the local SOCKS port of another tunnel that carries this one.
     outbounds: [
       { ...normalizeOutbound(server.outbound), tag: 'proxy', ...(through ? { detour: 'outer' } : {}) },
-      ...(through ? [{ type: 'socks', tag: 'outer', server: '127.0.0.1', server_port: through, version: '5' }] : [])
+      ...(through ? [{ type: 'socks', tag: 'outer', server: '127.0.0.1', server_port: through, version: '5', ...(throughAuth ? { username: throughAuth.user, password: throughAuth.password } : {}) }] : [])
     ],
     route: { final: 'proxy', default_domain_resolver: 'dns-local', auto_detect_interface: true },
     experimental: { clash_api: { external_controller: `127.0.0.1:${clashApi.port}`, secret: clashApi.secret } }

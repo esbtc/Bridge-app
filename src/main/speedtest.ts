@@ -67,11 +67,24 @@ function readExactly(s: Socket, n: number): Promise<Buffer> {
 }
 
 /** Into sing-box through its SOCKS port. The name goes along, so the VPN server looks it up. */
-export function socksDialer(port: number, host = HOST, targetPort = 443): Dialer {
+/** A local SOCKS port's user name and password, when it asks for them (the AmneziaWG helper's does). */
+export interface SocksAuth {
+  user: string
+  password: string
+}
+
+export function socksDialer(port: number, host = HOST, targetPort = 443, auth?: SocksAuth): Dialer {
   return async () => {
     const s = await opened(tcpConnect({ host: '127.0.0.1', port }))
-    s.write(Buffer.from([5, 1, 0]))
-    if ((await readExactly(s, 2))[1] !== 0) throw new Error('SOCKS refused')
+    s.write(Buffer.from(auth ? [5, 2, 0, 2] : [5, 1, 0]))
+    const method = (await readExactly(s, 2))[1]
+    if (method === 2) {
+      if (!auth) throw new Error('SOCKS wants a password')
+      const user = Buffer.from(auth.user)
+      const pass = Buffer.from(auth.password)
+      s.write(Buffer.concat([Buffer.from([1, user.length]), user, Buffer.from([pass.length]), pass]))
+      if ((await readExactly(s, 2))[1] !== 0) throw new Error('SOCKS refused the password')
+    } else if (method !== 0) throw new Error('SOCKS refused')
     const name = Buffer.from(host)
     s.write(Buffer.concat([Buffer.from([5, 1, 0, 3, name.length]), name, Buffer.from([targetPort >> 8, targetPort & 255])]))
     const head = await readExactly(s, 4)
@@ -279,8 +292,8 @@ export function trustOn(port: number, ca?: string): void {
 export const trustFor = (port: number): { ca?: string[] } => (trusted.has(port) ? { ca: [...rootCertificates, trusted.get(port)!] } : {})
 
 /** One TLS connection through the local SOCKS port, which ends when the server closes it or at `deadlineMs`. */
-function quickSocket(port: number, host: string, start: (s: TLSSocket) => void, onData: (d: Buffer) => void, deadlineMs: number): Promise<void> {
-  return socksDialer(port, host)().then(
+function quickSocket(port: number, host: string, start: (s: TLSSocket) => void, onData: (d: Buffer) => void, deadlineMs: number, auth?: SocksAuth): Promise<void> {
+  return socksDialer(port, host, 443, auth)().then(
     (raw) =>
       new Promise<void>((resolve) => {
         const s = tlsConnect({ socket: raw, servername: host, ALPNProtocols: ['http/1.1'], ...trustFor(port) })
@@ -455,7 +468,7 @@ export function tlsScreen(host: string, port: number, servername: string, deadli
 const SMALL_PAGES = { google: { host: 'www.google.com', path: '/generate_204' }, cloudflare: { host: 'www.cloudflare.com', path: '/cdn-cgi/trace' } }
 
 /** One small HTTPS request through the local SOCKS port: how long it took in ms, or undefined when nothing answered. */
-export async function quickPing(port: number, deadlineMs = 6000, from: keyof typeof SMALL_PAGES = 'google'): Promise<number | undefined> {
+export async function quickPing(port: number, deadlineMs = 6000, from: keyof typeof SMALL_PAGES = 'google', auth?: SocksAuth): Promise<number | undefined> {
   const { host, path } = SMALL_PAGES[from]
   const t0 = performance.now()
   let ok = false
@@ -467,7 +480,8 @@ export async function quickPing(port: number, deadlineMs = 6000, from: keyof typ
       (d) => {
         if (/^HTTP\/1\.[01] 20[04]/.test(d.toString('latin1', 0, 12))) ok = true
       },
-      deadlineMs
+      deadlineMs,
+      auth
     ),
     deadlineMs + 2000
   ).catch(() => undefined)

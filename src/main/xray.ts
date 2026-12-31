@@ -261,7 +261,7 @@ export function needsRelay(o: XrayOutbound): boolean {
  * dokodemo-door inbound forwards the bytes unchanged to the real server.
  */
 export function buildXrayConfig(
-  entries: { port: number; outbound: XrayOutbound; relayPort?: number; /** The local SOCKS port of a free way this server is dialed inside (Settings.through). */ through?: number }[],
+  entries: { port: number; outbound: XrayOutbound; relayPort?: number; /** The local SOCKS port of a free way this server is dialed inside (Settings.through). */ through?: number; throughAuth?: { user: string; password: string } }[],
   logLevel = 'warning',
   bindInterface?: string
 ): Record<string, any> {
@@ -269,9 +269,11 @@ export function buildXrayConfig(
     bindInterface ? { ...o, streamSettings: { ...o.streamSettings, sockopt: { ...o.streamSettings?.sockopt, interface: bindInterface } } } : o
   // Through a free way: dialed inside its local SOCKS port (dialerProxy keeps TLS, REALITY and the transport as they are). Not bound to the adapter: the way is on this computer.
   const throughTags = new Map<number, string>()
-  const via = (o: Record<string, any>, through?: number) => {
+  const throughAuth = new Map<number, { user: string; password: string }>()
+  const via = (o: Record<string, any>, through?: number, auth?: { user: string; password: string }) => {
     if (!through) return bind(o)
     if (!throughTags.has(through)) throughTags.set(through, `through-${throughTags.size}`)
+    if (auth) throughAuth.set(through, auth)
     return { ...o, streamSettings: { ...o.streamSettings, sockopt: { ...o.streamSettings?.sockopt, dialerProxy: throughTags.get(through) } } }
   }
   const inbounds: Record<string, any>[] = []
@@ -282,7 +284,7 @@ export function buildXrayConfig(
     rules.push({ inboundTag: [`in-${i}`], outboundTag: `out-${i}` })
     const o = structuredClone(e.outbound)
     if (!e.relayPort) {
-      outbounds.push({ ...via(o, e.through), tag: `out-${i}` })
+      outbounds.push({ ...via(o, e.through, e.throughAuth), tag: `out-${i}` })
       return
     }
     const { host, port } = xrayServer(o)
@@ -291,9 +293,12 @@ export function buildXrayConfig(
     keepHost((o.streamSettings ??= {}), host)
     outbounds.push({ ...o, tag: `out-${i}` })
     inbounds.push({ tag: `relay-in-${i}`, listen: '127.0.0.1', port: e.relayPort, protocol: 'dokodemo-door', settings: { address: host, port, network: 'tcp,udp' } })
-    outbounds.push(via({ tag: `relay-out-${i}`, protocol: 'freedom' }, e.through))
+    outbounds.push(via({ tag: `relay-out-${i}`, protocol: 'freedom' }, e.through, e.throughAuth))
     rules.push({ inboundTag: [`relay-in-${i}`], outboundTag: `relay-out-${i}` })
   })
-  for (const [port, tag] of throughTags) outbounds.push({ tag, protocol: 'socks', settings: { servers: [{ address: '127.0.0.1', port }] } })
+  for (const [port, tag] of throughTags) {
+    const auth = throughAuth.get(port)
+    outbounds.push({ tag, protocol: 'socks', settings: { servers: [{ address: '127.0.0.1', port, ...(auth ? { users: [{ user: auth.user, pass: auth.password }] } : {}) }] } })
+  }
   return { log: { loglevel: logLevel }, inbounds, outbounds, routing: { rules } }
 }

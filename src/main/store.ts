@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   buttonStyle: 'dashboard',
   warpPsiphon: '',
   through: '',
+  amneziaInstallationId: '',
   settingsVersion: 4
 }
 

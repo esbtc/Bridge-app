@@ -58,6 +58,8 @@ export interface FreePlace {
 /** An open tunnel: its local SOCKS port, and how to end it. */
 export interface Opened {
   port: number
+  /** The port's user name and password, when it asks for them (an AmneziaWG config's does). */
+  auth?: { user: string; password: string }
   stop: () => Promise<void>
   /** The program behind it, to notice when it ends by itself. */
   child?: ChildProcess

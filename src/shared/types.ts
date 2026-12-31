@@ -2,7 +2,7 @@
 import type { FreeKind, Hop, OwnKind, Relay, WayKind, WayTest } from './ways'
 import type { PublicMeasured } from './publicscore'
 
-export type Protocol = 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'warp' | 'firefox' | 'psiphon' | 'lantern' | 'proton' | 'opera' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'friend' | 'google' | 'dns' | 'emergency' | 'chain' | 'autofree'
+export type Protocol = 'amneziawg' | 'wireguard' | 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'warp' | 'firefox' | 'psiphon' | 'lantern' | 'proton' | 'opera' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'friend' | 'google' | 'dns' | 'emergency' | 'chain' | 'autofree'
 
 /** A sing-box outbound object, without its `tag` (the tag is assigned when the config is built). */
 export type Outbound = Record<string, unknown> & { type: Protocol }
@@ -46,6 +46,21 @@ export interface ServerProfile {
    * shared/ways.ts). '' straight, 'auto', a free way's kind or `server:<id>`; missing follows the setting.
    */
   through?: string
+  /** Set on AmneziaWG / WireGuard configs (engine "amnezia"); `outbound` is only a placeholder. */
+  amnezia?: AmneziaOptions
+}
+
+/**
+ * An AmneziaWG or plain WireGuard config of the user's own, run by bulldozer-awg.exe.
+ * `conf` is the whole .conf (private key included), the same text the awg:// link holds;
+ * it lives inside `servers`, so it is DPAPI-encrypted at rest with the other servers.
+ */
+export interface AmneziaOptions {
+  conf: string
+  /** True when the config has AmneziaWG's obfuscation settings; false is plain WireGuard. */
+  amnezia: boolean
+  /** The endpoint address already resolved before TUN started; missing lets the helper look it up (DoH first). */
+  endpointIp?: string
 }
 
 /** A Mozilla account signed in to Firefox VPN, with what is left of its monthly data. */
@@ -112,7 +127,8 @@ export interface ProtonInfo {
 }
 
 /** "aether" runs the built-in free WARP server (Cloudflare WARP, through the Aether core). */
-export type Engine = 'sing-box' | 'xray' | 'aether'
+/** "amnezia" runs an AmneziaWG / WireGuard config in bulldozer-awg.exe, behind a local SOCKS hop. */
+export type Engine = 'sing-box' | 'xray' | 'aether' | 'amnezia'
 
 /** How the free WARP server reaches Cloudflare. Which ones get through depends on the network. */
 export type WarpMethod = 'gool' | 'gool-h3' | 'mim-h2' | 'mim' | 'h3' | 'h2' | 'h2-fragment' | 'h2-hidden' | 'h2-ipv6' | 'h3-ipv6' | 'wireguard'
@@ -432,6 +448,8 @@ export interface Settings {
    * the free way "Auto connection" finds, or one free way, opened first as a local SOCKS port.
    */
   through?: string
+  /** This installation's id, sent to Amnezia's API with a Free/Premium vpn:// key, as the AmneziaVPN app sends its own. Made once, kept plain (an identifier, not a credential). */
+  amneziaInstallationId?: string
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }
@@ -631,6 +649,10 @@ export interface LogLine {
 export interface ImportResult {
   added: number
   errors: string[]
+  /** One line per AmneziaWG / WireGuard config added: kind, server, addresses, AllowedIPs. */
+  summary?: string[]
+  /** Amnezia's gateway asks for the digits in this picture before it makes a config for the key. */
+  amneziaCaptcha?: { id: string; image: string; hint: string; message: string }
 }
 
 /** The API the preload script exposes to the UI as `window.bulldozer`. */
@@ -694,6 +716,13 @@ export interface BulldozerApi {
 
   importText(text: string): Promise<ImportResult>
   importClipboard(): Promise<ImportResult>
+  /** Adds an AmneziaVPN vpn:// key or an AmneziaWG / WireGuard .conf (pasted, or a picked file's text and name). */
+  importAmnezia(text: string, name?: string): Promise<ImportResult>
+  /** Opens a file picker for a .conf and adds it. */
+  importAmneziaFile(): Promise<ImportResult>
+  /** The digits from Amnezia's captcha picture; the same key is asked again with them. */
+  answerAmneziaCaptcha(id: string, solution: string): Promise<ImportResult>
+  cancelAmneziaCaptcha(id: string): Promise<void>
   removeServer(id: string): Promise<void>
   selectServer(id: string): Promise<void>
   /** Switch which core runs a server (only when both can). */

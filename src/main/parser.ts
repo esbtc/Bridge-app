@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { linksFromConfigFile } from './configfile'
 import { WARP_SHARE_SCHEME, warpServerFromLink } from './warp'
+import { amneziaServerFromLink, confToLink, isConf, isVpnKey, selfHostedLinks } from './amnezia'
 import { linkToXray, xrayServer, type XrayOutbound } from './xray'
 import type { Outbound, Protocol, ServerProfile } from '../shared/types'
 
@@ -41,6 +42,8 @@ function looksLikeBase64(s: string): boolean {
 export function extractLinks(text: string): string[] {
   const trimmed = text.trim()
   if (!trimmed) return []
+  // A pasted AmneziaWG / WireGuard .conf is one server, kept as an awg:// link.
+  if (isConf(trimmed)) return [confToLink(trimmed)]
   if (/^[[{]/.test(trimmed)) return linksFromConfigFile(trimmed)
   let body = trimmed
   if (!trimmed.includes('://') && looksLikeBase64(trimmed)) {
@@ -51,10 +54,21 @@ export function extractLinks(text: string): string[] {
     }
     if (/^\s*[[{]/.test(body)) return linksFromConfigFile(body)
   }
-  return body
+  const links = body
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter((l) => /^[a-z0-9]+:\/\//i.test(l))
+  // A self-hosted AmneziaVPN vpn:// key carries its servers: each becomes an awg:// link here,
+  // offline. A Free/Premium key needs Amnezia's API and is handled by the import flow itself
+  // (captcha and all); here it is left as it is, so parseLink can say so.
+  return links.flatMap((l) => {
+    if (!isVpnKey(l)) return [l]
+    try {
+      return selfHostedLinks(l) ?? [l]
+    } catch {
+      return [l]
+    }
+  })
 }
 
 /** Best-effort name and "protocol / transport" of any share link, even one that can't be used. */
@@ -64,6 +78,11 @@ export function describeLink(link: string): { name: string; kind: string } {
     if (scheme === 'vmess') {
       const j = JSON.parse(decodeBase64(link.slice('vmess://'.length)))
       return { name: String(j.ps || j.add || 'vmess'), kind: `vmess / ${j.net || 'tcp'}` }
+    }
+    if (scheme === 'awg' || scheme === 'vpn') {
+      const hash = link.indexOf('#')
+      const name = hash >= 0 ? safeDecode(link.slice(hash + 1)) : ''
+      return { name: name || (scheme === 'awg' ? 'AmneziaWG config' : 'AmneziaVPN key'), kind: scheme === 'awg' ? 'amneziawg' : 'vpn:// key' }
     }
     const hash = link.indexOf('#')
     const name = hash >= 0 ? safeDecode(link.slice(hash + 1)) : ''
@@ -83,6 +102,14 @@ export function describeLink(link: string): { name: string; kind: string } {
  */
 export function parseLink(link: string): ServerProfile {
   if (link.startsWith(WARP_SHARE_SCHEME) || link.startsWith('bridge://warp')) return warpServerFromLink(link)
+  if (/^awg:\/\//i.test(link)) return amneziaServerFromLink(link)
+  if (isVpnKey(link)) {
+    // Self-hosted keys were already turned into awg:// links by extractLinks; one that reaches
+    // here either needs Amnezia's API or was refused there, and selfHostedLinks says which.
+    const links = selfHostedLinks(link)
+    if (links?.length) return amneziaServerFromLink(links[0])
+    throw new UnsupportedLinkError('This is an Amnezia Free or Premium key: add it from "Add an AmneziaVPN key or config" so Bulldozer can ask Amnezia for its config')
+  }
   let xray: XrayOutbound | undefined
   let xrayError: unknown
   try {

@@ -16,7 +16,18 @@ import (
 var (
 	localUser = os.Getenv("BULLDOZER_SOCKS_USER")
 	localPass = os.Getenv("BULLDOZER_SOCKS_PASS")
+	// The relay port this program goes through may ask for a different pair (another
+	// AmneziaWG server carrying this one); without these, the local pair is offered.
+	relayUser = os.Getenv("BULLDOZER_RELAY_USER")
+	relayPass = os.Getenv("BULLDOZER_RELAY_PASS")
 )
+
+func relayAuth() (string, string) {
+	if relayUser != "" && relayPass != "" {
+		return relayUser, relayPass
+	}
+	return localUser, localPass
+}
 
 func localAuthOn() bool { return localUser != "" && localPass != "" }
 
@@ -83,8 +94,9 @@ func acceptGreeting(c net.Conn) error {
 // offerGreeting is the client's side, towards another local SOCKS5 port: it offers no password and the password
 // both, and answers whichever the port picks, so it works with Bulldozer's ports and with programs' that ask none.
 func offerGreeting(c net.Conn) error {
+	user, pass := relayAuth()
 	hello := []byte{5, 1, 0}
-	if localAuthOn() {
+	if user != "" && pass != "" {
 		hello = []byte{5, 2, 0, 2}
 	}
 	if _, err := c.Write(hello); err != nil {
@@ -101,11 +113,11 @@ func offerGreeting(c net.Conn) error {
 	case 0:
 		return nil
 	case 2:
-		if !localAuthOn() || len(localUser) > 255 || len(localPass) > 255 {
+		if user == "" || pass == "" || len(user) > 255 || len(pass) > 255 {
 			return errors.New("it wants a password")
 		}
-		req := append([]byte{1, byte(len(localUser))}, localUser...)
-		req = append(append(req, byte(len(localPass))), localPass...)
+		req := append([]byte{1, byte(len(user))}, user...)
+		req = append(append(req, byte(len(pass))), pass...)
 		if _, err := c.Write(req); err != nil {
 			return err
 		}

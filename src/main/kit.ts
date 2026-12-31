@@ -23,7 +23,7 @@ export interface Kit {
 export const KIT_MAX_BYTES = 5_000_000
 const MAX_LINKS = 2000
 
-const links = (x: unknown): string[] => (Array.isArray(x) ? x : []).filter((l): l is string => typeof l === 'string' && l.length < 8000 && /^[a-z][a-z0-9+.-]*:\/\//i.test(l)).slice(0, MAX_LINKS)
+const links = (x: unknown): string[] => (Array.isArray(x) ? x : []).filter((l): l is string => typeof l === 'string' && l.length < 65536 && /^[a-z][a-z0-9+.-]*:\/\//i.test(l)).slice(0, MAX_LINKS)
 const lines = (x: unknown): string[] => bridgeLines((Array.isArray(x) ? x : []).filter((l) => typeof l === 'string').join('\n')).slice(0, 200)
 
 /** A file anyone may have made: only what has the right shape is taken. Each link is parsed and checked again when it is added. */
