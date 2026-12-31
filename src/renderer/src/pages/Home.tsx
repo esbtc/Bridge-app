@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AdvancedPath, leaveAdvanced, quiet } from '@/components/Advanced'
+import { PublicExitsCard } from '@/components/PublicExits'
 import { COLOR, hasPlaces, HopPlace, HopsLabel, IconTile, PathDiagram, PlaceSelect, warpPlaces, WayIcon } from '@/components/Ways'
 import { EMERGENCY_COLOR, EmergencyTries, startEmergency } from '@/components/OwnWays'
 import { FREE_KINDS, isOwnKind, OWN_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
@@ -283,6 +284,8 @@ export function Home({ state, status, stats, run, go }: PageProps) {
             </div>
           </div>
         </section>
+
+        <PublicExitsCard state={state} status={status} run={run} go={go} />
 
         <IpQualityCard status={status} run={run} />
 

@@ -17,6 +17,7 @@ import { COLOR, FreeRow, hopName, PlaceGrid, showPanel, useTested, warpPlaces, W
 import { CloudRow, EmergencyRow, OwnWayRow, PrepareRow, useOwnWays } from '@/components/OwnWays'
 import { FullTestCard } from '@/components/WayTest'
 import { ProtonRow } from '@/components/Proton'
+import { PUBLIC_WARNING, PublicDialog, publicStepText } from '@/components/PublicExits'
 import { importMessage, ServerRow } from './Servers'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -190,7 +191,7 @@ function FreeConfigs(props: {
           {status ? (
             <span className="flex items-center gap-1.5" role="status">
               <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
-              <span className="truncate">{publicStep(status)}</span>
+              <span className="truncate">{publicStepText(status)}</span>
             </span>
           ) : sub ? (
             `${t('{n} responding', { n: responding })}${sub.updatedAt ? ` · ${t('Updated {when}', { when: ago(sub.updatedAt) })}` : ''}`
@@ -297,53 +298,6 @@ function AutoFreeRow({ selected, hops, servers, open, run }: { selected: boolean
       </div>
       <p className="text-muted-foreground max-w-[85ch] text-xs leading-relaxed">{t(AUTO_FREE_MORE)} {t('Proton VPN only with your own account signed in.')}</p>
     </WayRow>
-  )
-}
-
-const PUBLIC_WARNING = 'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.'
-
-function publicStep(status: NonNullable<AppState['publicStatus']>): string {
-  switch (status.step) {
-    case 'download':
-      return t('Downloading the public lists…')
-    case 'warp':
-      return t('The lists are blocked on this network. Downloading them through WARP…')
-    case 'test':
-      return t('Testing {n} configs on your network…', { n: status.n ?? 0 })
-    case 'measure':
-      return t('Trying real traffic through {n} of them…', { n: status.n ?? 0 })
-    case 'speed':
-      return t('Checking how fast and steady the best {n} are…', { n: status.n ?? 0 })
-  }
-}
-
-function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange: (v: boolean) => void; run: PageProps['run'] }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('Use free public configs?')}</DialogTitle>
-          <DialogDescription>{t('Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
-        </DialogHeader>
-        <Alert>
-          <TriangleAlert />
-          <AlertDescription>{t(PUBLIC_WARNING)}</AlertDescription>
-        </Alert>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t('Cancel')}
-          </Button>
-          <Button
-            onClick={() => {
-              onOpenChange(false)
-              void run(() => api.addPublicConfigs(), importMessage)
-            }}
-          >
-            {t('I understand, find configs')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 

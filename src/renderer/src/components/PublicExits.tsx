@@ -1,0 +1,233 @@
+// The public exits (free configs from public lists) as Android shows them: a card on the
+// Dashboard with the route and a country choice, and the one-time dialog that explains them
+// before Bulldozer goes looking. The Free page keeps the full list; this card is the short way in.
+import { useState } from 'react'
+import { ArrowRight, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
+import type { AppState, CoreStatus, ServerProfile } from '../../../shared/types'
+import { publicScore, scoreBand } from '../../../shared/publicscore'
+import { api, type PageProps } from '../App'
+import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
+import { countryName, RoundFlag } from '@/components/common'
+import { Emoji } from '@/components/Emoji'
+import { importMessage } from '@/pages/Servers'
+import { Alert, AlertDescription } from '@/components/ui/misc'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+export const PUBLIC_WARNING =
+  'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.'
+
+/** What finding public configs is doing right now, in one line. */
+export function publicStepText(status: NonNullable<AppState['publicStatus']>): string {
+  switch (status.step) {
+    case 'download':
+      return t('Downloading the public lists…')
+    case 'warp':
+      return t('The lists are blocked on this network. Downloading them through WARP…')
+    case 'test':
+      return t('Testing {n} configs on your network…', { n: status.n ?? 0 })
+    case 'measure':
+      return t('Trying real traffic through {n} of them…', { n: status.n ?? 0 })
+    case 'speed':
+      return t('Checking how fast and steady the best {n} are…', { n: status.n ?? 0 })
+  }
+}
+
+/** Asked once, before the first search: what these servers are, and what the search costs. */
+export function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange: (v: boolean) => void; run: PageProps['run'] }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('Use free public configs?')}</DialogTitle>
+          <DialogDescription>{t('Bulldozer downloads public lists from GitHub, tests about 400 configs on your network and keeps the {n} best: fast, steady, and able to open blocked sites. This takes up to 5 minutes and uses up to 125 MB.', { n: 12 })}</DialogDescription>
+        </DialogHeader>
+        <Alert>
+          <TriangleAlert />
+          <AlertDescription>{t(PUBLIC_WARNING)}</AlertDescription>
+        </Alert>
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t('Cancel')}
+          </Button>
+          <Button
+            onClick={() => {
+              onOpenChange(false)
+              void run(() => api.addPublicConfigs(), importMessage)
+            }}
+          >
+            {t('I understand, find configs')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * The exit to connect to first, as on Android: a starred (pinned) public exit wins, then the
+ * cleanest IP-score band, fastest measured ping inside it, Bulldozer's own measured score as
+ * the tie-break. The IP score is self-reported, so only its band counts (see bandedRank).
+ */
+function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile | undefined {
+  const answering = candidates.filter((s) => s.latency === undefined || s.latency >= 0)
+  const pool = answering.length ? answering : candidates
+  return [...pool].sort((a, b) => {
+    const pin = Number(pinnedLinks.has(b.link)) - Number(pinnedLinks.has(a.link))
+    if (pin) return pin
+    const band = scoreBand(b.publicConfig?.ipScore) - scoreBand(a.publicConfig?.ipScore)
+    if (band) return band
+    const pingA = a.latency !== undefined && a.latency >= 0 ? a.latency : Number.POSITIVE_INFINITY
+    const pingB = b.latency !== undefined && b.latency >= 0 ? b.latency : Number.POSITIVE_INFINITY
+    if (pingA !== pingB) return pingA - pingB
+    return publicScore(b) - publicScore(a)
+  })[0]
+}
+
+/**
+ * "Public exits" on the Dashboard, like Android's card: the route (you → WARP → the pool →
+ * the chosen country), how many exits are ready, the best one, and Connect. Before the first
+ * search it offers the same dialog as the Free page; the full list stays there.
+ */
+export function PublicExitsCard({ state, status, run, go }: { state: AppState; status: CoreStatus; run: PageProps['run']; go: PageProps['go'] }) {
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const sub = state.subscriptions.find((s) => s.public)
+  const exits = state.servers.filter((s) => s.publicConfig && (!sub || s.subscriptionId === sub.id))
+  const searching = state.publicStatus
+  const chosen = state.settings.publicExitCountry ?? ''
+  const countries = [...new Set(exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort((a, b) => countryName(a).localeCompare(countryName(b)))
+  const candidates = chosen ? exits.filter((s) => s.publicConfig?.exit === chosen) : exits
+  const pinnedLinks = new Set((state.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
+  const best = bestExit(candidates, pinnedLinks)
+  const running = status.state === 'running'
+  const busy = status.state === 'starting' || status.state === 'stopping'
+  const connectedHere = running && !!best && status.serverId === best.id
+  const responding = exits.filter((s) => s.latency !== undefined && s.latency >= 0).length
+
+  const connect = () =>
+    best &&
+    run(async () => {
+      await api.selectServer(best.id)
+      // Picking a server while connected already moves the connection to it.
+      if (!running) await api.connect()
+    })
+
+  return (
+    <Card className={cn(connectedHere && 'border-brand/50')}>
+      <CardHeader>
+        <CardTitle className="flex min-w-0 items-center gap-2">
+          <Emoji name="compass" className="size-6" />
+          <span className="truncate">{t('Public exits')}</span>
+          <Badge variant="warning" className="shrink-0">
+            {t('Unknown servers')}
+          </Badge>
+        </CardTitle>
+        <CardDescription className="min-w-0">
+          {searching ? (
+            <span className="flex items-center gap-1.5" role="status">
+              <LoaderCircle className="size-3.5 shrink-0 animate-spin" />
+              <span className="truncate">{publicStepText(searching)}</span>
+            </span>
+          ) : sub ? (
+            t('{n} exits ready', { n: exits.length }) + (responding !== exits.length ? ` · ${t('{n} responding', { n: responding })}` : '')
+          ) : (
+            t('Free servers shared online, tested on your network.')
+          )}
+        </CardDescription>
+        <CardAction className="flex items-center gap-1">
+          {sub && (
+            <Button variant="ghost" size="icon-sm" aria-label={t('Look for new configs')} disabled={!!searching} onClick={() => run(() => api.updateSubscription(sub.id), importMessage)}>
+              <RefreshCw className={cn(searching && 'animate-spin')} />
+            </Button>
+          )}
+          <button className="text-muted-foreground hover:text-brand cursor-pointer text-xs font-medium" onClick={() => go('free')}>
+            {t('All free ways →')}
+          </button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {/* The route, as on Android: you, WARP, the pool, then the country the exit leaves from. */}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="flex items-center gap-1.5">
+            <RoundFlag code="IR" className="size-5" />
+            {t('You')}
+          </span>
+          <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
+          <span className="flex items-center gap-1.5">
+            <span className="bg-destructive/80 inline-block size-2.5 rounded-full" />
+            {t('Free WARP')}
+          </span>
+          <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
+          <span className="flex items-center gap-1.5">
+            <Emoji name="compass" className="size-5" />
+            {t('Public exits')}
+          </span>
+          <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
+          <Select value={chosen || 'any'} onValueChange={(v) => run(() => api.updateSettings({ publicExitCountry: v === 'any' ? '' : v }))}>
+            <SelectTrigger className="h-8 w-auto min-w-36" aria-label={t('Exit country')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">{t('Any country')}</SelectItem>
+              {countries.map((code) => (
+                <SelectItem key={code} value={code}>
+                  <span className="flex items-center gap-2">
+                    <RoundFlag code={code} className="size-4" />
+                    {countryName(code)}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {sub?.lastError && !searching && (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertDescription>{t('Last update failed: {error}', { error: t(sub.lastError) })}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-muted-foreground min-w-0 text-sm">
+            {!sub ? (
+              t('Not set up yet. Bulldozer finds the best public exits on your network first.')
+            ) : searching && !best ? (
+              t('Still looking for public configs; try again when it finishes')
+            ) : !best ? (
+              chosen ? t('No public exit in {country} right now. Pick Any country, or look for new configs.', { country: countryName(chosen) }) : t('None of the public configs works on this network right now')
+            ) : (
+              <span className="flex min-w-0 items-center gap-2">
+                <RoundFlag code={best.publicConfig?.exit} className="size-5 shrink-0" />
+                <span className="truncate">
+                  {[
+                    t('Best exit: {country}', { country: best.publicConfig?.exit ? countryName(best.publicConfig.exit) : best.name }),
+                    best.latency !== undefined && best.latency >= 0 ? `${best.latency} ms` : undefined,
+                    best.publicConfig?.ipScore !== undefined ? t('IP score {n}/100 (self-reported by the exit)', { n: best.publicConfig.ipScore }) : undefined,
+                    pinnedLinks.has(best.link) ? t('Pinned public exit') : undefined
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            )}
+          </div>
+          {!sub ? (
+            <Button size="sm" disabled={!!searching} onClick={() => setDialogOpen(true)}>
+              {t('Find public exits')}
+            </Button>
+          ) : (
+            <Button size="sm" disabled={!best || busy || connectedHere} onClick={connect}>
+              {connectedHere ? t('Connected') : t('Connect')}
+            </Button>
+          )}
+        </div>
+      </CardContent>
+      <PublicDialog open={dialogOpen} onOpenChange={setDialogOpen} run={run} />
+    </Card>
+  )
+}

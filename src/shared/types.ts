@@ -480,6 +480,8 @@ export interface Settings {
   autoStart: boolean
   /** A short soft sound when the connection comes up, and another when it goes down. On by default, as on Android. */
   connectionSounds: boolean
+  /** The Dashboard's Public exits card leaves from this country (a code such as 'DE'); '' is any country. */
+  publicExitCountry?: string
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }

@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   killOffered: false,
   autoStart: false,
   connectionSounds: true,
+  publicExitCountry: '',
   settingsVersion: 4
 }
 
