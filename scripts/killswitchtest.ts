@@ -1,0 +1,77 @@
+// Offline test of the kill switch: the state machine (shared/killswitch.ts, Android's
+// semantics), what it covers per mode, and the firewall scripts it builds
+// (main/killswitch.ts). No Windows, no Electron, no network: scripts are checked as text.
+// Usage: tsx scripts/killswitchtest.ts
+import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../src/shared/killswitch'
+import { engageAllScript, engageAppsScript, isRuleProgram, parsePolicy, releaseScript } from '../src/main/killswitch'
+import type { AppRule } from '../src/shared/types'
+
+let failed = 0
+const check = (cond: boolean, msg: string) => {
+  console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${msg}`)
+  if (!cond) failed++
+}
+
+console.log('The state machine')
+{
+  let on = true
+  const ks = new KillSwitch(() => on)
+  check(ks.starting(false) === true && ks.blocking, 'a connect holds traffic back while it runs')
+  check(ks.failed(false) === 'release' && !ks.blocking, 'a first connect that never came up lets go')
+  ks.starting(false)
+  ks.up()
+  check(!ks.blocking && ks.wasUp, 'up lets the block go')
+  check(ks.lost() === true && ks.blocking, 'a drop holds traffic back again')
+  check(ks.failed(true) === 'block' && ks.tries === 1 && ks.retryInMs() === 3_000, 'a failed reconnect keeps blocking, retry in 3 s')
+  ks.starting(true)
+  check(ks.failed(true) === 'block' && ks.retryInMs() === 8_000, 'the pause grows')
+  ks.starting(true)
+  ks.up()
+  check(ks.tries === 0, 'coming back resets the pause')
+  ks.lost()
+  ks.stopped()
+  check(!ks.blocking && !ks.wasUp, "the user's Disconnect lets go for good")
+  on = false
+  check(ks.starting(false) === false && ks.failed(true) === 'release', 'off means never blocking')
+}
+
+console.log('What it covers')
+{
+  check(killCover('tun', false) === 'all', 'Full VPN: everything')
+  check(killCover('per-app', false) === 'all', 'Per-App through the adapter: everything')
+  check(killCover('per-app', true) === 'apps', 'Per-App through its driver: only the VPN apps')
+  check(killCover('system-proxy', false) === 'all', 'System Proxy: everything (apps ignoring the proxy are the leak)')
+  check(killCover('proxy-only', false) === 'all', 'Proxy only: everything')
+  const rules: AppRule[] = [
+    { id: '1', name: 'a', path: 'C:\\Apps\\a.exe', action: 'proxy', enabled: true },
+    { id: '2', name: 'a again', path: 'c:\\apps\\A.EXE', action: 'proxy', enabled: true },
+    { id: '3', name: 'b', path: 'C:\\Apps\\b.exe', action: 'direct', enabled: true },
+    { id: '4', name: 'c', path: 'C:\\Apps\\c.exe', action: 'proxy', enabled: false }
+  ]
+  check(JSON.stringify(blockedApps(rules)) === JSON.stringify(['C:\\Apps\\a.exe']), 'only enabled VPN apps, once each')
+  check(shouldReconnect(true, true) && !shouldReconnect(true, false) && !shouldReconnect(false, true), 'boot reconnect: kill switch on and never disconnected')
+}
+
+console.log('The firewall scripts')
+{
+  check(isRuleProgram('C:\\Program Files\\Bulldozer\\sing-box.exe'), 'a plain exe path may be a rule')
+  check(!isRuleProgram("C:\\x'; Remove-NetFirewallRule; '.exe"), 'a quotable path may not')
+  check(!isRuleProgram('relative\\x.exe') && !isRuleProgram('C:\\x.dll'), 'only absolute exe paths')
+  const all = engageAllScript(['C:\\Bulldozer\\sing-box.exe', "C:\\bad';x.exe"])
+  check(all.includes("-Action Allow -Program 'C:\\Bulldozer\\sing-box.exe'"), 'engines are allowed out')
+  check(!all.includes("bad'"), 'a bad engine path is dropped, not quoted in')
+  check(all.includes('-LocalPort 68 -RemotePort 67'), 'DHCP stays, so the PC keeps its address')
+  check(all.indexOf('New-NetFirewallRule') < all.indexOf('DefaultOutboundAction Block'), 'allow rules land before the block')
+  check(all.includes("DefaultOutboundAction -ne 'Block'"), 'the block is read back, not believed')
+  const apps = engageAppsScript(['C:\\Apps\\a.exe'])
+  check(apps.includes("-Action Block -Program 'C:\\Apps\\a.exe'") && !apps.includes('DefaultOutboundAction'), 'apps mode blocks programs and never touches the profiles')
+  const rel = releaseScript({ Domain: 'Allow', Private: 'Block' })
+  check(rel.includes('-Profile Private -DefaultOutboundAction Block'), 'a profile that was Block stays Block')
+  check(rel.includes('-Profile Public -DefaultOutboundAction Allow'), 'an unread profile goes back to the Windows default')
+  check(rel.includes('Remove-NetFirewallRule'), 'release removes the rules')
+  const policy = parsePolicy('Domain=Allow\r\nPrivate=Block\nPublic=NotConfigured\ngarbage\n')
+  check(policy.Domain === 'Allow' && policy.Private === 'Block' && policy.Public === 'NotConfigured', 'the saved policy parses')
+}
+
+console.log(failed ? `\n${failed} failed` : '\nall ok')
+process.exit(failed ? 1 : 0)

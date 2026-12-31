@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, powerMonitor, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, net, Notification, powerMonitor, shell, Tray } from 'electron'
 import { networkInterfaces } from 'node:os'
 import { cpSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -20,7 +20,9 @@ import { electronSafeStorageBox } from './safestorage'
 import { generateLocalProxyPassword } from './localproxy'
 import { fetchSubscription, SubscriptionAnswer, type SubscriptionResult } from './subscription'
 import { forgetLan } from './lan'
-import { clearSystemProxy, flushDns, isAdmin, listProcesses, relaunchAsAdmin, stopLeftoverEngines } from './system'
+import { clearSystemProxy, flushDns, isAdmin, listProcesses, networkInfo, relaunchAsAdmin, stopLeftoverEngines } from './system'
+import { KillSwitch, blockedApps, killCover } from '../shared/killswitch'
+import { FirewallKillSwitch } from './killswitch'
 import { checkForUpdate, latestRelease, runInstaller, type Release } from './updater'
 import { downloadTo, type Fetcher } from './download'
 import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
@@ -95,6 +97,161 @@ function ensureLocalProxyPassword(): void {
   if (localProxyAuth && !localProxyPassword) store.update((s) => (s.settings.localProxyPassword = generateLocalProxyPassword()))
 }
 ensureLocalProxyPassword()
+
+/** Bulldozer's own engine programs: the only ones the kill switch lets out while it blocks. */
+const ENGINE_PATHS = [
+  join(resourcesDir, 'core', 'sing-box.exe'),
+  join(resourcesDir, 'xray', 'xray.exe'),
+  join(resourcesDir, 'aether', 'aether.exe'),
+  join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'),
+  perAppHelper,
+  helloHelper,
+  freeHelper,
+  torExe,
+  join(resourcesDir, 'tor', 'lyrebird.exe'),
+  lanternExe,
+  protonExe,
+  awgExe,
+  join(resourcesDir, 'fox', 'bulldozer-fox.exe'),
+  join(resourcesDir, 'ownways', 'masterdnsvpn.exe'),
+  join(resourcesDir, 'ownways', 'mhrv-rs.exe')
+]
+
+// ---------- kill switch ----------
+// The state machine (shared/killswitch.ts, Android's semantics) decides; the firewall
+// (main/killswitch.ts) holds traffic back. This shell connects the two to connect/disconnect.
+const ks = new KillSwitch(() => store.state.settings.killSwitch)
+const firewall = new FirewallKillSwitch(dataDir)
+let ksError: string | undefined
+let ksRetryAt: number | undefined
+let ksRetryTimer: NodeJS.Timeout | undefined
+/** The user asked to disconnect: a stop now is theirs, not a drop to recover from. */
+let userDisconnecting = false
+/** A connect() is running: its failure is handled there, not again by the status watcher. */
+let connecting = false
+
+/** The core's status with the kill switch's own state beside it, for the window. */
+function statusOut(): CoreStatus {
+  const show = store.state.settings.killSwitch || ks.blocking || !!ksError
+  return {
+    ...core.status,
+    killSwitch: show ? { blocking: !!firewall.engaged || ks.blocking, error: ksError, retryAt: ksRetryAt } : undefined
+  }
+}
+
+function pushKillSwitch(): void {
+  send('status', statusOut())
+  updateTray()
+}
+
+function notify(title: string, body: string): void {
+  try {
+    if (!Notification.isSupported()) return
+    const n = new Notification({ title, body })
+    n.on('click', showWindow)
+    n.show()
+  } catch {
+    // A notification that can't show must never break connecting; the log and Home still say it.
+  }
+}
+
+const fa = () => store.state.settings.language === 'fa'
+
+/**
+ * Puts the firewall block up for the current mode. Another VPN tool already carrying traffic
+ * is never fought: the block stays down and the user is told why. A failure (no admin rights
+ * above all) is surfaced on Home, in a notification and in the log; connecting goes on, but
+ * nobody is told traffic is held when it isn't.
+ */
+async function engageKillSwitch(): Promise<void> {
+  if (!store.state.settings.killSwitch) return
+  const { mode } = store.state.settings
+  const driver = mode === 'per-app' && (await perAppDriverReady(perAppHelper).catch(() => false))
+  const cover = killCover(mode, driver)
+  if (cover === 'all') {
+    const net = await networkInfo().catch(() => undefined)
+    if (net?.otherTunnels.length) {
+      ksError = `Another VPN is active (${net.otherTunnels.join(', ')}), so the kill switch is not blocking; Bulldozer does not fight it. Close it, or turn the kill switch off.`
+      core.log(`Kill switch: ${ksError}`, 'warn')
+      notify(fa() ? 'کیل‌سوییچ فعال نشد' : 'Kill switch not blocking', ksError)
+      pushKillSwitch()
+      return
+    }
+  }
+  try {
+    await firewall.engage(cover, [...ENGINE_PATHS, process.execPath], blockedApps(store.state.appRules))
+    if (ksError) ksError = undefined
+    core.log(
+      cover === 'all'
+        ? 'Kill switch: holding all traffic back except Bulldozer itself until the tunnel is up'
+        : 'Kill switch: holding the VPN apps back until the tunnel is up (other apps stay direct, as Per-App means)'
+    )
+  } catch (e) {
+    const admin = await isAdmin().catch(() => false)
+    ksError = admin
+      ? `The kill switch could not block traffic: ${e instanceof Error ? e.message : e}`
+      : 'The kill switch needs administrator rights to block traffic. Use "Restart as admin", or turn the kill switch off.'
+    core.log(`Kill switch: ${ksError}`, 'error')
+    notify(fa() ? 'کیل‌سوییچ نتوانست ترافیک را نگه دارد' : 'Kill switch could not block traffic', ksError)
+  }
+  pushKillSwitch()
+}
+
+/** Lets the firewall go. The state machine is the caller's to settle. */
+async function releaseKillSwitch(): Promise<void> {
+  clearTimeout(ksRetryTimer)
+  ksRetryTimer = undefined
+  ksRetryAt = undefined
+  if (firewall.engaged || (await firewall.hasLeftover().catch(() => false))) {
+    await firewall.release().catch((e) => core.log(`Kill switch: could not let traffic go: ${e instanceof Error ? e.message : e}`, 'error'))
+    core.log('Kill switch: traffic let go')
+  }
+  pushKillSwitch()
+}
+
+/** While blocking after a drop or a failed reconnect: try again after a pause, for as long as it takes. */
+function scheduleKillRetry(): void {
+  clearTimeout(ksRetryTimer)
+  const wait = ks.retryInMs()
+  ksRetryAt = Date.now() + wait
+  core.log(`Kill switch: traffic stays blocked; Bulldozer tries to connect again in ${Math.round(wait / 1000)} s`, 'warn')
+  pushKillSwitch()
+  ksRetryTimer = setTimeout(() => {
+    ksRetryAt = undefined
+    if (!store.state.settings.killSwitch || !ks.blocking || core.status.state !== 'stopped' || userDisconnecting) return
+    void connect({ again: true }).catch((e) => core.log(`Kill switch: connecting again failed: ${e instanceof Error ? e.message : e}`, 'error'))
+  }, wait)
+}
+
+/** A connect failed, or the tunnel dropped: block and retry, or let go (Android's rule). */
+async function killSwitchFailed(again: boolean): Promise<void> {
+  if (ks.failed(again) === 'block') {
+    await engageKillSwitch()
+    scheduleKillRetry()
+    notify(
+      fa() ? 'اتصال قطع شد؛ کیل‌سوییچ ترافیک را نگه داشته' : 'Connection lost; the kill switch is holding traffic',
+      fa() ? 'بولدوزر خودش دوباره وصل می‌شود. برای آزاد کردن اینترنت، قطع اتصال را بزنید.' : 'Bulldozer reconnects by itself. Press Disconnect to let traffic go.'
+    )
+  } else {
+    ksError = undefined
+    await releaseKillSwitch()
+  }
+}
+
+/** The user's own Disconnect: the one thing that always lets go. */
+async function disconnect(): Promise<void> {
+  userDisconnecting = true
+  try {
+    ks.stopped()
+    ksError = undefined
+    clearTimeout(ksRetryTimer)
+    ksRetryAt = undefined
+    await core.stop()
+    await releaseKillSwitch()
+  } finally {
+    userDisconnecting = false
+  }
+}
 
 let win: BrowserWindow | undefined
 let tray: Tray | undefined
@@ -379,7 +536,20 @@ function refreshSniListSoon(port: number): void {
 }
 
 core.on('status', (s) => {
-  send('status', s)
+  // The kill switch follows the tunnel: up lets the block go; a stop nobody asked for, after
+  // the tunnel was up, puts it up and starts the retries. A connect() in flight settles its
+  // own failure, and the user's Disconnect settles itself.
+  if (s.state === 'running' && (ks.blocking || firewall.engaged)) {
+    ks.up()
+    ksError = undefined
+    void releaseKillSwitch()
+  } else if (s.state === 'stopping' && !userDisconnecting && !connecting && ks.wasUp && store.state.settings.killSwitch) {
+    ks.lost()
+    void engageKillSwitch()
+  } else if (s.state === 'stopped' && s.error && !userDisconnecting && !connecting && ks.wasUp && store.state.settings.killSwitch) {
+    void killSwitchFailed(true)
+  }
+  send('status', statusOut())
   updateTray()
   discord.update(discordActivity())
   watchHealth(s)
@@ -1108,17 +1278,33 @@ function importKit(text: string): KitResult {
 
 /** What is left of cleaning up after a previous run when Bulldozer starts (see app.whenReady). */
 let startupCleanup: Promise<void> = Promise.resolve()
+/** This start brings back a kill-switch connection the user never disconnected. */
+let bootReconnect = false
 
-async function connect(): Promise<void> {
-  await startupCleanup
-  const { settings, appRules } = store.state
-  if (usesTun(settings.mode) && !(await isAdmin())) {
-    throw new Error('VPN (TUN) and Per-App modes need administrator rights. Use "Restart as admin".')
+async function connect(opts?: { again?: boolean }): Promise<void> {
+  // `again`: Bulldozer connecting by itself (a retry, boot, failover) or switching while up.
+  // A first connect the user starts that fails lets the block go; the others keep it.
+  const again = opts?.again ?? (ks.wasUp || core.status.state === 'running' || core.status.state === 'starting')
+  connecting = true
+  try {
+    await startupCleanup
+    const { settings, appRules } = store.state
+    // Block first, then connect: no window where apps fall back to the PC's own network.
+    if (settings.killSwitch && ks.starting(again)) await engageKillSwitch()
+    if (usesTun(settings.mode) && !(await isAdmin())) {
+      throw new Error('VPN (TUN) and Per-App modes need administrator rights. Use "Restart as admin".')
+    }
+    if (settings.autoServer) await pickBestServer()
+    const server = store.state.servers.find((s) => s.id === store.state.selectedServerId)
+    if (!server) throw new Error('Select a server first')
+    await core.start(server, settings, appRules, switchableServers(server.id))
+  } catch (e) {
+    connecting = false
+    if (store.state.settings.killSwitch && !userDisconnecting) await killSwitchFailed(again)
+    throw e
+  } finally {
+    connecting = false
   }
-  if (settings.autoServer) await pickBestServer()
-  const server = store.state.servers.find((s) => s.id === store.state.selectedServerId)
-  if (!server) throw new Error('Select a server first')
-  await core.start(server, settings, appRules, switchableServers(server.id))
 }
 
 /** Most servers kept ready next to the one in use; each is one outbound in the config. */
@@ -1174,7 +1360,7 @@ function handle(channel: string, fn: (...args: any[]) => unknown): void {
 }
 
 handle('getState', () => store.state)
-handle('getStatus', () => core.status)
+handle('getStatus', () => statusOut())
 handle('getLogs', () => core.logs)
 
 
@@ -1762,13 +1948,27 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through
   const pingWasOn = store.state.settings.autoPing
   const lanWasOn = store.state.settings.lanShare
-  store.update((s) => Object.assign(s.settings, patch))
+  const killWasOn = store.state.settings.killSwitch
+  store.update((s) => {
+    Object.assign(s.settings, patch)
+    // Turning it on anywhere answers the one-time offer too.
+    if (patch.killSwitch) s.settings.killOffered = true
+  })
+  if (killWasOn && !store.state.settings.killSwitch) {
+    // Turned off while it holds traffic back: the attempt ends and the network is let go.
+    const holding = ks.blocking || !!firewall.engaged
+    ks.stopped()
+    ksError = undefined
+    if (holding && core.status.state !== 'running') void disconnect()
+    else void releaseKillSwitch()
+    if (holding) core.log('Kill switch turned off; traffic let go')
+  }
   ensureLocalProxyPassword()
   pushState()
   discord.setEnabled(store.state.settings.showInDiscord)
@@ -1824,7 +2024,7 @@ handle('installUpdate', () => installUpdate())
 handle('openUpdatePage', () => shell.openExternal(update.update?.pageUrl ?? RELEASES_PAGE))
 
 handle('connect', () => connect())
-handle('disconnect', () => core.stop())
+handle('disconnect', () => disconnect())
 handle('checkHealth', () => core.checkHealth())
 handle('getSpeedTest', () => speedTest)
 handle('runSpeedTest', async () => {
@@ -1904,15 +2104,15 @@ function updateTray(): void {
   const running = core.status.state === 'running'
   const server = store.state.servers.find((s) => s.id === store.state.selectedServerId)
   const fa = store.state.settings.language === 'fa'
-  tray.setToolTip(running ? (fa ? `Bulldozer: وصل (${server?.name ?? ''})` : `Bulldozer: connected (${server?.name ?? ''})`) : fa ? 'Bulldozer: قطع' : 'Bulldozer: disconnected')
+  tray.setToolTip(ks.blocking && !running ? (fa ? 'Bulldozer: کیل‌سوییچ ترافیک را نگه داشته' : 'Bulldozer: kill switch holding traffic') : running ? (fa ? `Bulldozer: وصل (${server?.name ?? ''})` : `Bulldozer: connected (${server?.name ?? ''})`) : fa ? 'Bulldozer: قطع' : 'Bulldozer: disconnected')
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: fa ? 'باز کردن Bulldozer' : 'Open Bulldozer', click: showWindow },
       { type: 'separator' },
       running
-        ? { label: fa ? 'قطع اتصال' : 'Disconnect', click: () => void core.stop() }
+        ? { label: fa ? 'قطع اتصال' : 'Disconnect', click: () => void disconnect() }
         : core.status.state === 'starting'
-          ? { label: fa ? 'لغو اتصال' : 'Cancel connecting', click: () => void core.stop() }
+          ? { label: fa ? 'لغو اتصال' : 'Cancel connecting', click: () => void disconnect() }
           : { label: fa ? 'اتصال' : 'Connect', enabled: !!server, click: () => void connect().catch((e) => core.log(String(e.message ?? e), 'error')) },
       { type: 'separator' },
       { label: fa ? 'خروج' : 'Quit', click: () => { quitting = true; app.quit() } }
@@ -1926,10 +2126,16 @@ app.whenReady().then(async () => {
   // If a previous run crashed while connected, undo what it left behind: its engines (a sing-box
   // left in a TUN mode would keep slowing every app), the system proxy setting, and fake IPs in
   // Windows' DNS cache.
-  const engines = [join(resourcesDir, 'core', 'sing-box.exe'), join(resourcesDir, 'xray', 'xray.exe'), join(resourcesDir, 'aether', 'aether.exe'), join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'), perAppHelper, helloHelper, freeHelper, torExe, lanternExe, join(resourcesDir, 'tor', 'lyrebird.exe'), join(resourcesDir, 'ownways', 'masterdnsvpn.exe'), join(resourcesDir, 'ownways', 'mhrv-rs.exe'), join(resourcesDir, 'fox', 'bulldozer-fox.exe'), protonExe, awgExe]
+  const engines = ENGINE_PATHS
   // The rest of the cleanup goes on beside it and while the window opens, which no longer waits for it;
   // connecting waits for it (see connect), since it could undo the proxy setting or DNS rule a new connection makes.
   startupCleanup = (async () => {
+    // A block a previous run left up (crash, power cut, shutdown while blocking) comes down
+    // before anything else, unless this start is bringing that connection back (see below).
+    if (!bootReconnect && (await firewall.hasLeftover().catch(() => false))) {
+      await firewall.release().catch((e) => core.log(`Kill switch: could not remove the block a previous run left: ${e instanceof Error ? e.message : e}`, 'error'))
+      core.log('Kill switch: removed the block a previous run left behind', 'warn')
+    }
     await clearSystemProxy(store.state.settings.mixedPort).catch(() => undefined)
     // and Per-App's DNS rule (its watchdog normally removes it); this needs admin rights. The ProxiFyre
     // older versions installed goes too, in the background.
@@ -1965,9 +2171,11 @@ app.on('before-quit', (e) => {
   void core.firefox.quit()
   // A sign-in still going ends with Bulldozer: its program and its way in.
   core.proton.cancel()
-  if (core.status.state !== 'stopped') {
+  if (core.status.state !== 'stopped' || firewall.engaged) {
     e.preventDefault()
-    void core.stop().finally(() => app.quit())
+    // Quitting lets the firewall go (the watchdog would anyway); the connection's intent is
+    // kept, so a kill-switch connection comes back at the next start (see bootReconnect).
+    void core.stop().then(() => releaseKillSwitch()).finally(() => app.quit())
   } else if (core.testsWays) {
     e.preventDefault()
     void core.endWayTest().finally(() => app.quit())

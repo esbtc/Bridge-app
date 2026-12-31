@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS: Settings = {
   through: '',
   amneziaInstallationId: '',
   ipKeys: { ipapiIs: '', ipqs: '', scamalytics: '', ip2location: '' },
+  killSwitch: false,
+  killOffered: false,
   settingsVersion: 4
 }
 

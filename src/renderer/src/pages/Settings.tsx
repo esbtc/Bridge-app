@@ -79,6 +79,21 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
 
         <Card>
           <CardHeader>
+            <CardTitle>{t('Kill switch')}</CardTitle>
+            <CardDescription>{t('If the tunnel drops, your traffic must not fall back to your own internet.')}</CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row
+              title={t('Kill switch')}
+              description={t('While connecting, switching, or bringing a dropped tunnel back, Windows Firewall holds traffic back so nothing leaks outside the VPN, and Bulldozer reconnects by itself until it works. Only your own Disconnect lets go. Needs administrator rights. In Full VPN, System Proxy and Proxy only it holds every program except Bulldozer itself; in Per-App with its driver it holds only your VPN apps (sites on the VPN are not covered there). If another VPN is active, Bulldozer does not fight it and tells you instead.')}
+            >
+              <Switch checked={draft.killSwitch} onCheckedChange={(v) => set('killSwitch', v)} />
+            </Row>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>{t('Discord')}</CardTitle>
             <CardDescription>{t('Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
           </CardHeader>

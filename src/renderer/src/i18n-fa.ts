@@ -607,6 +607,22 @@ export const fa: Record<string, string> = {
   'FakeIP (default)': 'FakeIP (پیش‌فرض)',
   'Real IPs (for other tools)': 'آی‌پی واقعی (برای ابزارهای دیگر)',
   'Strict mode': 'حالت سخت‌گیرانه',
+  'Kill switch': 'کیل‌سوییچ',
+  'If the tunnel drops, your traffic must not fall back to your own internet.': 'اگر تونل قطع شود، ترافیک‌تان نباید روی اینترنت خودتان برگردد.',
+  'While connecting, switching, or bringing a dropped tunnel back, Windows Firewall holds traffic back so nothing leaks outside the VPN, and Bulldozer reconnects by itself until it works. Only your own Disconnect lets go. Needs administrator rights. In Full VPN, System Proxy and Proxy only it holds every program except Bulldozer itself; in Per-App with its driver it holds only your VPN apps (sites on the VPN are not covered there). If another VPN is active, Bulldozer does not fight it and tells you instead.':
+    'هنگام اتصال، تعویض سرور یا برگرداندن تونل قطع‌شده، فایروال ویندوز ترافیک را نگه می‌دارد تا چیزی بیرون از VPN نشت نکند و بولدوزر خودش آن‌قدر دوباره وصل می‌شود تا جواب بدهد. فقط قطع اتصال خودتان آن را آزاد می‌کند. به دسترسی مدیر (admin) نیاز دارد. در VPN کامل، پروکسی سیستمی و فقط پروکسی، همه‌ی برنامه‌ها جز خود بولدوزر نگه داشته می‌شوند؛ در حالت برنامه‌ای با درایورش فقط برنامه‌های VPN شما (سایت‌های روی VPN آنجا پوشش داده نمی‌شوند). اگر VPN دیگری فعال باشد، بولدوزر با آن نمی‌جنگد و به‌جایش به شما می‌گوید.',
+  'Kill switch is holding traffic back': 'کیل‌سوییچ ترافیک را نگه داشته است',
+  'The tunnel is down, so traffic that belongs on the VPN is blocked instead of leaking onto your own internet. Bulldozer reconnects by itself.':
+    'تونل پایین است، پس ترافیکی که باید روی VPN باشد به‌جای نشت روی اینترنت خودتان مسدود است. بولدوزر خودش دوباره وصل می‌شود.',
+  'Next try in {n} s.': 'تلاش بعدی تا {n} ثانیه دیگر.',
+  'Connect now': 'همین حالا وصل شو',
+  'Disconnect and let traffic go': 'قطع اتصال و آزاد کردن ترافیک',
+  'Kill switch is not blocking': 'کیل‌سوییچ مسدود نمی‌کند',
+  'Turn on the kill switch?': 'کیل‌سوییچ را روشن کنیم؟',
+  'If this connection drops, your traffic would fall back to your own internet until Bulldozer reconnects. With the kill switch, Windows Firewall holds it back instead, and only your own Disconnect lets go. It needs administrator rights. You can change it later in Settings.':
+    'اگر این اتصال قطع شود، ترافیک‌تان تا وصل شدن دوباره‌ی بولدوزر روی اینترنت خودتان برمی‌گردد. با کیل‌سوییچ، فایروال ویندوز آن را نگه می‌دارد و فقط قطع اتصال خودتان آزادش می‌کند. به دسترسی مدیر (admin) نیاز دارد. بعداً در تنظیمات می‌توانید عوضش کنید.',
+  'Turn it on': 'روشنش کن',
+  'No thanks': 'نه، ممنون',
   "Blocks DNS outside Bulldozer's adapter to stop leaks and censored answers. Turn it off if another VPN or game tool is open.": 'DNS بیرون از آداپتور Bulldozer را می‌بندد تا نشتی و جواب‌های فیلترشده نباشد. اگر VPN یا ابزار بازی دیگری باز است، خاموشش کنید.',
   'Local proxy': 'پروکسی محلی',
   'For other devices on your network': 'برای دستگاه‌های دیگر شبکه‌ی شما',

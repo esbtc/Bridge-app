@@ -292,6 +292,41 @@ export function Home({ state, status, stats, run, go }: PageProps) {
 
         {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
 
+                {status.killSwitch?.blocking && status.state !== 'running' ? (
+          <Alert>
+            <ShieldAlert />
+            <AlertTitle>{t('Kill switch is holding traffic back')}</AlertTitle>
+            <AlertDescription>
+              {t('The tunnel is down, so traffic that belongs on the VPN is blocked instead of leaking onto your own internet. Bulldozer reconnects by itself.')}
+              {status.killSwitch.retryAt ? ' ' + t('Next try in {n} s.', { n: Math.max(0, Math.round((status.killSwitch.retryAt - Date.now()) / 1000)) }) : ''}
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={() => run(() => api.connect())}>{t('Connect now')}</Button>
+                <Button size="sm" variant="outline" onClick={() => run(() => api.disconnect())}>{t('Disconnect and let traffic go')}</Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : status.killSwitch?.error ? (
+          <Alert>
+            <TriangleAlert />
+            <AlertTitle>{t('Kill switch is not blocking')}</AlertTitle>
+            <AlertDescription>{status.killSwitch.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        {running && !state.settings.killSwitch && !state.settings.killOffered ? (
+          <Alert>
+            <ShieldCheck />
+            <AlertTitle>{t('Turn on the kill switch?')}</AlertTitle>
+            <AlertDescription>
+              {t('If this connection drops, your traffic would fall back to your own internet until Bulldozer reconnects. With the kill switch, Windows Firewall holds it back instead, and only your own Disconnect lets go. It needs administrator rights. You can change it later in Settings.')}
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={() => run(() => api.updateSettings({ killSwitch: true, killOffered: true }), () => t('Settings saved'))}>{t('Turn it on')}</Button>
+                <Button size="sm" variant="outline" onClick={() => run(() => api.updateSettings({ killOffered: true }))}>{t('No thanks')}</Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
         {running && status.otherTunnels?.length ? (
           <OtherTunnelsAlert
             tunnels={status.otherTunnels}

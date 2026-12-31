@@ -464,6 +464,14 @@ export interface Settings {
    * Encrypted in state.json with the other secrets.
    */
   ipKeys: IpCheckKeys
+  /**
+   * Kill switch: while connecting, switching, or bringing a dropped tunnel back, Windows
+   * Firewall holds traffic back so it can't leak outside the VPN (see shared/killswitch.ts).
+   * Off by default; offered once after the first connection that works. Needs admin rights.
+   */
+  killSwitch: boolean
+  /** The one-time kill-switch offer was answered (either way it isn't asked again). */
+  killOffered: boolean
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }
@@ -580,6 +588,11 @@ export interface CoreStatus {
   relaysFailed?: (WayKind | 'none')[]
   /** In emergency mode: what each way did, in the order Bulldozer tried them. */
   emergency?: EmergencyTry[]
+  /**
+   * The kill switch right now: holding traffic back while the tunnel is down, why it could
+   * not (no admin rights, another VPN in the way), and when Bulldozer tries again.
+   */
+  killSwitch?: { blocking: boolean; error?: string; retryAt?: number }
 }
 
 /** A DNS tunnel to the user's own server: its domain, and the key both ends share. */
