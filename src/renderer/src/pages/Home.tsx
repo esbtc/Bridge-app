@@ -152,7 +152,7 @@ export function Home({ state, status, stats, run, go }: PageProps) {
 
   return (
     <>
-      <div className="flex flex-col gap-4">
+      <div className="@container flex flex-col gap-4">
         {needsAdmin && (
           <Alert variant="primary">
             <ShieldAlert />
@@ -285,15 +285,8 @@ export function Home({ state, status, stats, run, go }: PageProps) {
           </div>
         </section>
 
-        <PublicExitsCard state={state} status={status} run={run} go={go} />
-
-        <IpQualityCard status={status} run={run} />
-
-        <FavoritesCard state={state} status={status} run={run} />
-
         {status.state === 'stopped' && status.error && <ConnectError error={status.error} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
 
-        {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
 
                 {status.killSwitch?.blocking && status.state !== 'running' ? (
           <Alert>
@@ -338,7 +331,22 @@ export function Home({ state, status, stats, run, go }: PageProps) {
           />
         ) : null}
 
+
+
+        {/* Primary: the connection path, right under the hero. */}
+        {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
+        <PublicExitsCard state={state} status={status} run={run} go={go} />
+
+        {/* Secondary details, paired so the page reads in rows instead of one long stack. */}
+        <div className="grid items-start gap-4 @min-[900px]:grid-cols-2">
+          <IpQualityCard status={status} run={run} />
+          <FavoritesCard state={state} status={status} run={run} />
+        </div>
+
         <HealthCard status={status} run={run} />
+
+
+
 
         <Card>
           <CardHeader>
