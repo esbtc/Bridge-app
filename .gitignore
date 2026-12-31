@@ -13,6 +13,7 @@ resources/tor/
 resources/fox/
 resources/lantern/
 resources/proton/
+resources/awg/
 *.log
 *.tsbuildinfo
 

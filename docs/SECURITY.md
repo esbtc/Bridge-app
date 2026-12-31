@@ -54,6 +54,50 @@ about parts that are not listed.
   existing SHA-256 check against GitHub's digest. A subscription panel on
   plain http may still redirect within http; only the downgrade is refused.
 
+
+## What the Amnezia phase added
+
+- **AmneziaWG / WireGuard configs and AmneziaVPN `vpn://` keys** (self-hosted
+  offline; Free/Premium through Amnezia's API, captcha included) run in a new
+  helper, `bulldozer-awg.exe` (amneziawg-go v3, the same source as the Android
+  app's `libamnezia.so`), behind a local SOCKS5 port. Unlike Xray's and
+  Aether's helper ports, this one asks for a user name and password made
+  fresh for each launch, and the helper refuses to offer the port without
+  them; the config and the `vpn://` key reach it over stdin, never argv and
+  never a plaintext file in %APPDATA%.
+- **Configs are checked strictly, twice.** The app (TypeScript) and the
+  helper (Go) both refuse a second `[Peer]`, duplicate settings, unknown
+  sections, out-of-bounds AmneziaWG settings (AWG 3's included), bad keys
+  and control characters; every field built from a `vpn://` key is checked
+  before it is written into a `.conf`, so a hostile key cannot inject lines
+  of its own. wg-quick script keys (`PostUp`, `Table`, ...) are inert data:
+  nothing executes them. The endpoint host itself is not restricted (a home
+  server on the LAN is legitimate); it is resolved before TUN starts and
+  pinned, or looked up by the helper with DNS-over-HTTPS first, and inside
+  the relay when the tunnel runs through one.
+- **Amnezia's API is asked the way the AmneziaVPN app asks it**, including
+  presenting as AmneziaVPN on Android (`os_version: "android"`), for behaviour
+  parity with the Android app. The legacy (config_version 1) endpoint from
+  the key is treated as hostile: https only, no userinfo, and only public
+  addresses are dialled, so a key cannot make Bulldozer call something on
+  the LAN. Gateway proxy-list URLs are tightened beyond Android: https only,
+  no userinfo, no localhost or private hosts. The original `vpn://` key is
+  not stored; a generated private key exists in memory during a captcha and
+  then only inside the stored server. A persistent `installation_uuid` is
+  sent to Amnezia, as its app sends its own; it is kept in plain settings.
+- **The `awg://` link is a bearer secret.** A config is stored as
+  `awg://<base64url of the .conf>#<name>` among the servers, so it is
+  DPAPI-encrypted at rest with them — and copying the link, or exporting a
+  kit for yourself, shares the private key. The add dialog and the server
+  row say so. The friends kit never contains your own servers.
+- **Leftovers and loops.** `bulldozer-awg.exe` is in the startup
+  leftover-engine cleanup (the fox and Proton helpers, missing before, were
+  added too), in sing-box's process-bypass list and in the Per-App driver's
+  exclusions, so its UDP never enters its own TUN. Through a relay, the
+  tunnel needs UDP; a relay that cannot carry it is refused with the reason
+  instead of looking dead. There is no fake TCP ping for these UDP servers:
+  latency is measured through a real tunnel or not at all.
+
 ## Residual risks (not yet hardened)
 
 - **The cores' working files are still plaintext.** While connected,
@@ -85,4 +129,8 @@ about parts that are not listed.
 - **Nothing in this fork has been tested on real Windows yet.** The build,
   typecheck and offline tests pass on Linux; DPAPI behaviour, the
   installer, TUN, Per-App driver, firewall and DNS rules can only be
-  verified on a Windows machine.
+  verified on a Windows machine. The AmneziaWG helper cross-compiles for
+  Windows and its offline tests pass, but no real Amnezia server or
+  Free/Premium key has been tried yet, and its loopback tunnel test does
+  not pass on the Linux build VM (it fails the same way for the Android
+  source there).

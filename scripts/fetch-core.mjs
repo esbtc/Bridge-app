@@ -1,7 +1,7 @@
 // Downloads the sing-box core, the Xray core, the Aether core (free WARP server), Arman VPN's core
 // (Firefox VPN) and the Iran routing rule-sets into resources/.
 // Usage: node scripts/fetch-core.mjs [sing-box version] [xray version] [aether version]
-// FETCH_ONLY=aether (or a comma list of core, xray, aether, tor, arman, perapp, hello, free, lantern, proton, ownways, rules) fetches just
+// FETCH_ONLY=aether (or a comma list of core, xray, aether, tor, arman, perapp, hello, free, lantern, proton, amnezia, ownways, rules) fetches just
 // those; Bulldozer's own helpers need Go, so updating one core this way leaves them alone.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -338,6 +338,40 @@ function buildProton() {
   console.log(`Proton VPN helper -> ${protonDir}`)
 }
 
+// AmneziaWG / WireGuard configs of the user's own (see src/main/amnezia.ts): Bulldozer's own
+// bulldozer-awg.exe, built here from native/amnezia (the same source as the Android app's libamnezia.so).
+const amneziaDir = join(root, 'resources', 'awg')
+
+function buildAmnezia() {
+  rmSync(amneziaDir, { recursive: true, force: true })
+  mkdirSync(amneziaDir, { recursive: true })
+  console.log('Building bulldozer-awg.exe')
+  execFileSync(goTool(), ['build', '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(amneziaDir, 'bulldozer-awg.exe'), '.'], {
+    cwd: join(root, 'native', 'amnezia'),
+    env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
+    stdio: 'inherit'
+  })
+  // The licenses of what it is built on, from the modules the build just used.
+  const moduleDir = (m) => execFileSync(goTool(), ['list', '-m', '-f', '{{.Dir}}', m], { cwd: join(root, 'native', 'amnezia'), encoding: 'utf8' }).trim()
+  cpSync(join(moduleDir('github.com/amnezia-vpn/amneziawg-go/v3'), 'LICENSE'), join(amneziaDir, 'LICENSE-MIT-amneziawg-go.txt'))
+  cpSync(join(moduleDir('gvisor.dev/gvisor'), 'LICENSE'), join(amneziaDir, 'LICENSE-Apache-2.0.txt'))
+  writeFileSync(
+    join(amneziaDir, 'SOURCE.txt'),
+    [
+      "bulldozer-awg.exe: part of Bulldozer (GPL-3.0-or-later), source in native/amnezia. It connects with the user's",
+      "  own AmneziaWG or WireGuard config, and asks Amnezia's API for a config for an Amnezia Free or Premium",
+      '  vpn:// key, as the AmneziaVPN app does (github.com/amnezia-vpn/amnezia-client, GPL-3.0).',
+      'Built on amneziawg-go (github.com/amnezia-vpn/amneziawg-go, MIT, LICENSE-MIT-amneziawg-go.txt), gVisor',
+      '  (Apache-2.0, LICENSE-Apache-2.0.txt), github.com/google/btree (Apache-2.0) and golang.org/x/crypto,',
+      '  x/net, x/sys and x/time (BSD-3-Clause, Copyright The Go Authors).',
+      'Amnezia, AmneziaVPN and AmneziaWG are trademarks of their owners. Bulldozer is not made, sponsored or',
+      '  endorsed by Amnezia.',
+      ''
+    ].join('\r\n')
+  )
+  console.log(`AmneziaWG helper -> ${amneziaDir}`)
+}
+
 // Lantern (see src/main/ways.ts): bulldozer-lantern.exe, radiance with native/lantern/main.go.
 const lanternDir = join(root, 'resources', 'lantern')
 
@@ -475,6 +509,7 @@ if (wanted('hello')) buildHello()
 if (wanted('free')) buildFree()
 if (wanted('lantern')) buildLantern()
 if (wanted('proton')) buildProton()
+if (wanted('amnezia')) buildAmnezia()
 if (wanted('ownways')) await fetchOwnWays()
 if (wanted('rules')) await fetchRules()
 for (const f of ['masterdnsvpn.exe', 'masterdnsvpn.toml', 'mhrv-rs.exe', 'Code.gs']) if (!existsSync(join(ownWaysDir, f))) throw new Error(`${f} missing after extraction`)
@@ -486,6 +521,7 @@ for (const f of ['tor.exe', 'lyrebird.exe', 'pt_config.json', 'geoip']) if (!exi
 if (!existsSync(join(freeDir, 'bulldozer-free.exe'))) throw new Error('bulldozer-free.exe missing after the build')
 if (!existsSync(join(lanternDir, 'bulldozer-lantern.exe'))) throw new Error('bulldozer-lantern.exe missing after the build')
 if (!existsSync(join(protonDir, 'bulldozer-proton.exe'))) throw new Error('bulldozer-proton.exe missing after the build')
+if (!existsSync(join(amneziaDir, 'bulldozer-awg.exe'))) throw new Error('bulldozer-awg.exe missing after the build')
 if (!existsSync(join(foxDir, 'bulldozer-fox.exe'))) throw new Error('bulldozer-fox.exe missing after extraction')
 if (!existsSync(join(perAppDir, 'bulldozer-perapp.exe'))) throw new Error('bulldozer-perapp.exe missing after the build')
 if (!existsSync(join(helloDir, 'bulldozer-hello.exe'))) throw new Error('bulldozer-hello.exe missing after the build')
