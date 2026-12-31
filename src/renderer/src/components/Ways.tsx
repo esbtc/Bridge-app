@@ -33,7 +33,8 @@ export const COLOR: Record<WayKind, string> = {
   server: '#4C8DFF',
   friend: '#E17AA6',
   google: '#4CB36B',
-  dns: '#D98A5B'
+  dns: '#D98A5B',
+  public: '#E8A33D'
 }
 
 /** The networks' logos; for Opera and VPN Gate, which have none to use here, simple marks of Bulldozer's own. */
@@ -61,7 +62,7 @@ export function WayIcon({ kind, small, className }: { kind: WayKind; small?: boo
         <path d="M3.5 5.5h17M6 9.5h12M8 5.5V20M16 5.5V20" />
       </svg>
     )
-  const Icon = kind === 'friend' ? HeartHandshake : kind === 'google' ? FileCode2 : kind === 'dns' ? Network : Server
+  const Icon = kind === 'friend' ? HeartHandshake : kind === 'google' ? FileCode2 : kind === 'dns' ? Network : kind === 'public' ? Globe : Server
   return <Icon {...props} />
 }
 

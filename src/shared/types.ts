@@ -486,6 +486,13 @@ export interface Settings {
   /** The Dashboard's Public exits card leaves from this country (a code such as 'DE'); '' is any country. */
   publicExitCountry?: string
   /**
+   * Public exits as its own tunnel (as on Android, where the pool is a core of its own, not the
+   * upstream free-configs list): the connection uses the best-ranked public exit for
+   * publicExitCountry, re-picked on every connect, instead of one fixed Public N config.
+   * Chosen with selectServer(PUBLIC_EXITS); picking any single server or way turns it off.
+   */
+  publicExitMode?: boolean
+  /**
    * "Professional" in the Dashboard's Connection path: each part of the way (relay, server,
    * exit country) can be changed right in the drawing. On by default; turning it off is kept.
    */
@@ -502,6 +509,9 @@ export type ButtonStyle = 'dashboard' | 'classic'
 
 /** Server id the UI passes to selectServer() to turn on Auto (best ping). */
 export const AUTO_SERVER = 'auto'
+
+/** Server id the UI passes to selectServer() to use Public exits (the best exit, re-picked each connect). */
+export const PUBLIC_EXITS = 'public-exits'
 
 export interface AppState {
   servers: ServerProfile[]

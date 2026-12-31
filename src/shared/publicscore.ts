@@ -108,3 +108,30 @@ export function bandedRank<T>(found: T[], score: (t: T) => number | undefined, p
       return [...measured, ...unmeasured]
     })
 }
+
+/**
+ * The public exits to use first, as on Android and on the Public exits card: a starred
+ * (pinned) exit wins, then the cleanest IP-score band, fastest measured ping inside it,
+ * Bulldozer's own measured score as the tie-break. Exits that answered their last ping
+ * come first; when none answered, all of them are still ranked. `country` keeps only
+ * exits leaving from there ('' or missing is any country).
+ */
+export function rankedPublicExits<T extends { link?: string; latency?: number; publicConfig?: PublicMeasured }>(
+  candidates: T[],
+  pinnedLinks: Set<string> = new Set(),
+  country = ''
+): T[] {
+  const inCountry = country ? candidates.filter((s) => s.publicConfig?.exit === country) : candidates
+  const answering = inCountry.filter((s) => s.latency === undefined || s.latency >= 0)
+  const pool = answering.length ? answering : inCountry
+  return [...pool].sort((a, b) => {
+    const pin = Number(!!b.link && pinnedLinks.has(b.link)) - Number(!!a.link && pinnedLinks.has(a.link))
+    if (pin) return pin
+    const band = scoreBand(b.publicConfig?.ipScore) - scoreBand(a.publicConfig?.ipScore)
+    if (band) return band
+    const pingA = a.latency !== undefined && a.latency >= 0 ? a.latency : Number.POSITIVE_INFINITY
+    const pingB = b.latency !== undefined && b.latency >= 0 ? b.latency : Number.POSITIVE_INFINITY
+    if (pingA !== pingB) return pingA - pingB
+    return publicScore(b) - publicScore(a)
+  })
+}

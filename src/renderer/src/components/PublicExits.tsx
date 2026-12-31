@@ -3,8 +3,8 @@
 // before Bulldozer goes looking. The Free page keeps the full list; this card is the short way in.
 import { useState } from 'react'
 import { ArrowRight, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
-import type { AppState, CoreStatus, ServerProfile } from '../../../shared/types'
-import { publicScore, scoreBand } from '../../../shared/publicscore'
+import { PUBLIC_EXITS, type AppState, type CoreStatus, type ServerProfile } from '../../../shared/types'
+import { rankedPublicExits } from '../../../shared/publicscore'
 import { effectiveThrough, WAY_NAMES, type FreeKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
@@ -71,30 +71,6 @@ export function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpe
 }
 
 /**
- * The exit to connect to first, as on Android: a starred (pinned) public exit wins, then the
- * cleanest IP-score band, fastest measured ping inside it, Bulldozer's own measured score as
- * the tie-break. The IP score is self-reported, so only its band counts (see bandedRank).
- */
-function rankedExits(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile[] {
-  const answering = candidates.filter((s) => s.latency === undefined || s.latency >= 0)
-  const pool = answering.length ? answering : candidates
-  return [...pool].sort((a, b) => {
-    const pin = Number(pinnedLinks.has(b.link)) - Number(pinnedLinks.has(a.link))
-    if (pin) return pin
-    const band = scoreBand(b.publicConfig?.ipScore) - scoreBand(a.publicConfig?.ipScore)
-    if (band) return band
-    const pingA = a.latency !== undefined && a.latency >= 0 ? a.latency : Number.POSITIVE_INFINITY
-    const pingB = b.latency !== undefined && b.latency >= 0 ? b.latency : Number.POSITIVE_INFINITY
-    if (pingA !== pingB) return pingA - pingB
-    return publicScore(b) - publicScore(a)
-  })
-}
-
-function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile | undefined {
-  return rankedExits(candidates, pinnedLinks)[0]
-}
-
-/**
  * "Public exits" on the Dashboard, like Android's card: the route (you → WARP → the pool →
  * the chosen country), how many exits are ready, the best one, and Connect. Before the first
  * search it offers the same dialog as the Free page; the full list stays there.
@@ -109,14 +85,14 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
   const countries = [...new Set(exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort((a, b) => countryName(a).localeCompare(countryName(b)))
   const candidates = chosen ? exits.filter((s) => s.publicConfig?.exit === chosen) : exits
   const pinnedLinks = new Set((state.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
-  const best = bestExit(candidates, pinnedLinks)
+  const best = rankedPublicExits(candidates, pinnedLinks)[0]
   const running = status.state === 'running'
   const busy = status.state === 'starting' || status.state === 'stopping'
   const connectedHere = running && !!best && status.serverId === best.id
   const responding = exits.filter((s) => s.latency !== undefined && s.latency >= 0).length
   // "Next exit", as on Android: only while the connection goes through a public exit.
   const current = running ? exits.find((s) => s.id === status.serverId) : undefined
-  const ranked = rankedExits(candidates, pinnedLinks)
+  const ranked = rankedPublicExits(candidates, pinnedLinks)
   const currentAt = current ? ranked.findIndex((s) => s.id === current.id) : -1
   const next = current && ranked.length > 1 ? ranked[(currentAt + 1) % ranked.length] : undefined
 
@@ -132,8 +108,9 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
   const connect = () =>
     best &&
     run(async () => {
-      await api.selectServer(best.id)
-      // Picking a server while connected already moves the connection to it.
+      // Public exits is its own tunnel, not this one config: the mode re-picks the best
+      // exit on every connect, and the Connection path shows it as Public exits.
+      await api.selectServer(PUBLIC_EXITS)
       if (!running) await api.connect()
     })
 
@@ -303,7 +280,7 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
 export function PublicExitsTile({ state, status, run, open }: { state: AppState; status: CoreStatus; run: PageProps['run']; open: OpenWay }) {
   const x = usePublicExits({ state, status, run })
   const flags = [...new Set(x.exits.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))]
-  const selected = !!x.current || (!!x.best && state.selectedServerId === x.best.id && !state.settings.autoServer)
+  const selected = !!state.settings.publicExitMode || !!x.current
   return (
     <WayRow
       id="public"

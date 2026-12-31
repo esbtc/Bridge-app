@@ -11,7 +11,7 @@ import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPubl
 import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
-import { bandedRank, byPublicScore, ipFactor, publicScore, scoreBand } from '../src/shared/publicscore'
+import { bandedRank, byPublicScore, ipFactor, publicScore, rankedPublicExits, scoreBand } from '../src/shared/publicscore'
 import { effectiveThrough } from '../src/shared/ways'
 
 const root = join(__dirname, '..')
@@ -37,6 +37,18 @@ function offline() {
   check(effectiveThrough({ ...pub, through: '' }, '') === '', 'public exit, its own Straight chosen: straight')
   check(effectiveThrough({ ...pub, through: 'auto' }, 'none') === 'auto', "public exit, its own relay beats the global choice")
   check(effectiveThrough({ ...pub, through: 'server:o1' }, '') === 'server:o1', 'public exit through another config, as chosen')
+  console.log('Public poolExits mode picks the best exit')
+  const poolExits = [
+    { id: 'de-fast-dirty', link: 'l1', latency: 100, publicConfig: { exit: 'DE', ipScore: 40, downMbps: 30 } },
+    { id: 'de-clean', link: 'l2', latency: 300, publicConfig: { exit: 'DE', ipScore: 90, downMbps: 30 } },
+    { id: 'nl-clean-fast', link: 'l3', latency: 150, publicConfig: { exit: 'NL', ipScore: 85, downMbps: 30 } },
+    { id: 'de-dead', link: 'l4', latency: -1, publicConfig: { exit: 'DE', ipScore: 99, downMbps: 30 } }
+  ]
+  check(rankedPublicExits(poolExits)[0].id === 'nl-clean-fast', 'any country: cleanest band, fastest ping inside it')
+  check(rankedPublicExits(poolExits, new Set(), 'DE')[0].id === 'de-clean', 'chosen country: best exit there, dead ones last')
+  check(rankedPublicExits(poolExits, new Set(['l1']), 'DE')[0].id === 'de-fast-dirty', 'a pinned exit wins over the ranking')
+  check(rankedPublicExits(poolExits, new Set(), 'FR').length === 0, 'no exit in the chosen country: none picked')
+  check(DEFAULT_SETTINGS.publicExitMode === false, 'Public poolExits mode is off until chosen')
   console.log('Refused links')
   const refusal = (link: string) => publicRefusal(parseLink(link))
   check(!refusal(reality('203.0.113.1')), 'VLESS with Reality is fine')

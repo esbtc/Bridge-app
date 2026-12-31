@@ -1297,6 +1297,9 @@ export class Core extends EventEmitter {
         }
         return this.testingWays ? inside(o.cancelled) : this.steadyTunnel(`WARP through ${WAY_NAMES[o.inside as Exclude<WayKind, 'server'>] ?? 'your server'}`, o.cancelled, inside, through)
       }
+      case 'public':
+        // The pool resolves to one public config before connecting; it is never opened as a hop.
+        throw new Error('Public exits must be picked before connecting')
       case 'google':
       case 'dns':
         return this.own.open(hop.kind, o)

@@ -458,6 +458,7 @@ export const fa: Record<string, string> = {
   '{n} exits ready': '{n} خروجی آماده است',
   'Best exit: {country}': 'بهترین خروجی: {country}',
   'Find public exits': 'پیدا کردن خروجی‌های عمومی',
+  'No public exits are ready yet. Find public exits first.': 'هنوز خروجی عمومی آماده‌ای نیست. اول خروجی‌های عمومی را پیدا کنید.',
   'Not set up yet. Bulldozer finds the best public exits on your network first.': 'هنوز راه نیفتاده است. Bulldozer اول بهترین خروجی‌های عمومی را روی شبکه‌ی شما پیدا می‌کند.',
   'No public exit in {country} right now. Pick Any country, or look for new configs.': 'الان خروجی عمومی در {country} نیست. «هر کشوری» را انتخاب کنید یا کانفیگ‌های تازه جست‌وجو کنید.',
   'All free ways →': 'همه‌ی راه‌های رایگان ←',

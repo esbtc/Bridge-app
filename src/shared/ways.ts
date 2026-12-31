@@ -2,7 +2,7 @@
 // Shared by the main process, which opens them, and the window, which draws them.
 
 /** `server` is one of the user's own servers. */
-export type WayKind = 'warp' | 'firefox' | 'opera' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'psiphon' | 'lantern' | 'proton' | 'server' | OwnKind
+export type WayKind = 'warp' | 'firefox' | 'opera' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'psiphon' | 'lantern' | 'proton' | 'server' | 'public' | OwnKind
 
 /**
  * Ways the user sets up once, for days when the free ones don't open: Psiphon through a friend abroad, the
@@ -37,7 +37,8 @@ export const WAY_NAMES: Record<Exclude<WayKind, 'server'>, string> = {
   proton: 'Proton VPN',
   friend: 'Psiphon through a friend',
   google: 'Google relay',
-  dns: 'DNS tunnel'
+  dns: 'DNS tunnel',
+  public: 'Public exits'
 }
 
 /** What can be the outer tunnel, the one the internet provider sees. */
@@ -94,7 +95,7 @@ export const WAY_PRESETS: { outer: WayKind; inner: WayKind; why: string }[] = [
  * another free way when that doesn't answer, `none` stays on the own line, and a way's kind (or
  * `server:<id>`, one of the user's own configs) always goes through that one.
  */
-export type Relay = 'auto' | 'none' | Exclude<WayKind, 'server' | 'lantern' | 'proton' | OwnKind> | `server:${string}`
+export type Relay = 'auto' | 'none' | Exclude<WayKind, 'server' | 'lantern' | 'proton' | 'public' | OwnKind> | `server:${string}`
 
 /** The tunnel a chosen relay opens first, or undefined for `auto` and `none`. */
 export function relayHop(relay?: string): Hop | undefined {

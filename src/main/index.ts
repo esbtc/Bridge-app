@@ -10,7 +10,7 @@ import { SNI_LIST_FETCH_MS, SniList } from './snilist'
 import { describeLink, extractLinks, parseLink } from './parser'
 import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_KEEP, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
 import { SlowWatch } from './slowwatch'
-import { bandedRank, byPublicScore, publicScore } from '../shared/publicscore'
+import { bandedRank, byPublicScore, publicScore, rankedPublicExits } from '../shared/publicscore'
 import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
 import { checkIpQuality, type IpReport } from '../shared/ipcheck'
 import { IpcheckWindow } from './ipcheckwindow'
@@ -37,7 +37,7 @@ import { showProtonCheck } from './protoncheck'
 import { AmneziaUnreachable, checkConf, confSummary, confToLink, isAmnezia, isConf, isVpnKey, registerVpnKey, selfHostedLinks, type AmneziaCaptcha } from './amnezia'
 import { canNest, cleanRelay, relayHop, FREE_KINDS, hopsKey, INNER_KINDS, isConfigThrough, isThrough, OWN_KINDS, waysToTest, wayTitle, type FreeKind, type Hop, type OwnKind, type Relay } from '../shared/ways'
 import { normalizeSite } from '../shared/sites'
-import { AUTO_SERVER, PSIPHON_REGIONS, usesTun } from '../shared/types'
+import { AUTO_SERVER, PUBLIC_EXITS, PSIPHON_REGIONS, usesTun } from '../shared/types'
 import type { AppRule, AppState, CoreStatus, DnsSetup, Engine, ImportResult, LogLine, PlacesKind, RunningProcess, ServerProfile, Settings, SkippedConfig, SpeedTestStatus, PrepareInfo, KitResult, Subscription, TrafficStats, UpdateStatus, WarpOptions } from '../shared/types'
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -804,7 +804,12 @@ function refreshPublicConfigs(): Promise<ImportResult> {
       const others = old.filter(stay)
       store.update((s) => {
         s.servers = [...s.servers.filter((x) => x.subscriptionId !== id), ...kept, ...others]
-        if (!s.servers.some((x) => x.id === s.selectedServerId)) s.selectedServerId = kept[0].id
+        // Public exits mode is not one config: after a refresh it stands on the best exit now
+        // held (unless the connection is running through one, which stays until the user moves).
+        if (s.settings.publicExitMode && core.status.state !== 'running' && core.status.state !== 'starting') {
+          const pinned = new Set((s.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
+          s.selectedServerId = rankedPublicExits(s.servers.filter((x) => x.publicConfig), pinned, s.settings.publicExitCountry ?? '')[0]?.id ?? kept[0].id
+        } else if (!s.servers.some((x) => x.id === s.selectedServerId)) s.selectedServerId = kept[0].id
         Object.assign(s.subscriptions.find((x) => x.id === id)!, { updatedAt: Date.now(), lastError: undefined, total: candidates.length + old.length, ...(trusted && usable >= 50 ? { publicListUsable: usable } : {}) })
       })
       return importResult(kept.length, [])
@@ -890,6 +895,26 @@ function bestPublic(exclude?: string): ServerProfile | undefined {
  * The server Auto should use. Public configs only count for someone who has no server of their
  * own: traffic must never move from a server they chose to one nobody knows, without them asking.
  */
+/** The exit Public exits mode connects to: best-ranked for the chosen country, pinned first. */
+function bestPublicExit(): ServerProfile | undefined {
+  const pinned = new Set((store.state.favorites ?? []).filter((f) => f.kind === 'pool' && f.link).map((f) => f.link!))
+  return rankedPublicExits(publicServers(), pinned, store.state.settings.publicExitCountry ?? '')[0]
+}
+
+/** An exit picked by hand (Next exit) that the next connect must keep instead of re-picking the best. */
+let publicOverrideId: string | undefined
+
+/** Public exits mode: stand on the best exit held now. False when there is none to stand on. */
+function pickPublicExit(): boolean {
+  const best = bestPublicExit()
+  if (!best) return false
+  store.update((s) => {
+    s.selectedServerId = best.id
+    s.settings.autoServer = false
+  })
+  return true
+}
+
 function bestServer(exclude?: string): ServerProfile | undefined {
   const own = ownServers().filter((s) => !isBuiltIn(s))
   return own.length ? lowestLatency(own, exclude) : bestPublic(exclude)
@@ -1319,6 +1344,12 @@ async function connect(opts?: { again?: boolean }): Promise<void> {
       throw new Error('VPN (TUN) and Per-App modes need administrator rights. Use "Restart as admin".')
     }
     if (settings.autoServer) await pickBestServer()
+    // Public exits is a tunnel of its own, not one config: every connect (boot, retry,
+    // reconnect) re-picks the best exit held now, unless Next exit just picked one by hand.
+    else if (settings.publicExitMode && publicOverrideId !== store.state.selectedServerId) {
+      if (!pickPublicExit()) throw new Error('No public exits are ready yet. Find public exits first.')
+    }
+    publicOverrideId = undefined
     const server = store.state.servers.find((s) => s.id === store.state.selectedServerId)
     if (!server) throw new Error('Select a server first')
     await core.start(server, settings, appRules, switchableServers(server.id))
@@ -1522,15 +1553,26 @@ function removeServer(id: string): void {
 handle('removeServer', (id: string) => removeServer(id))
 handle('selectServer', async (id: string) => {
   const auto = id === AUTO_SERVER
+  const pool = id === PUBLIC_EXITS
   const before = store.state.selectedServerId
+  const picked = store.state.servers.find((s) => s.id === id)
+  // Next exit: in Public exits mode, picking another public exit while connected through
+  // one moves the connection and keeps the mode (the override survives the reconnect).
+  const nextExit =
+    !auto && !pool && !!store.state.settings.publicExitMode && !!picked?.publicConfig &&
+    core.status.state === 'running' && !!store.state.servers.find((s) => s.id === core.status.serverId)?.publicConfig
+  if (pool && !bestPublicExit()) throw new Error('No public exits are ready yet. Find public exits first.')
   store.update((s) => {
     s.settings.autoServer = auto
-    if (!auto) s.selectedServerId = id
+    s.settings.publicExitMode = pool || nextExit
+    if (!auto && !pool) s.selectedServerId = id
   })
+  if (pool) pickPublicExit()
+  if (nextExit) publicOverrideId = id
   pushState()
   // Picked while still connecting: start again with the new one instead of finishing the old.
   if (core.status.state === 'starting') {
-    if (store.state.selectedServerId !== before || auto) await connect()
+    if (store.state.selectedServerId !== before || auto || pool) await connect()
     return
   }
   if (core.status.state !== 'running') return
@@ -1574,6 +1616,7 @@ handle('addWarpServer', async () => {
     if (!server) s.servers.unshift((server = newWarpServer()))
     s.selectedServerId = server.id
     s.settings.autoServer = false
+    s.settings.publicExitMode = false
   })
   pushState()
   await connectToPicked()
@@ -1596,6 +1639,7 @@ handle('addFirefoxServer', async () => {
     if (!server) s.servers.unshift((server = newFirefoxServer(randomUUID())))
     s.selectedServerId = server.id
     s.settings.autoServer = false
+    s.settings.publicExitMode = false
   })
   pushState()
   await reconnectIfRunning()
@@ -1635,6 +1679,7 @@ async function selectWay(hops: Hop[], relay?: Relay, chain = hops.length > 1): P
     else s.servers.unshift((server = newWayServer(randomUUID(), hops, relay, chain)))
     s.selectedServerId = server.id
     s.settings.autoServer = false
+    s.settings.publicExitMode = false
   })
   pushState()
   if (!unchanged) await connectToPicked()
@@ -1665,6 +1710,7 @@ handle('useAutoFree', async () => {
     if (!server) s.servers.unshift((server = newAutoFreeServer(randomUUID())))
     s.selectedServerId = server.id
     s.settings.autoServer = false
+    s.settings.publicExitMode = false
   })
   pushState()
   if (!unchanged) await connectToPicked()
@@ -1777,6 +1823,7 @@ async function useHops(hops: Hop[]): Promise<void> {
       if (first.kind === 'warp') s.settings.warpPsiphon = ''
       s.selectedServerId = server.id
       s.settings.autoServer = false
+      s.settings.publicExitMode = false
     })
     return pushState()
   }
@@ -1919,6 +1966,7 @@ handle('connectFavorite', async (id: string) => {
     store.update((st) => {
       st.selectedServerId = server!.id
       st.settings.autoServer = false
+      st.settings.publicExitMode = false
     })
     pushState()
     if (core.status.state === 'running' && before !== server.id) await moveToSelected()
@@ -1946,6 +1994,7 @@ handle('connectFavorite', async (id: string) => {
   store.update((st) => {
     st.selectedServerId = server!.id
     st.settings.autoServer = false
+    st.settings.publicExitMode = false
   })
   pushState()
   if (core.status.state === 'running') await moveToSelected()
@@ -2020,6 +2069,11 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
     const server = store.state.servers.find((s) => s.id === core.status.serverId)
     // A config with a relay of its own doesn't follow the setting.
     if (server && !isBuiltIn(server) && server.through === undefined) await connect()
+  }
+  else if ('publicExitCountry' in patch && store.state.settings.publicExitMode && core.status.state === 'running') {
+    // Another exit country in Public exits mode: move to the best exit there.
+    const beforeId = store.state.selectedServerId
+    if (pickPublicExit() && store.state.selectedServerId !== beforeId) await moveToSelected()
   }
 })
 

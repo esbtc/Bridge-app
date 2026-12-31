@@ -598,8 +598,12 @@ export function createMockBulldozer(): BulldozerApi {
     },
     selectServer: async (id) => {
       state.settings.autoServer = id === 'auto'
+      state.settings.publicExitMode = id === 'public-exits'
       if (id === 'auto') {
         const best = state.servers.filter((s) => (s.latency ?? -1) >= 0).sort((a, b) => a.latency! - b.latency!)[0]
+        if (best) state.selectedServerId = best.id
+      } else if (id === 'public-exits') {
+        const best = state.servers.find((s) => s.publicConfig)
         if (best) state.selectedServerId = best.id
       } else state.selectedServerId = id
       emitState()

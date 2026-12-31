@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStart: false,
   connectionSounds: true,
   publicExitCountry: '',
+  publicExitMode: false,
   professionalPath: true,
   settingsVersion: 6
 }

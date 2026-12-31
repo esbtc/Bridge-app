@@ -2,13 +2,15 @@
 // A tile on the Free page, its settings in the panel beside the grid; on the Dashboard, the connection panel itself while it is the one chosen.
 import { useState, type ReactNode } from 'react'
 import { ChevronRight, Globe, Monitor, Shuffle, SlidersHorizontal, Unplug } from 'lucide-react'
-import type { AppState, CoreStatus, ServerProfile } from '../../../shared/types'
-import { canNest, fitOther, INNER_KINDS, isOwnKind, OUTER_KINDS, WAY_PRESETS, type Hop, type Relay, type WayKind } from '../../../shared/ways'
+import { PUBLIC_EXITS, type AppState, type CoreStatus, type ServerProfile, type Settings } from '../../../shared/types'
+import { canNest, effectiveThrough, fitOther, INNER_KINDS, isOwnKind, OUTER_KINDS, WAY_PRESETS, type Hop, type Relay, type WayKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { directLabel, ExitNote, hasPlaces, HopPlace, hopName, HopsLabel, InPanel, Path, WayIcon, WayPanel, WayTile, type OpenWay, type PathState, type PathStop } from '@/components/Ways'
+import { PublicDialog } from '@/components/PublicExits'
+import { Emoji } from '@/components/Emoji'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/misc'
 
@@ -45,11 +47,13 @@ function PartSelect(props: {
   first?: ReactNode
   kinds: WayKind[]
   own: ServerProfile[]
+  /** Public exits as its own tunnel, then the individual Public N configs under it. */
+  publics?: ServerProfile[]
   allowed: (h: Hop) => boolean
   disabled?: boolean
   onChange: (value: string) => void
 }) {
-  const { className, value, shown, label, first, kinds, own, allowed, disabled, onChange } = props
+  const { className, value, shown, label, first, kinds, own, publics, allowed, disabled, onChange } = props
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger className={className ?? quiet} aria-label={label}>
@@ -66,6 +70,21 @@ function PartSelect(props: {
               </SelectItem>
             ))}
         </SelectGroup>
+        {publics && (
+          <SelectGroup className="mt-1 border-t pt-1">
+            <SelectItem value="public">
+              <Choice icon={<Emoji name="compass" className="size-4" />}>{t('Public exits')}</Choice>
+            </SelectItem>
+            {publics.map((s) => (
+              <SelectItem key={s.id} value={`server:${s.id}`} disabled={!allowed({ kind: 'server', serverId: s.id })}>
+                <Choice icon={<WayIcon kind="server" small />}>
+                  {s.name}
+                  {s.publicConfig?.exit ? ` · ${countryName(s.publicConfig.exit)}` : ''}
+                </Choice>
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        )}
         {own.length > 0 && (
           <SelectGroup className="mt-1 border-t pt-1">
             {own.map((s) => (
@@ -92,11 +111,15 @@ interface Parts {
 }
 
 /** The server Bulldozer uses, as the two parts of a way. */
-function partsOf(s: ServerProfile, status: CoreStatus): Parts {
+function partsOf(s: ServerProfile, status: CoreStatus, settings: Settings): Parts {
   if (s.way) return { carrier: s.way.relay ?? 'auto', tunnel: s.way.hops[0] ?? { kind: 'warp' } }
   if (s.engine === 'aether' && !s.warp?.peer) return { carrier: status.serverId === s.id && status.warpFirefox === 'all' ? { kind: 'firefox' } : 'none', tunnel: { kind: 'warp' } }
   if (s.firefox) return { carrier: 'none', tunnel: { kind: 'firefox' } }
-  return { carrier: 'none', tunnel: { kind: 'server', serverId: s.id } }
+  // A public config really goes through its relay (free WARP by default): the path must
+  // say so, not "No relay". In Public exits mode the tunnel is the pool itself.
+  const through = effectiveThrough(s, settings.through)
+  const carrier: Carrier = through === '' ? 'none' : through === 'auto' ? 'auto' : through.startsWith('server:') ? { kind: 'server', serverId: through.slice(7) } : { kind: through as WayKind }
+  return { carrier, tunnel: s.publicConfig && settings.publicExitMode ? { kind: 'public' } : { kind: 'server', serverId: s.id } }
 }
 
 /** Only sing-box can run a server inside another tunnel; Hysteria2 and TUIC need UDP, which most outer ones don't carry. */
@@ -113,7 +136,7 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
   const current = servers.find((s) => s.id === (settings.autoServer ? (status.serverId ?? state.selectedServerId) : state.selectedServerId))
   const server = live ? (current ?? chain) : chain
   const way = server?.protocol === 'chain' ? server.way : undefined
-  const saved: Parts | undefined = server && !way ? partsOf(server, status) : way && { carrier: way.hops.length > 1 ? way.hops[0] : (way.relay ?? 'auto'), tunnel: way.hops[way.hops.length - 1] }
+  const saved: Parts | undefined = server && !way ? partsOf(server, status, settings) : way && { carrier: way.hops.length > 1 ? way.hops[0] : (way.relay ?? 'auto'), tunnel: way.hops[way.hops.length - 1] }
   const { carrier, tunnel } = draft ?? saved ?? { carrier: 'auto' as const, tunnel: { kind: 'opera' } as Hop }
   const inUse = !!server && server.id === current?.id && (live || !settings.autoServer) && (!draft || JSON.stringify(draft) === JSON.stringify(saved))
   const path: PathState = inUse && status.serverId === server.id ? (status.state === 'running' ? 'on' : status.state === 'starting' ? 'connecting' : 'idle') : 'idle'
@@ -125,18 +148,40 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
 
   const own = servers.filter((s) => !s.way && !s.firefox && s.engine !== 'aether' && !s.publicConfig)
   const ownInside = own.filter(canBeInside)
+  const publics = servers.filter((s) => s.publicConfig)
+  const [publicDialog, setPublicDialog] = useState(false)
   // Firefox VPN needs a Mozilla account, added on its own card.
   const usable = (h: Hop) => h.kind !== 'firefox' || servers.some((s) => s.firefox)
   // Every way can be picked for either part: when it can't go with the other part, that part changes to one
   // that fits (WARP first), and the same one twice changes places.
-  const setTunnel = (h: Hop) => choose({ carrier: typeof carrier === 'object' ? (fitOther(h, 'inner', carrier, tunnel) ?? carrier) : carrier, tunnel: h })
+  const setTunnel = (h: Hop) => {
+    // No exits held yet: the same find flow as the card, before anything is chosen.
+    if (h.kind === 'public' && !publics.length) return setPublicDialog(true)
+    if (h.kind === 'public') {
+      // The pool's relay is free WARP by default; keep a relay already chosen here.
+      const keep = typeof carrier === 'object' || carrier === 'auto' ? carrier : undefined
+      const through = effectiveThrough({ publicConfig: {} }, settings.through)
+      return choose({ carrier: keep ?? (through === '' ? 'none' : through === 'auto' ? 'auto' : through.startsWith('server:') ? { kind: 'server', serverId: through.slice(7) } : { kind: through as WayKind }), tunnel: h })
+    }
+    choose({ carrier: typeof carrier === 'object' ? (fitOther(h, 'inner', carrier, tunnel) ?? carrier) : carrier, tunnel: h })
+  }
   const setCarrier = (v: string) => {
+    if (tunnel.kind === 'public') return choose({ carrier: v === 'auto' || v === 'none' ? v : hopOf(v), tunnel })
     if (v === 'auto' || v === 'none') return choose({ carrier: v, tunnel })
     const h = hopOf(v)
     choose({ carrier: h, tunnel: fitOther(h, 'outer', tunnel, typeof carrier === 'object' ? carrier : tunnel) ?? tunnel })
   }
 
-  const apply = (p: Parts) => (typeof p.carrier === 'object' ? api.useAdvanced([p.carrier, p.tunnel]) : api.useAdvanced([p.tunnel], p.carrier))
+  const apply = async (p: Parts) => {
+    if (p.tunnel.kind === 'public') {
+      // The relay chosen here is what public exits go through (WARP unless changed).
+      const through = typeof p.carrier === 'object' ? (p.carrier.kind === 'server' ? `server:${p.carrier.serverId}` : p.carrier.kind) : p.carrier
+      if (through !== (settings.through ?? '')) await api.updateSettings({ through })
+      await api.selectServer(PUBLIC_EXITS)
+      return
+    }
+    return typeof p.carrier === 'object' ? api.useAdvanced([p.carrier, p.tunnel]) : api.useAdvanced([p.tunnel], p.carrier)
+  }
   const choose = (p: Parts) => {
     setDraft(p)
     if (live) void run(() => apply(p).finally(() => setDraft((d) => (d === p ? undefined : d))))
@@ -151,13 +196,13 @@ function useAdvanced({ state, status, run, live }: Props & { live?: boolean }) {
     )
   const why = typeof carrier === 'object' ? WAY_PRESETS.find((p) => p.outer === carrier.kind && p.inner === tunnel.kind)?.why : undefined
   // A server of the user's own that can't run inside another tunnel: only the tunnel can be changed.
-  const alone = servers.find((s) => tunnel.kind === 'server' && s.id === tunnel.serverId && !canBeInside(s))
-  return { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone: !!alone, inUse, path, on, outer, exit, ping: on ? status.health?.server : undefined, own, ownInside, usable, use, why }
+  const alone = tunnel.kind === 'public' ? undefined : servers.find((s) => tunnel.kind === 'server' && s.id === tunnel.serverId && !canBeInside(s))
+  return { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone: !!alone, inUse, path, on, outer, exit, ping: on ? status.health?.server : undefined, own, ownInside, publics, publicDialog, setPublicDialog, usable, use, why }
 }
 
 /** The way itself, drawn; pressing a name changes that part of it. */
 function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps['run'] }) {
-  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, path, on, outer, exit, ping, own, ownInside, usable } = a
+  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, path, on, outer, exit, ping, own, ownInside, publics, publicDialog, setPublicDialog, usable } = a
   const auto = carrier === 'auto'
   const connecting = path === 'connecting'
   // Automatic: the relay in use or being tried stands here by its own name.
@@ -205,15 +250,43 @@ function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps
       dashed: !outer
     },
     {
-      icon: <WayIcon kind={tunnel.kind} />,
-      name: <PartSelect value={valueOf(tunnel)} shown={hopName(tunnel, servers)} label={t('Tunnel')} kinds={INNER_KINDS} own={ownInside} allowed={usable} onChange={(v) => setTunnel(hopOf(v))} />,
+      icon: tunnel.kind === 'public' ? <Emoji name="compass" className="size-6" /> : <WayIcon kind={tunnel.kind} />,
+      name: (
+        <PartSelect
+          value={valueOf(tunnel)}
+          shown={tunnel.kind === 'public' ? t('Public exits') : hopName(tunnel, servers)}
+          label={t('Tunnel')}
+          kinds={INNER_KINDS}
+          own={ownInside}
+          publics={publics}
+          allowed={(h) => usable(h) && (h.kind !== 'server' || typeof carrier !== 'object' || canNest(carrier, h))}
+          onChange={(v) => setTunnel(hopOf(v))}
+        />
+      ),
       note: t('Tunnel'),
       depth: 1,
       tunnel: true
     },
     {
       icon: exit ? <RoundFlag code={exit} className="size-5" /> : <Globe className="size-5" />,
-      name: hasPlaces(tunnel.kind) ? (
+      name: tunnel.kind === 'public' ? (
+        <Select value={settings.publicExitCountry || 'any'} onValueChange={(v) => void run(() => api.updateSettings({ publicExitCountry: v === 'any' ? '' : v }))}>
+          <SelectTrigger className={quiet} aria-label={t('Exit country')}>
+            <span className="truncate">{exit && on ? countryName(exit) : settings.publicExitCountry ? countryName(settings.publicExitCountry) : t('Any country')}</span>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="any">{t('Any country')}</SelectItem>
+            {[...new Set(publics.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+              <SelectItem key={code} value={code}>
+                <span className="flex items-center gap-2">
+                  <RoundFlag code={code} className="size-4" />
+                  {countryName(code)}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : hasPlaces(tunnel.kind) ? (
         <HopPlace key={tunnel.kind} className={quiet} shown={exit ? countryName(exit) : undefined} hop={tunnel} onChange={(location) => choose({ carrier, tunnel: { ...tunnel, location: location || undefined } })} />
       ) : exit ? (
         countryName(exit)
@@ -259,7 +332,7 @@ function Drawing({ a, run }: { a: ReturnType<typeof useAdvanced>; run: PageProps
           )
         }}
       />
-
+      <PublicDialog open={publicDialog} onOpenChange={setPublicDialog} run={run} />
     </>
   )
 }
@@ -308,7 +381,7 @@ export function leaveAdvanced(state: AppState): Promise<void> {
     const s = state.servers.find((x) => (tunnel.kind === 'server' ? x.id === tunnel.serverId : x.firefox))
     return s ? api.selectServer(s.id) : Promise.resolve()
   }
-  return isOwnKind(tunnel.kind) ? api.useOwnWay(tunnel.kind) : api.useFreeWay(tunnel.kind, tunnel.location)
+  return tunnel.kind === 'public' ? api.selectServer(PUBLIC_EXITS) : isOwnKind(tunnel.kind) ? api.useOwnWay(tunnel.kind) : api.useFreeWay(tunnel.kind, tunnel.location)
 }
 
 /**
@@ -319,7 +392,7 @@ export function leaveAdvanced(state: AppState): Promise<void> {
 export function AdvancedTile(props: Props & { open: OpenWay }) {
   const shown = props.open.id === 'chain'
   const a = useAdvanced(props)
-  const { servers, carrier, tunnel, choose, setTunnel, setCarrier, alone, inUse, outer, own, ownInside, usable, exit, use } = a
+  const { servers, settings, carrier, tunnel, choose, setTunnel, setCarrier, alone, inUse, outer, own, ownInside, publics, usable, exit, use } = a
   const hops = outer ? [outer, tunnel] : [tunnel]
   const relayShown = outer ? hopName(outer, servers) : carrier === 'auto' ? t('Automatic') : t('No relay')
   const icon = <SlidersHorizontal className="text-brand size-5" />
@@ -355,11 +428,38 @@ export function AdvancedTile(props: Props & { open: OpenWay }) {
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="text-muted-foreground text-xs font-medium">{t('Tunnel')}</div>
-            <PartSelect className={plain} value={valueOf(tunnel)} shown={hopName(tunnel, servers)} label={t('Tunnel')} kinds={INNER_KINDS} own={ownInside} allowed={usable} onChange={(v) => setTunnel(hopOf(v))} />
+            <PartSelect
+              className={plain}
+              value={valueOf(tunnel)}
+              shown={tunnel.kind === 'public' ? t('Public exits') : hopName(tunnel, servers)}
+              label={t('Tunnel')}
+              kinds={INNER_KINDS}
+              own={ownInside}
+              publics={publics}
+              allowed={(h) => usable(h) && (h.kind !== 'server' || typeof carrier !== 'object' || canNest(carrier, h))}
+              onChange={(v) => setTunnel(hopOf(v))}
+            />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
             <div className="text-muted-foreground text-xs font-medium">{t('Leaves from')}</div>
-            {hasPlaces(tunnel.kind) ? (
+            {tunnel.kind === 'public' ? (
+              <Select value={settings.publicExitCountry || 'any'} onValueChange={(v) => void props.run(() => api.updateSettings({ publicExitCountry: v === 'any' ? '' : v }))}>
+                <SelectTrigger className={plain} aria-label={t('Exit country')}>
+                  <span className="truncate">{settings.publicExitCountry ? countryName(settings.publicExitCountry) : t('Any country')}</span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{t('Any country')}</SelectItem>
+                  {[...new Set(publics.map((s) => s.publicConfig?.exit).filter((c): c is string => !!c))].sort().map((code) => (
+                    <SelectItem key={code} value={code}>
+                      <span className="flex items-center gap-2">
+                        <RoundFlag code={code} className="size-4" />
+                        {countryName(code)}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : hasPlaces(tunnel.kind) ? (
               <HopPlace key={tunnel.kind} className={plain} shown={exit ? countryName(exit) : undefined} hop={tunnel} onChange={(location) => choose({ carrier, tunnel: { ...tunnel, location: location || undefined } })} />
             ) : (
               <div className="bg-muted/30 text-muted-foreground flex h-9 items-center rounded-md px-3 text-sm">{exit ? countryName(exit) : t('Where the tunnel leaves')}</div>
