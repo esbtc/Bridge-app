@@ -35,8 +35,11 @@ const GOOGLE_SCRIPT_SHA256 = '8b363a2a2356f92ea3a29359b28685801f3c3f1f92cb5d7ef7
 // Lantern's own client core (github.com/getlantern/radiance, GPL-3.0), built at this commit with
 // Bulldozer's native/lantern/main.go as a local proxy, plus Bulldozer's relay hook (native/lantern/radiance).
 const RADIANCE_COMMIT = '2a209d3'
-// The tags radiance's own Makefile builds lanternd with; novpn is added to them.
-const RADIANCE_TAGS = 'with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme'
+// The tags radiance's own Makefile builds lanternd with; novpn is added to them. badlinkname and
+// tfogo_checklinkname0 are the same link settings the Android build uses for this core
+// (Bridge-Android .github/get-lantern.sh): radiance links sing-box's libbox, which reaches into
+// Go's runtime, and without them the Windows CI build fails in sing-box-minimal's transports.
+const RADIANCE_TAGS = 'with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme,badlinkname,tfogo_checklinkname0'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ownWaysDir = join(root, 'resources', 'ownways')
 const coreDir = join(root, 'resources', 'core')
@@ -390,7 +393,7 @@ function buildLantern() {
   // Bulldozer's one addition inside radiance: dialling Lantern's servers through a relay when asked (--through).
   applyBulldozerUpstream(work)
   console.log('Building bulldozer-lantern.exe')
-  execFileSync(goTool(), ['build', '-tags', `novpn,${RADIANCE_TAGS}`, '-trimpath', '-buildvcs=false', '-ldflags', '-s -w -buildid=', '-o', join(lanternDir, 'bulldozer-lantern.exe'), './cmd/bulldozer-lantern'], {
+  execFileSync(goTool(), ['build', '-tags', `novpn,${RADIANCE_TAGS}`, '-trimpath', '-buildvcs=false', '-ldflags', '-checklinkname=0 -s -w -buildid=', '-o', join(lanternDir, 'bulldozer-lantern.exe'), './cmd/bulldozer-lantern'], {
     cwd: work,
     env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
     stdio: 'inherit'
