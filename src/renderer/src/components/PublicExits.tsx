@@ -2,23 +2,23 @@
 // Dashboard with the route and a country choice, and the one-time dialog that explains them
 // before Bulldozer goes looking. The Free page keeps the full list; this card is the short way in.
 import { useState } from 'react'
-import { ArrowRight, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
+import { ArrowRight, LoaderCircle, RefreshCw, Shuffle, TriangleAlert, Unplug } from 'lucide-react'
 import { PUBLIC_EXITS, type AppState, type CoreStatus, type ServerProfile } from '../../../shared/types'
 import { rankedPublicExits } from '../../../shared/publicscore'
-import { effectiveThrough, WAY_NAMES, type FreeKind } from '../../../shared/ways'
+import { effectiveThrough, THROUGH_KINDS, WAY_NAMES, type FreeKind, type WayKind } from '../../../shared/ways'
 import { api, type PageProps } from '../App'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
 import { countryName, RoundFlag } from '@/components/common'
 import { Emoji } from '@/components/Emoji'
-import { WayRow, type OpenWay } from '@/components/Ways'
+import { relayConfigs, WayIcon, WayRow, type OpenWay } from '@/components/Ways'
 import { importMessage } from '@/pages/Servers'
 import { Alert, AlertDescription } from '@/components/ui/misc'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 export const PUBLIC_WARNING =
   'Nobody knows who runs these servers. They can see your IP address and which sites you open, and any of them could be run by someone watching its users. Use them to get online and for ordinary browsing, not for logins, banking or anything sensitive.'
@@ -97,13 +97,21 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
   const next = current && ranked.length > 1 ? ranked[(currentAt + 1) % ranked.length] : undefined
 
   // The relay the best exit would really use: free WARP by default, or the user's own choice.
+  // It is a choice here too, not locked to WARP: the dropdown writes the same
+  // Settings.through the Connection path writes, so the two stay in sync, and changing it
+  // while connected through a public exit reconnects through the new relay (main process).
   const relay = effectiveThrough(best ?? { publicConfig: {} }, state.settings.through)
-  const relayName =
-    relay === '' ? t('Straight (no free way)')
-    : relay === 'auto' ? t('Auto connection')
-    : relay === 'warp' ? t('Free WARP')
-    : relay.startsWith('server:') ? (state.servers.find((s) => s.id === relay.slice(7))?.name ?? t('Your server'))
-    : t(WAY_NAMES[relay as FreeKind | 'firefox'] ?? relay)
+  const relayValue = relay === '' ? 'none' : relay
+  const ownRelays = relayConfigs(state.servers).filter((s) => s.id !== best?.id && s.id !== current?.id)
+  const hasFirefox = state.servers.some((s) => s.firefox)
+  const setRelay = (v: string) =>
+    run(async () => {
+      // A relay chosen for this one exit alone would keep winning over the setting:
+      // choosing here lets it go, so the choice made here is the one that applies.
+      const holder = current ?? best
+      if (holder?.through !== undefined) await api.setServerThrough(holder.id, undefined)
+      await api.updateSettings({ through: v })
+    })
 
   const connect = () =>
     best &&
@@ -125,14 +133,14 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
       setMovedTo(next.publicConfig?.exit ? countryName(next.publicConfig.exit) : next.name)
     })
 
-  return { dialogOpen, setDialogOpen, movedTo, sub, exits, searching, chosen, countries, best, busy, connectedHere, responding, current, next, relayName, connect, nextExit, pinnedLinks }
+  return { dialogOpen, setDialogOpen, movedTo, sub, exits, searching, chosen, countries, best, busy, connectedHere, responding, current, next, relayValue, ownRelays, hasFirefox, setRelay, connect, nextExit, pinnedLinks }
 }
 
 type PublicExits = ReturnType<typeof usePublicExits>
 
 /** The route, the best exit and the buttons: shared by the Dashboard card and the Free page tile. */
 function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) {
-  const { dialogOpen, setDialogOpen, movedTo, sub, searching, chosen, countries, best, busy, connectedHere, current, next, relayName, connect, nextExit, pinnedLinks } = x
+  const { dialogOpen, setDialogOpen, movedTo, sub, searching, chosen, countries, best, busy, connectedHere, current, next, relayValue, ownRelays, hasFirefox, setRelay, connect, nextExit, pinnedLinks } = x
   return (
     <div className="flex flex-col gap-3">
 
@@ -143,10 +151,49 @@ function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) 
             {t('You')}
           </span>
           <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
-          <span className="flex items-center gap-1.5">
-            <span className="bg-destructive/80 inline-block size-2.5 rounded-full" />
-            {relayName}
-          </span>
+          <Select value={relayValue} onValueChange={setRelay}>
+            <SelectTrigger className="h-8 w-auto min-w-36" aria-label={t('Relay')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="auto">
+                  <span className="flex items-center gap-2">
+                    <Shuffle className="text-brand size-4" />
+                    {t('Automatic')}
+                  </span>
+                </SelectItem>
+                <SelectItem value="none">
+                  <span className="flex items-center gap-2">
+                    <Unplug className="size-4" />
+                    {t('No relay')}
+                  </span>
+                </SelectItem>
+              </SelectGroup>
+              <SelectGroup className="mt-1 border-t pt-1">
+                {THROUGH_KINDS.map((k) => (
+                  <SelectItem key={k} value={k} disabled={k === 'firefox' && !hasFirefox && relayValue !== 'firefox'}>
+                    <span className="flex items-center gap-2">
+                      <WayIcon kind={k as WayKind} small />
+                      {k === 'warp' ? t('Free WARP') : t(WAY_NAMES[k as FreeKind | 'firefox'])}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+              {ownRelays.length > 0 && (
+                <SelectGroup className="mt-1 border-t pt-1">
+                  {ownRelays.map((s) => (
+                    <SelectItem key={s.id} value={`server:${s.id}`}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <WayIcon kind="server" small />
+                        <span className="truncate">{s.name}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+            </SelectContent>
+          </Select>
           <ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
           <span className="flex items-center gap-1.5">
             <Emoji name="compass" className="size-5" />

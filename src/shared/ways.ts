@@ -224,7 +224,7 @@ export function effectiveThrough(
   const own =
     server.through !== undefined && isConfigThrough(server.through) && server.through !== `server:${server.id}` ? server.through : undefined
   if (own !== undefined) return own === 'none' ? '' : own
-  if (settingsThrough && isThrough(settingsThrough)) return settingsThrough === 'none' ? '' : settingsThrough
+  if (settingsThrough && isConfigThrough(settingsThrough)) return settingsThrough === 'none' ? '' : settingsThrough
   return server.publicConfig ? 'warp' : ''
 }
 

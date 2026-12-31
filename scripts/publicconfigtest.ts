@@ -37,6 +37,7 @@ function offline() {
   check(effectiveThrough({ ...pub, through: '' }, '') === '', 'public exit, its own Straight chosen: straight')
   check(effectiveThrough({ ...pub, through: 'auto' }, 'none') === 'auto', "public exit, its own relay beats the global choice")
   check(effectiveThrough({ ...pub, through: 'server:o1' }, '') === 'server:o1', 'public exit through another config, as chosen')
+  check(effectiveThrough(pub, 'server:o1') === 'server:o1', 'public exit, own server chosen as the relay setting: that server')
   console.log('Public poolExits mode picks the best exit')
   const poolExits = [
     { id: 'de-fast-dirty', link: 'l1', latency: 100, publicConfig: { exit: 'DE', ipScore: 40, downMbps: 30 } },

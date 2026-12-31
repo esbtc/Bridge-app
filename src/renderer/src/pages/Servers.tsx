@@ -113,7 +113,7 @@ export function Servers({ state, status, run }: PageProps) {
       <div className="flex min-w-0 flex-col gap-4">
         <div className="grid items-stretch gap-4 @min-[52rem]:grid-cols-2">
           <AutoCard on={state.settings.autoServer} count={own.length} run={run} />
-          <ThroughCard through={through} firefox={!!firefox} status={status} run={run} />
+          <ThroughCard through={through} firefox={!!firefox} servers={state.servers} status={status} run={run} />
         </div>
 
         {!ownSubs.length && !manual.length && (
@@ -204,7 +204,7 @@ const THROUGH_HINT =
 const STRAIGHT = 'straight'
 
 /** Settings.through: what the user's own configs (and public configs) go through. Firefox VPN only for someone signed in to it. */
-function ThroughCard({ through, firefox, status, run }: { through: string; firefox: boolean; status: CoreStatus; run: PageProps['run'] }) {
+function ThroughCard({ through, firefox, servers, status, run }: { through: string; firefox: boolean; servers: ServerProfile[]; status: CoreStatus; run: PageProps['run'] }) {
   const [signedIn, setSignedIn] = useState(false)
   useEffect(() => {
     if (!firefox) return setSignedIn(false)
@@ -247,6 +247,14 @@ function ThroughCard({ through, firefox, status, run }: { through: string; firef
                 <span className="flex items-center gap-2">
                   <WayIcon kind={k} small />
                   {name(k)}
+                </span>
+              </SelectItem>
+            ))}
+            {relayConfigs(servers).map((x) => (
+              <SelectItem key={x.id} value={`server:${x.id}`}>
+                <span className="flex min-w-0 items-center gap-2">
+                  <WayIcon kind="server" small />
+                  <span className="truncate">{x.name}</span>
                 </span>
               </SelectItem>
             ))}
