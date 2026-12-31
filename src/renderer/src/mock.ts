@@ -165,6 +165,10 @@ export function createMockBulldozer(): BulldozerApi {
     getLogs: async () => logs,
     importText: async () => ({ added: 0, errors: ['Mock backend cannot import'] }),
     importClipboard: async () => ({ added: 0, errors: ['Mock backend cannot import'] }),
+    importAmnezia: async () => ({ added: 0, errors: ['Mock backend cannot import'] }),
+    importAmneziaFile: async () => ({ added: 0, errors: ['Mock backend cannot import'] }),
+    answerAmneziaCaptcha: async () => ({ added: 0, errors: ['Mock backend cannot import'] }),
+    cancelAmneziaCaptcha: async () => undefined,
     removeServer: async (id) => {
       state.servers = state.servers.filter((s) => s.id !== id)
       emitState()

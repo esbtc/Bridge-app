@@ -28,6 +28,7 @@ import { isFirefox, newFirefoxServer } from './firefox'
 import { isAutoFree, isEmergency, isWay, newAutoFreeServer, newWayServer } from './ways'
 import { dnsServerScript } from './ownways'
 import { showProtonCheck } from './protoncheck'
+import { AmneziaUnreachable, checkConf, confSummary, confToLink, isAmnezia, isConf, isVpnKey, registerVpnKey, selfHostedLinks, type AmneziaCaptcha } from './amnezia'
 import { canNest, cleanRelay, relayHop, FREE_KINDS, hopsKey, INNER_KINDS, isConfigThrough, isThrough, OWN_KINDS, waysToTest, wayTitle, type FreeKind, type Hop, type OwnKind, type Relay } from '../shared/ways'
 import { normalizeSite } from '../shared/sites'
 import { AUTO_SERVER, PSIPHON_REGIONS, usesTun } from '../shared/types'
@@ -59,6 +60,7 @@ const freeHelper = join(resourcesDir, 'free', 'bulldozer-free.exe')
 const torExe = join(resourcesDir, 'tor', 'tor.exe')
 const lanternExe = join(resourcesDir, 'lantern', 'bulldozer-lantern.exe')
 const protonExe = join(resourcesDir, 'proton', 'bulldozer-proton.exe')
+const awgExe = join(resourcesDir, 'awg', 'bulldozer-awg.exe')
 const core = new Core({
   singBox: join(resourcesDir, 'core', 'sing-box.exe'),
   xray: join(resourcesDir, 'xray', 'xray.exe'),
@@ -72,6 +74,7 @@ const core = new Core({
   tor: torExe,
   lantern: lanternExe,
   proton: protonExe,
+  awg: awgExe,
   rulesDir: join(resourcesDir, 'rules'),
   dataDir: join(dataDir, 'core')
 })
@@ -388,7 +391,8 @@ function addLinks(links: string[]): ImportResult {
     if (!s.selectedServerId && s.servers.length) s.selectedServerId = s.servers[0].id
   })
   pushState()
-  return importResult(servers.length, skipped)
+  const summary = servers.filter(isAmnezia).map((s) => confSummary(s.amnezia!.conf))
+  return { ...importResult(servers.length, skipped), ...(summary.length ? { summary } : {}) }
 }
 
 /**
@@ -774,7 +778,7 @@ core.emergencyServers = () => {
   return [...own.slice(0, 3), ...byPublicScore(publicServers().filter((s) => publicScore(s) > 0)).slice(0, 2)]
 }
 core.hasFirefox = () => store.state.servers.some(isFirefox)
-core.warpHelper = () => lowestLatency(ownServers()) ?? ownServers().find((s) => !isBuiltIn(s))
+core.warpHelper = () => lowestLatency(ownServers().filter((s) => !isAmnezia(s))) ?? ownServers().find((s) => !isBuiltIn(s) && !isAmnezia(s))
 core.findServer = (id) => store.state.servers.find((s) => s.id === id)
 // "Auto connection" and the way the user's configs go through open each free way with its own location and relay.
 core.savedWay = (kind) => {
@@ -1065,8 +1069,26 @@ handle('getState', () => store.state)
 handle('getStatus', () => core.status)
 handle('getLogs', () => core.logs)
 
+
+/** True when the key carries its servers (or is refused offline); false only for Free/Premium. */
+function selfHostedLinksSafe(keyLine: string): boolean {
+  try {
+    return selfHostedLinks(keyLine) !== undefined
+  } catch {
+    return true
+  }
+}
+
 /** Share links are added as they are; an https:// address among them is a subscription or a panel. */
 async function importLinks(text: string): Promise<ImportResult> {
+  // A Free/Premium vpn:// key needs Amnezia's API (and maybe a captcha): it goes its own way.
+  const keyLine = text.split(/\r?\n/).map((l) => l.trim()).find((l) => isVpnKey(l))
+  if (keyLine && !selfHostedLinksSafe(keyLine)) {
+    const rest = text.split(/\r?\n/).filter((l) => l.trim() !== keyLine).join('\n')
+    const result = rest.trim() ? await importLinks(rest) : { added: 0, errors: [] }
+    const asked = await importAmnezia(keyLine)
+    return { added: result.added + asked.added, errors: [...result.errors, ...asked.errors], summary: asked.summary, amneziaCaptcha: asked.amneziaCaptcha }
+  }
   const links = extractLinks(text)
   const isUrl = (l: string) => /^https?:\/\//i.test(l)
   const result = addLinks(links.filter((l) => !isUrl(l)))
@@ -1087,6 +1109,88 @@ async function addSubscription(name: string, url: string): Promise<ImportResult>
   return refreshSubscription(id)
 }
 
+/**
+ * AmneziaVPN keys and AmneziaWG / WireGuard configs. A .conf and a self-hosted vpn:// key
+ * become servers at once, offline. A Free/Premium key asks Amnezia's API through the
+ * helper: straight first, and when nothing of Amnezia's answered, through the VPN (when
+ * connected) or a temporary WARP tunnel. A captcha comes back to the UI; the key and the
+ * generated private key stay in memory here, never stored or logged.
+ */
+const pendingCaptchas = new Map<string, { keyText: string; captcha: AmneziaCaptcha }>()
+
+function amneziaInstallationId(): string {
+  let id = store.state.settings.amneziaInstallationId
+  if (!id) {
+    id = randomUUID()
+    store.update((s) => (s.settings.amneziaInstallationId = id))
+  }
+  return id
+}
+
+async function askAmneziaApi(keyText: string, captcha?: { id: string; privateKey: string; solution: string }): Promise<ImportResult> {
+  const log = (text: string, level?: 'info' | 'warn' | 'error') => core.log(text, level)
+  const ask = (viaPort?: number) => registerVpnKey(awgExe, keyText, { uuid: amneziaInstallationId(), viaPort, captcha, log })
+  let outcome
+  try {
+    outcome = await ask()
+  } catch (e) {
+    if (!(e instanceof AmneziaUnreachable)) throw e
+    core.log("AmneziaVPN key: Amnezia's API isn't reachable straight; trying another way")
+    const port = core.vpnPort
+    if (port) outcome = await ask(port)
+    else if (core.status.state === 'stopped') outcome = await core.withWarpProxy((warp) => ask(warp))
+    else throw e
+  }
+  if ('captcha' in outcome) {
+    pendingCaptchas.set(outcome.captcha.id, { keyText, captcha: outcome.captcha })
+    const { id, image, hint, message } = outcome.captcha
+    return { added: 0, errors: [], amneziaCaptcha: { id, image, hint, message } }
+  }
+  return withAutoPing(addLinks(outcome.links), 'new servers')
+}
+
+async function importAmnezia(text: string, name?: string): Promise<ImportResult> {
+  const trimmed = text.trim()
+  if (!trimmed) throw new Error('Paste a vpn:// key or the .conf text first')
+  if (isConf(trimmed)) {
+    checkConf(trimmed) // refused with its reason, before anything is stored
+    return withAutoPing(addLinks([confToLink(trimmed, name)]), 'new servers')
+  }
+  // The first vpn:// line, as on Android; other share links in the same paste still count.
+  const keyLine = trimmed.split(/\r?\n/).map((l) => l.trim()).find((l) => isVpnKey(l))
+  if (keyLine) {
+    const links = selfHostedLinks(keyLine)
+    if (links) return withAutoPing(addLinks(links), 'new servers')
+    core.log('Getting the servers of the AmneziaVPN key…')
+    return askAmneziaApi(keyLine)
+  }
+  if (/^awg:\/\//i.test(trimmed)) return withAutoPing(addLinks([trimmed.split(/\s+/)[0]]), 'new servers')
+  throw new Error("That doesn't look like a vpn:// key or an AmneziaWG / WireGuard .conf")
+}
+
+handle('importAmnezia', (text: string, name?: string) => importAmnezia(String(text ?? ''), name ? String(name) : undefined))
+handle('importAmneziaFile', async () => {
+  const fa = store.state.settings.language === 'fa'
+  const r = await dialog.showOpenDialog(win!, {
+    title: fa ? 'فایل کانفیگ AmneziaWG یا WireGuard' : 'An AmneziaWG or WireGuard .conf file',
+    properties: ['openFile'],
+    filters: [{ name: 'WireGuard config', extensions: ['conf', 'txt'] }, { name: 'All files', extensions: ['*'] }]
+  })
+  if (r.canceled || !r.filePaths[0]) return { added: 0, errors: [] }
+  const file = r.filePaths[0]
+  if (statSync(file).size > 256 * 1024) throw new Error('This config is too large')
+  const name = file.split(/[\\/]/).pop()?.replace(/\.conf$/i, '')
+  return importAmnezia(readFileSync(file, 'utf8'), name)
+})
+handle('answerAmneziaCaptcha', async (id: string, solution: string) => {
+  const pending = pendingCaptchas.get(String(id))
+  if (!pending) throw new Error('That captcha is no longer waiting; add the key again')
+  pendingCaptchas.delete(String(id))
+  return askAmneziaApi(pending.keyText, { id: pending.captcha.id, privateKey: pending.captcha.privateKey, solution: String(solution ?? '') })
+})
+handle('cancelAmneziaCaptcha', (id: string) => {
+  pendingCaptchas.delete(String(id))
+})
 handle('importText', (text: string) => importLinks(text))
 handle('importClipboard', () => importLinks(clipboard.readText()))
 function removeServer(id: string): void {
@@ -1120,6 +1224,7 @@ handle('setServerEngine', async (id: string, engine: Engine) => {
   const server = store.state.servers.find((s) => s.id === id)
   if (!server) throw new Error('Server not found')
   if (isWarp(server) || engine === 'aether') throw new Error('Only the free WARP server runs on the WARP core')
+  if (isAmnezia(server) || engine === 'amnezia') throw new Error('AmneziaWG and WireGuard configs run on the AmneziaWG core')
   if (engine === 'xray' && !server.xray) throw new Error('Xray cannot run this server')
   if (engine === 'sing-box' && server.xrayOnly) throw new Error('sing-box cannot run this server')
   store.update(() => {
@@ -1614,7 +1719,7 @@ app.whenReady().then(async () => {
   // If a previous run crashed while connected, undo what it left behind: its engines (a sing-box
   // left in a TUN mode would keep slowing every app), the system proxy setting, and fake IPs in
   // Windows' DNS cache.
-  const engines = [join(resourcesDir, 'core', 'sing-box.exe'), join(resourcesDir, 'xray', 'xray.exe'), join(resourcesDir, 'aether', 'aether.exe'), join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'), perAppHelper, helloHelper, freeHelper, torExe, lanternExe, join(resourcesDir, 'tor', 'lyrebird.exe'), join(resourcesDir, 'ownways', 'masterdnsvpn.exe'), join(resourcesDir, 'ownways', 'mhrv-rs.exe')]
+  const engines = [join(resourcesDir, 'core', 'sing-box.exe'), join(resourcesDir, 'xray', 'xray.exe'), join(resourcesDir, 'aether', 'aether.exe'), join(resourcesDir, 'aether', 'pt', 'psiphon-tunnel-core.exe'), perAppHelper, helloHelper, freeHelper, torExe, lanternExe, join(resourcesDir, 'tor', 'lyrebird.exe'), join(resourcesDir, 'ownways', 'masterdnsvpn.exe'), join(resourcesDir, 'ownways', 'mhrv-rs.exe'), join(resourcesDir, 'fox', 'bulldozer-fox.exe'), protonExe, awgExe]
   // The rest of the cleanup goes on beside it and while the window opens, which no longer waits for it;
   // connecting waits for it (see connect), since it could undo the proxy setting or DNS rule a new connection makes.
   startupCleanup = (async () => {

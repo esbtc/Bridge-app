@@ -1120,6 +1120,29 @@ export const fa: Record<string, string> = {
   "That relay can't carry this way": 'این رله نمی‌تواند این راه را ببرد',
   "That config can't carry this one": 'آن کانفیگ نمی‌تواند این یکی را ببرد',
 
+  // AmneziaWG / AmneziaVPN keys
+  'Add an AmneziaVPN key or config…': 'افزودن کلید یا کانفیگ AmneziaVPN…',
+  'Add an AmneziaVPN key or config': 'افزودن کلید یا کانفیگ AmneziaVPN',
+  'Paste a vpn:// key or the .conf text, or pick the .conf file. A Free or Premium key asks Amnezia for its config, which can take a minute.':
+    'کلید vpn:// یا متن .conf را جای‌گذاری کنید، یا فایل .conf را انتخاب کنید. کلید Free یا Premium از Amnezia کانفیگ می‌گیرد و ممکن است یک دقیقه طول بکشد.',
+  'The config is kept with your other servers, encrypted on this PC. Copying its link or exporting a kit for yourself shares its private key, so treat the link like a password.':
+    'کانفیگ کنار بقیه‌ی سرورها و رمزگذاری‌شده روی این کامپیوتر نگه داشته می‌شود. کپی‌کردن لینکش یا خروجی‌گرفتن بسته برای خودتان کلید خصوصی‌اش را هم می‌دهد، پس با لینک مثل رمز رفتار کنید.',
+  'Pick .conf file…': 'انتخاب فایل .conf…',
+  "Amnezia's check": 'بررسی Amnezia',
+  'Amnezia asks for the digits in this picture before it makes a config for this key.':
+    'Amnezia پیش از ساختن کانفیگ برای این کلید، عددهای این تصویر را می‌خواهد.',
+  'Hint: {hint}': 'راهنما: {hint}',
+  'Digits from the picture': 'عددهای تصویر',
+  'Sending…': 'در حال ارسال…',
+  Send: 'ارسال',
+  'Runs on the AmneziaWG core; copying its link shares its private key': 'روی هسته‌ی AmneziaWG اجرا می‌شود؛ کپی‌کردن لینکش کلید خصوصی‌اش را هم می‌دهد',
+  'AmneziaWG needs a relay that carries UDP; Bulldozer says so instead of connecting when the relay cannot.':
+    'AmneziaWG رله‌ای می‌خواهد که UDP را ببرد؛ اگر رله نتواند، Bulldozer به‌جای وصل‌شدن همین را می‌گوید.',
+  'Have a subscription link, a vless, vmess, trojan, ss or hysteria2 link, or an AmneziaVPN key? Add it here.':
+    'لینک اشتراک، لینک vless یا vmess یا trojan یا ss یا hysteria2، یا کلید AmneziaVPN دارید؟ همین‌جا اضافه کنید.',
+  'One share link per line, a base64 subscription body, or an AmneziaWG / WireGuard .conf.':
+    'هر خط یک لینک اشتراک، متن base64 اشتراک، یا فایل .conf از AmneziaWG یا WireGuard.',
+
   // Time
   '{time} ago': '{time} پیش'
 }

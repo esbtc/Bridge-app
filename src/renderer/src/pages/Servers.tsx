@@ -26,13 +26,24 @@ import { Emoji } from '@/components/Emoji'
 const DAY = 86400_000
 
 export function importMessage(r: ImportResult): string {
-  return r.errors.length ? t('{added} added · {skipped} not supported', { added: r.added, skipped: r.errors.length }) : t(r.added === 1 ? '{n} server added' : '{n} servers added', { n: r.added })
+  const base = r.errors.length ? t('{added} added · {skipped} not supported', { added: r.added, skipped: r.errors.length }) : t(r.added === 1 ? '{n} server added' : '{n} servers added', { n: r.added })
+  // What an AmneziaWG / WireGuard config will use, shown as it is added (kind, server, routes).
+  return r.summary?.length ? `${base} — ${r.summary.join(' · ')}` : base
 }
 
 /** The user's own configs and subscriptions. The free ways, and the public configs, are on the Free page. */
 export function Servers({ state, status, run }: PageProps) {
   const [testing, setTesting] = useState<string>()
   const [pasteOpen, setPasteOpen] = useState(false)
+  const [amneziaOpen, setAmneziaOpen] = useState(false)
+  const [captcha, setCaptcha] = useState<ImportResult['amneziaCaptcha']>()
+  // An import that ends in Amnezia's captcha opens its dialog instead of a toast.
+  const importRun = async (fn: () => Promise<ImportResult>) => {
+    let result: ImportResult | undefined
+    await run(async () => (result = await fn()), (r) => (r.amneziaCaptcha ? t("Amnezia's check") : importMessage(r)))
+    if (result?.amneziaCaptcha) setCaptcha(result.amneziaCaptcha)
+    return result
+  }
   const [subOpen, setSubOpen] = useState(false)
   const [manualFolded, foldManual] = useFolded('manual')
 
@@ -78,13 +89,17 @@ export function Servers({ state, status, run }: PageProps) {
                   <Link2 />
                   {t('Subscription link…')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => run(() => api.importClipboard(), importMessage)}>
+                <DropdownMenuItem onClick={() => importRun(() => api.importClipboard())}>
                   <ClipboardPaste />
                   {t('Links from clipboard')}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setPasteOpen(true)}>
                   <FileText />
                   {t('Paste links…')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setAmneziaOpen(true)}>
+                  <FileText />
+                  {t('Add an AmneziaVPN key or config…')}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -103,9 +118,9 @@ export function Servers({ state, status, run }: PageProps) {
         {!ownSubs.length && !manual.length && (
           <Card className="border-dashed shadow-none">
             <CardContent className="flex flex-wrap items-center justify-between gap-4">
-              <p className="text-muted-foreground max-w-[55ch] text-sm">{t('Have a subscription link, or a vless, vmess, trojan, ss or hysteria2 link? Add it here.')}</p>
+              <p className="text-muted-foreground max-w-[55ch] text-sm">{t('Have a subscription link, a vless, vmess, trojan, ss or hysteria2 link, or an AmneziaVPN key? Add it here.')}</p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => run(() => api.importClipboard(), importMessage)}>
+                <Button variant="outline" onClick={() => importRun(() => api.importClipboard())}>
                   <ClipboardPaste />
                   {t('Import from clipboard')}
                 </Button>
@@ -145,8 +160,10 @@ export function Servers({ state, status, run }: PageProps) {
       </div>
       </ConfigDetails.Provider>
 
-      <PasteDialog open={pasteOpen} onOpenChange={setPasteOpen} run={run} />
+      <PasteDialog open={pasteOpen} onOpenChange={setPasteOpen} run={run} onImport={importRun} />
       <SubscriptionDialog open={subOpen} onOpenChange={setSubOpen} run={run} />
+      <AmneziaDialog open={amneziaOpen} onOpenChange={setAmneziaOpen} onImport={importRun} />
+      <AmneziaCaptchaDialog captcha={captcha} onClose={() => setCaptcha(undefined)} onImport={importRun} />
     </>
   )
 }
@@ -391,7 +408,7 @@ function Tile({ label, className, children }: { label: string; className?: strin
  * its own relay (ServerProfile.through) over "Your configs go through".
  */
 export function ServerRow({ server: s, servers, through, selected, pinging, run }: { server: ServerProfile; servers?: ServerProfile[]; through?: string; selected: boolean; pinging?: boolean; run: PageProps['run'] }) {
-  const engine = s.engine === 'xray' ? 'xray' : 'sing-box'
+  const engine = s.engine === 'xray' ? 'xray' : s.engine === 'amnezia' ? 'amnezia' : 'sing-box'
   const canSwitch = !!s.xray && !s.xrayOnly
   const details = useContext(ConfigDetails)
   const shown = !!details && details.id === s.id
@@ -457,14 +474,22 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
           <TooltipContent>{t(own ? 'Goes through {name} (its own relay)' : 'Goes through {name}', { name: throughName(via, servers) })}</TooltipContent>
         </Tooltip>
       )}
-      <Badge variant="outline" className="uppercase">
-        {s.protocol}
+      <Badge variant="outline" className={s.protocol === 'amneziawg' || s.protocol === 'wireguard' ? undefined : 'uppercase'}>
+        {s.protocol === 'amneziawg' ? 'AmneziaWG' : s.protocol === 'wireguard' ? 'WireGuard' : s.protocol}
       </Badge>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge variant={engine === 'xray' ? 'warning' : 'secondary'}>{engine === 'xray' ? t('Xray') : 'sing-box'}</Badge>
+          <Badge variant={engine === 'xray' ? 'warning' : 'secondary'}>{engine === 'xray' ? t('Xray') : engine === 'amnezia' ? 'AmneziaWG' : 'sing-box'}</Badge>
         </TooltipTrigger>
-        <TooltipContent>{s.xrayOnly ? t('Only the Xray core supports this config') : canSwitch ? t('Both cores can run this; switch in the menu') : t('Runs on sing-box')}</TooltipContent>
+        <TooltipContent>
+          {s.xrayOnly
+            ? t('Only the Xray core supports this config')
+            : engine === 'amnezia'
+              ? t('Runs on the AmneziaWG core; copying its link shares its private key')
+              : canSwitch
+                ? t('Both cores can run this; switch in the menu')
+                : t('Runs on sing-box')}
+        </TooltipContent>
       </Tooltip>
       <LatencyPill ms={s.latency} pinging={pinging} className="w-16 justify-center" />
       {details && (
@@ -543,7 +568,7 @@ const ConfigDetails = createContext<{ id?: string; show: (id: string) => void; t
  * says, or a relay of its own (straight, Auto connection, a free way, or another of the user's configs).
  */
 function ConfigPanel({ server: s, servers, through, selected, run }: { server: ServerProfile; servers: ServerProfile[]; through: string; selected: boolean; run: PageProps['run'] }) {
-  const engine = s.engine === 'xray' ? 'xray' : 'sing-box'
+  const engine = s.engine === 'xray' ? 'xray' : s.engine === 'amnezia' ? 'amnezia' : 'sing-box'
   const [signedIn, setSignedIn] = useState(false)
   const firefox = servers.some((x) => x.firefox)
   useEffect(() => {
@@ -571,8 +596,8 @@ function ConfigPanel({ server: s, servers, through, selected, run }: { server: S
     { icon: <Globe className="size-5" />, name: t('Sites'), note: t('Exit location') }
   ]
   const facts: [string, ReactNode][] = [
-    [t('Protocol'), <span className="uppercase">{s.protocol}</span>],
-    [t('Core'), engine === 'xray' ? 'Xray' : 'sing-box'],
+    [t('Protocol'), s.protocol === 'amneziawg' ? 'AmneziaWG' : s.protocol === 'wireguard' ? 'WireGuard' : <span className="uppercase">{s.protocol}</span>],
+    [t('Core'), engine === 'xray' ? 'Xray' : engine === 'amnezia' ? 'AmneziaWG' : 'sing-box'],
     [t('Ping'), <LatencyPill ms={s.latency} />],
     [t('Address'), <bdi dir="ltr" className="truncate font-mono text-xs">{`${s.server}:${s.port}`}</bdi>]
   ]
@@ -597,7 +622,10 @@ function ConfigPanel({ server: s, servers, through, selected, run }: { server: S
             <div className="flex flex-col gap-2">
               <div className="min-w-0">
                 <div className="text-sm font-medium">{t('Relay')}</div>
-                <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">{t('This config connects inside the relay, so your server is reached even where it is filtered. Sites see your server’s address. Most free ways carry TCP only.')}</p>
+                <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
+                {t('This config connects inside the relay, so your server is reached even where it is filtered. Sites see your server’s address. Most free ways carry TCP only.')}
+                {engine === 'amnezia' && ' ' + t('AmneziaWG needs a relay that carries UDP; Bulldozer says so instead of connecting when the relay cannot.')}
+              </p>
               </div>
               <Select value={value} onValueChange={(v) => run(() => api.setServerThrough(s.id, v === FOLLOW ? undefined : v === STRAIGHT ? '' : v))}>
                 <SelectTrigger className="w-full overflow-hidden *:data-[slot=select-value]:min-w-0" aria-label={t('Relay')}>
@@ -671,14 +699,14 @@ function ConfigPanel({ server: s, servers, through, selected, run }: { server: S
   )
 }
 
-function PasteDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange: (v: boolean) => void; run: PageProps['run'] }) {
+function PasteDialog({ open, onOpenChange, run, onImport }: { open: boolean; onOpenChange: (v: boolean) => void; run: PageProps['run']; onImport: (fn: () => Promise<ImportResult>) => Promise<ImportResult | undefined> }) {
   const [text, setText] = useState('')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('Paste links')}</DialogTitle>
-          <DialogDescription>{t('One share link per line, or a base64 subscription body.')}</DialogDescription>
+          <DialogDescription>{t('One share link per line, a base64 subscription body, or an AmneziaWG / WireGuard .conf.')}</DialogDescription>
         </DialogHeader>
         <Textarea rows={7} className="font-mono text-xs" placeholder={'vless://…\nvmess://…\ntrojan://…'} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
         <DialogFooter>
@@ -687,16 +715,13 @@ function PasteDialog({ open, onOpenChange, run }: { open: boolean; onOpenChange:
           </Button>
           <Button
             disabled={!text.trim()}
-            onClick={() =>
-              run(
-                () => api.importText(text),
-                (r) => {
-                  setText('')
-                  onOpenChange(false)
-                  return importMessage(r)
-                }
-              )
-            }
+            onClick={async () => {
+              const r = await onImport(() => api.importText(text))
+              if (r && !r.amneziaCaptcha) {
+                setText('')
+                onOpenChange(false)
+              } else if (r?.amneziaCaptcha) onOpenChange(false)
+            }}
           >
             {t('Import')}
           </Button>
@@ -751,6 +776,122 @@ function SubscriptionDialog({ open, onOpenChange, run }: { open: boolean; onOpen
             }}
           >
             {busy ? t('Adding…') : t('Add')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AmneziaDialog({
+  open,
+  onOpenChange,
+  onImport
+}: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  onImport: (fn: () => Promise<ImportResult>) => Promise<ImportResult | undefined>
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const go = async (fn: () => Promise<ImportResult>) => {
+    setBusy(true)
+    const r = await onImport(fn)
+    setBusy(false)
+    if (r && !r.amneziaCaptcha && r.added) {
+      setText('')
+      onOpenChange(false)
+    } else if (r?.amneziaCaptcha) onOpenChange(false)
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('Add an AmneziaVPN key or config')}</DialogTitle>
+          <DialogDescription>{t('Paste a vpn:// key or the .conf text, or pick the .conf file. A Free or Premium key asks Amnezia for its config, which can take a minute.')}</DialogDescription>
+        </DialogHeader>
+        <Textarea
+          rows={7}
+          className="font-mono text-xs"
+          placeholder={'vpn://…\n\n[Interface]\nPrivateKey = …'}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          autoFocus
+        />
+        <p className="text-muted-foreground text-xs leading-relaxed">
+          {t('The config is kept with your other servers, encrypted on this PC. Copying its link or exporting a kit for yourself shares its private key, so treat the link like a password.')}
+        </p>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={() => go(() => api.importAmneziaFile())}>
+            {t('Pick .conf file…')}
+          </Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t('Cancel')}
+          </Button>
+          <Button disabled={!text.trim() || busy} onClick={() => go(() => api.importAmnezia(text))}>
+            {busy ? t('Adding…') : t('Add')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** Amnezia's gateway asks for the digits in a picture before it makes a config for the key. */
+function AmneziaCaptchaDialog({
+  captcha,
+  onClose,
+  onImport
+}: {
+  captcha?: ImportResult['amneziaCaptcha']
+  onClose: () => void
+  onImport: (fn: () => Promise<ImportResult>) => Promise<ImportResult | undefined>
+}) {
+  const [solution, setSolution] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => setSolution(''), [captcha?.id])
+  if (!captcha) return null
+  const close = () => {
+    void api.cancelAmneziaCaptcha(captcha.id).catch(() => undefined)
+    onClose()
+  }
+  return (
+    <Dialog open onOpenChange={(v) => !v && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("Amnezia's check")}</DialogTitle>
+          <DialogDescription>{t('Amnezia asks for the digits in this picture before it makes a config for this key.')}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          {captcha.image && <img src={captcha.image} alt="" className="h-24 w-auto self-start rounded-md bg-white object-contain p-2" />}
+          {captcha.hint && (
+            <p className="text-muted-foreground text-sm">
+              {t('Hint: {hint}', { hint: captcha.hint })}
+            </p>
+          )}
+          <Input
+            inputMode="numeric"
+            maxLength={16}
+            placeholder={t('Digits from the picture')}
+            value={solution}
+            onChange={(e) => setSolution(e.target.value)}
+            autoFocus
+          />
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={close}>
+            {t('Cancel')}
+          </Button>
+          <Button
+            disabled={!solution.trim() || busy}
+            onClick={async () => {
+              setBusy(true)
+              const r = await onImport(() => api.answerAmneziaCaptcha(captcha.id, solution))
+              setBusy(false)
+              if (r && !r.amneziaCaptcha) onClose()
+            }}
+          >
+            {busy ? t('Sending…') : t('Send')}
           </Button>
         </DialogFooter>
       </DialogContent>
