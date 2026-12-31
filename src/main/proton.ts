@@ -15,7 +15,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ProtonInfo, ProtonStep } from '../shared/types'
-import type { FreePlace, Opened, OpenOptions } from './ways'
+import { relayEnv, type FreePlace, type Opened, type OpenOptions } from './ways'
 import { quickPing } from './speedtest'
 import { freePort } from './system'
 
@@ -124,10 +124,10 @@ export class ProtonVpn {
     this.onChange?.(this.info())
   }
 
-  private start(args: string[], data = this.dir): ChildProcess {
+  private start(args: string[], data = this.dir, env?: NodeJS.ProcessEnv): ChildProcess {
     if (!this.installed) throw new Error('Proton VPN (bulldozer-proton.exe) is missing; reinstall Bulldozer')
     mkdirSync(data, { recursive: true })
-    const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data })
+    const child = spawn(this.exe!, [...args, '--data', data], { windowsHide: true, cwd: data, env })
     // Writing to a program that has just ended must not bring Bulldozer down.
     child.stdin?.on('error', () => undefined)
     child.on('error', (e) => this.log(`bulldozer-proton.exe: ${e.message}`, 'error'))
@@ -442,7 +442,7 @@ export class ProtonVpn {
     o.progress?.('Connecting to Proton VPN')
     let ready = false
     let problem = ''
-    const child = this.start(['connect', '--port', String(port), ...(country ? ['--country', country] : []), ...(relay ? ['--relay', `127.0.0.1:${relay}`] : ProtonVpn.proxyArgs(route))])
+    const child = this.start(['connect', '--port', String(port), ...(country ? ['--country', country] : []), ...(relay ? ['--relay', `127.0.0.1:${relay}`] : ProtonVpn.proxyArgs(route))], this.dir, relayEnv(relay ? o.throughAuth : route?.auth))
     this.track(child)
     readLines(child, (line) => {
       if (!line.startsWith(LINE)) return this.log(`[proton] ${line.slice(0, 300)}`)

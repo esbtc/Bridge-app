@@ -72,6 +72,8 @@ export interface Opened {
 export interface OpenOptions {
   /** The local SOCKS port of the tunnel it runs inside; missing uses this computer's own line. */
   through?: number
+  /** That port's user name and password, when it asks for them (an AmneziaWG config's does). */
+  throughAuth?: { user: string; password: string }
   /** What that tunnel is. */
   inside?: string
   cancelled: () => boolean
@@ -135,7 +137,7 @@ export function bridgeLines(text: string): string[] {
 const torPath = (p: string) => `"${p.replace(/\\/g, '/').replace(/"/g, '')}"`
 
 /** tor's settings for one way in. `exe` runs in its own folder: tor can't take a transport's path with a space in it. */
-export function torrc(o: { port: number; data: string; geoip: string; country?: string; through?: number; bridges?: string[] }): string {
+export function torrc(o: { port: number; data: string; geoip: string; country?: string; through?: number; throughAuth?: { user: string; password: string }; bridges?: string[] }): string {
   return [
     `SocksPort 127.0.0.1:${o.port}`,
     `DataDirectory ${torPath(o.data)}`,
@@ -146,10 +148,15 @@ export function torrc(o: { port: number; data: string; geoip: string; country?: 
     'Log notice stdout',
     ...(o.country && /^[a-z]{2}$/i.test(o.country) ? [`ExitNodes {${o.country.toLowerCase()}}`, 'StrictNodes 1'] : []),
     // Tunnels that carry it may let only the web's ports out.
-    ...(o.through ? [`Socks5Proxy 127.0.0.1:${o.through}`, 'ReachableAddresses *:443,*:80,*:8443,*:8080'] : []),
+    ...(o.through ? [`Socks5Proxy 127.0.0.1:${o.through}`, ...(o.throughAuth ? [`Socks5ProxyUsername ${o.throughAuth.user}`, `Socks5ProxyPassword ${o.throughAuth.password}`] : []), 'ReachableAddresses *:443,*:80,*:8443,*:8080'] : []),
     ...(o.bridges?.length ? ['UseBridges 1', 'ClientTransportPlugin obfs4,webtunnel,meek_lite,snowflake exec lyrebird.exe', ...o.bridges.map((b) => `Bridge ${b}`)] : []),
     ''
   ].join('\n')
+}
+
+/** The relay port's user name and password for a helper program, in its environment, never its command line. */
+export function relayEnv(auth?: { user: string; password: string }): NodeJS.ProcessEnv | undefined {
+  return auth ? { ...process.env, BULLDOZER_RELAY_USER: auth.user, BULLDOZER_RELAY_PASS: auth.password } : undefined
 }
 
 export class FreeWays {
@@ -171,8 +178,8 @@ export class FreeWays {
   }
 
   /** Starts a program of a way and hands over its lines, whichever stream they come on. */
-  run(exe: string, args: string[], onLine: (line: string) => void, cwd?: string): ChildProcess {
-    const child = spawn(exe, args, { windowsHide: true, cwd })
+  run(exe: string, args: string[], onLine: (line: string) => void, cwd?: string, env?: NodeJS.ProcessEnv): ChildProcess {
+    const child = spawn(exe, args, { windowsHide: true, cwd, env })
     this.track(child)
     for (const stream of [child.stdout, child.stderr]) {
       let rest = ''
@@ -189,7 +196,7 @@ export class FreeWays {
     return child
   }
 
-  private runFree(args: string[], tag: string, onEvent: (e: FreeEvent) => void): ChildProcess {
+  private runFree(args: string[], tag: string, onEvent: (e: FreeEvent) => void, env?: NodeJS.ProcessEnv): ChildProcess {
     if (!this.exe || !existsSync(this.exe)) throw new Error('bulldozer-free.exe is missing; reinstall Bulldozer')
     return this.run(this.exe, args, (line) => {
       let e: FreeEvent
@@ -200,7 +207,7 @@ export class FreeWays {
       }
       if (e.type === 'log') this.log(`[${tag}] ${e.text}`, e.warn ? 'warn' : 'info')
       onEvent(e)
-    })
+    }, undefined, env)
   }
 
   // ---------- Opera, VeePN, 1VPN and VPN Gate ----------
@@ -278,7 +285,7 @@ export class FreeWays {
       }
       if (e.type === 'ready') ready = true
       if (e.type === 'error') failure = e.signIn ? new SignInError(e.text) : new Error(e.text)
-    })
+    }, relayEnv(o.throughAuth))
     const opened = { port, child, stop: () => this.kill(child) }
     const deadline = Date.now() + FREE_READY_MS
     while (!ready) {
@@ -492,7 +499,7 @@ export class FreeWays {
       }
       if (/could not|error|failed/i.test(line)) problem = line
       if (/could not|level=(WARN|ERROR)/.test(line)) this.log(`[lantern] ${line.slice(0, 300)}`, /could not|ERROR/.test(line) ? 'error' : 'warn')
-    })
+    }, undefined, relayEnv(o.throughAuth))
     const deadline = Date.now() + LANTERN_READY_MS + 10_000
     while (Date.now() < deadline && !o.cancelled() && child.exitCode === null) {
       if (ready && (await quickPing(port, 10_000)) !== undefined) return { port, child, stop: () => this.kill(child) }
@@ -554,7 +561,7 @@ export class FreeWays {
     const data = join(this.torDir, ...(o.apart ? [o.apart] : []), o.through ? `inside-${o.inside ?? 'tunnel'}` : way)
     mkdirSync(data, { recursive: true })
     const file = join(data, 'bulldozer.torrc')
-    writeFileSync(file, torrc({ port, data, geoip: join(dirname(this.torExe!), 'geoip'), country, through: o.through, bridges }))
+    writeFileSync(file, torrc({ port, data, geoip: join(dirname(this.torExe!), 'geoip'), country, through: o.through, throughAuth: o.throughAuth, bridges }))
     const name = way === 'direct' ? (o.through ? 'inside the tunnel' : 'straight') : way === 'bridges' ? `over ${bridges!.length} bridge(s)` : `over ${way}`
     this.log(`Tor: connecting ${name}${country ? `, leaving from ${country.toUpperCase()}` : ''}`)
     let percent = 0

@@ -105,6 +105,10 @@ func bridgeUpstream(opts *O.Options) {
 		Options: &O.SOCKSOutboundOptions{
 			ServerOptions: O.ServerOptions{Server: host, ServerPort: port},
 			Version:       "5",
+			// The relay port's user name and password, when it asks for them
+			// (an AmneziaWG config's does); in the environment, never saved.
+			Username: os.Getenv("BULLDOZER_RELAY_USER"),
+			Password: os.Getenv("BULLDOZER_RELAY_PASS"),
 		},
 	})
 	slog.Info("bridge: Lantern's servers dial through Bulldozer's relay", "upstream", net.JoinHostPort(host, strconv.Itoa(int(port))), "servers", routed, "left_direct", left)

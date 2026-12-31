@@ -314,7 +314,7 @@ function quickSocket(port: number, host: string, start: (s: TLSSocket) => void, 
 }
 
 /** Download speed from one source: the bytes after a short warm-up. Undefined if it refuses or sends nothing. */
-async function quickGet(port: number, host: string, path: string, deadlineMs = QUICK_DOWN_MS): Promise<number | undefined> {
+async function quickGet(port: number, host: string, path: string, deadlineMs = QUICK_DOWN_MS, auth?: SocksAuth): Promise<number | undefined> {
   let head: Buffer | undefined = Buffer.alloc(0)
   let refused = false
   let bytes = 0
@@ -343,7 +343,8 @@ async function quickGet(port: number, host: string, path: string, deadlineMs = Q
       bytes += body
       if (!mark && lastAt - firstAt >= QUICK_WARMUP_MS) mark = { at: lastAt, bytes }
     },
-    deadlineMs
+    deadlineMs,
+    auth
   )
   if (refused || !bytes || lastAt <= firstAt) return undefined
   // A transfer over before the warm-up ended leaves only the whole of it to go on. So does one that
@@ -360,7 +361,7 @@ async function quickGet(port: number, host: string, path: string, deadlineMs = Q
  * Upload speed: from the first byte sent until the server says it has them all. Counting what was
  * handed to the connection would be wrong this quickly, because the local tunnel buffers it.
  */
-async function quickPost(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUICK_UP_MS): Promise<number | undefined> {
+async function quickPost(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUICK_UP_MS, auth?: SocksAuth): Promise<number | undefined> {
   let startAt = 0
   let doneAt = 0
   await quickSocket(
@@ -382,7 +383,8 @@ async function quickPost(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUIC
     (d) => {
       if (!doneAt && /^HTTP\/1\.1 2/.test(d.toString('latin1', 0, 12))) doneAt = performance.now()
     },
-    deadlineMs
+    deadlineMs,
+    auth
   )
   if (doneAt > startAt) return (bytes * 8) / (doneAt - startAt) / 1000
   // It connected and then couldn't send it in time; anything else says nothing about the upload.
@@ -466,7 +468,14 @@ export function tlsScreen(host: string, port: number, servername: string, deadli
 }
 
 /** What a tunnel is asked for: a page of a few bytes from Google, or from Cloudflare. */
-const SMALL_PAGES = { google: { host: 'www.google.com', path: '/generate_204' }, cloudflare: { host: 'www.cloudflare.com', path: '/cdn-cgi/trace' } }
+const SMALL_PAGES = {
+  google: { host: 'www.google.com', path: '/generate_204' },
+  cloudflare: { host: 'www.cloudflare.com', path: '/cdn-cgi/trace' },
+  // More, unrelated: an exit one of them refuses (a WARP exit registered in Iran, say)
+  // must not make a working tunnel look dead.
+  gstatic: { host: 'www.gstatic.com', path: '/generate_204' },
+  microsoft: { host: 'www.msftconnecttest.com', path: '/connecttest.txt' }
+}
 
 /** One small HTTPS request through the local SOCKS port: how long it took in ms, or undefined when nothing answered. */
 export async function quickPing(port: number, deadlineMs = 6000, from: keyof typeof SMALL_PAGES = 'google', auth?: SocksAuth): Promise<number | undefined> {
@@ -497,7 +506,7 @@ export async function answers(port: number, ms: number, halt: () => boolean = ()
   for (let next = 0; Date.now() < until && !ok && !halt(); await new Promise((r) => setTimeout(r, 50))) {
     if (Date.now() < next || (open && until - Date.now() < 1500)) continue
     next = Date.now() + ANSWERS_AGAIN_MS
-    for (const from of ['google', 'cloudflare'] as const) {
+    for (const from of Object.keys(SMALL_PAGES) as (keyof typeof SMALL_PAGES)[]) {
       open++
       void quickPing(port, until - Date.now(), from).then((t) => {
         open--
@@ -524,15 +533,15 @@ export async function provesItself(port: number, ms: number, halt: () => boolean
 const PROOF_BYTES = 200_000
 
 /** Download only, for trying many servers, in Mbps. A server that goes quiet just gives no reading. */
-export async function quickDown(port: number, bytes: number, deadlineMs: number): Promise<number | undefined> {
-  const from = (host: string, path: string, ms: number) => withDeadline(quickGet(port, host, path, ms), ms + 5000).catch(() => undefined)
+export async function quickDown(port: number, bytes: number, deadlineMs: number, auth?: SocksAuth): Promise<number | undefined> {
+  const from = (host: string, path: string, ms: number) => withDeadline(quickGet(port, host, path, ms, auth), ms + 5000).catch(() => undefined)
   const down = (await from(HOST, `/__down?bytes=${bytes}`, deadlineMs)) ?? (await from(QUICK_SOURCES[1].host, QUICK_SOURCES[1].path, Math.min(deadlineMs, 1500)))
   return down && Math.round(down * 10) / 10
 }
 
 /** The upload speed alone, like quickDown; 0 when the connection opened but the upload was held back. */
-export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUICK_UP_MS): Promise<number | undefined> {
-  const up = await withDeadline(quickPost(port, bytes, deadlineMs), deadlineMs + 3000).catch(() => undefined)
+export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs = QUICK_UP_MS, auth?: SocksAuth): Promise<number | undefined> {
+  const up = await withDeadline(quickPost(port, bytes, deadlineMs, auth), deadlineMs + 3000).catch(() => undefined)
   return up && Math.round(up * 10) / 10
 }
 
@@ -540,10 +549,10 @@ export async function quickUp(port: number, bytes = QUICK_UP_BYTES, deadlineMs =
  * The country traffic leaves from, asked over HTTPS with the certificate checked. Undefined when
  * neither source answers, so also when the server tampers with HTTPS or doesn't really carry traffic.
  */
-export async function quickExit(port: number): Promise<string | undefined> {
+export async function quickExit(port: number, auth?: SocksAuth): Promise<string | undefined> {
   const ask = async (host: string, path: string, read: (body: string) => string | undefined) => {
     let text = ''
-    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bulldozer\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 6000)
+    await quickSocket(port, host, (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bulldozer\r\nAccept: */*\r\nConnection: close\r\n\r\n`), (d) => (text += d.toString('latin1')), 6000, auth)
     const code = read(text)
     return code && /^[A-Za-z]{2}$/.test(code) && code.toUpperCase() !== 'XX' ? code.toUpperCase() : undefined
   }
@@ -561,11 +570,11 @@ export async function quickExit(port: number): Promise<string | undefined> {
  * tunnel), plus what the ISP/org/AS names give away. Self-reported by the exit — it can lie
  * about who it is — so callers label it so and rank only by its broad band.
  */
-export async function quickIpReport(port: number): Promise<IpReport | undefined> {
+export async function quickIpReport(port: number, auth?: SocksAuth): Promise<IpReport | undefined> {
   const url = new URL(IP_API_URL)
   let text = ''
   const read = (async () => {
-    const s = await socksDialer(port, url.hostname, 80)()
+    const s = await socksDialer(port, url.hostname, 80, auth)()
     return new Promise<void>((resolve) => {
       const end = () => {
         clearTimeout(timer)

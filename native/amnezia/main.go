@@ -170,7 +170,7 @@ func connect(c *Config, port int, relay string, allowNoauth bool) error {
 		// Before anything else: a way that can't carry UDP would only make the server look dead.
 		s, err := dialAssociate(relay)
 		if err != nil {
-			return fmt.Errorf("%s can't carry the tunnel's UDP: %v", relay, err)
+			return fmt.Errorf("%s can't carry the tunnel's UDP: %v; pick a relay that carries UDP, like Free WARP or one of your own servers", relay, err)
 		}
 		s.close()
 		say("NOTE the tunnel goes through %s", relay)

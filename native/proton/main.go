@@ -637,6 +637,36 @@ func directDial(ctx context.Context, network, address string) (net.Conn, error) 
 	return nil, last
 }
 
+// socksGreet says hello to a local SOCKS5 port, with the relay's user name and password
+// (in the environment) when it asks for them: an AmneziaWG config's port does.
+func socksGreet(c net.Conn) error {
+	user, pass := os.Getenv("BULLDOZER_RELAY_USER"), os.Getenv("BULLDOZER_RELAY_PASS")
+	method := byte(0)
+	if user != "" {
+		method = 2
+	}
+	if _, err := c.Write([]byte{5, 1, method}); err != nil {
+		return err
+	}
+	hello := make([]byte, 2)
+	if _, err := io.ReadFull(c, hello); err != nil || hello[0] != 5 || hello[1] != method {
+		return errors.New("it wants a password")
+	}
+	if user == "" {
+		return nil
+	}
+	if len(user) > 255 || len(pass) > 255 {
+		return errors.New("the relay password is too long")
+	}
+	if _, err := c.Write(append(append([]byte{1, byte(len(user))}, user...), append([]byte{byte(len(pass))}, pass...)...)); err != nil {
+		return err
+	}
+	if _, err := io.ReadFull(c, hello); err != nil || hello[1] != 0 {
+		return errors.New("it refused the relay password")
+	}
+	return nil
+}
+
 // socksDialer reaches addresses through a local SOCKS5 port, for Proton's API only.
 func socksDialer(proxy string) func(context.Context, string, string) (net.Conn, error) {
 	return func(ctx context.Context, _, address string) (net.Conn, error) {
@@ -652,14 +682,9 @@ func socksDialer(proxy string) func(context.Context, string, string) (net.Conn, 
 			return nil, errors.New("bad address")
 		}
 		port, _ := strconv.Atoi(portText)
-		hello := make([]byte, 2)
-		if _, err := c.Write([]byte{5, 1, 0}); err != nil {
+		if err := socksGreet(c); err != nil {
 			c.Close()
 			return nil, err
-		}
-		if _, err := io.ReadFull(c, hello); err != nil || hello[0] != 5 || hello[1] != 0 {
-			c.Close()
-			return nil, errors.New("the tunnel for Proton's API wants a password")
 		}
 		req := append([]byte{5, 1, 0, 3, byte(len(host))}, host...)
 		req = append(req, byte(port>>8), byte(port))
@@ -720,7 +745,7 @@ func (c *client) connect(port int, country string, routed bool, relay string) er
 		// Before anything else: a way that can't carry UDP would only make every server look dead.
 		s, err := dialAssociate(relay)
 		if err != nil {
-			return fmt.Errorf("%s can't carry WireGuard's UDP: %v", relay, err)
+			return fmt.Errorf("%s can't carry WireGuard's UDP: %v; pick a relay that carries UDP, like Free WARP or one of your own servers", relay, err)
 		}
 		s.close()
 		say("NOTE WireGuard goes through %s", relay)
@@ -1049,14 +1074,9 @@ func dialAssociate(proxy string) (*udpSession, error) {
 		return nil, err
 	}
 	_ = c.SetDeadline(time.Now().Add(15 * time.Second))
-	if _, err := c.Write([]byte{5, 1, 0}); err != nil {
+	if err := socksGreet(c); err != nil {
 		c.Close()
 		return nil, err
-	}
-	hello := make([]byte, 2)
-	if _, err := io.ReadFull(c, hello); err != nil || hello[0] != 5 || hello[1] != 0 {
-		c.Close()
-		return nil, errors.New("it wants a password")
 	}
 	// The address we'll send from isn't known yet: zeros, as RFC 1928 allows.
 	if _, err := c.Write([]byte{5, 3, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {

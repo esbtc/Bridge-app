@@ -512,7 +512,12 @@ const METHOD_ARGS: Record<WarpMethod, string[]> = {
  * never waits for input. `configFile` is Aether's base identity path; its WARP account
  * files are kept beside it.
  */
-export function warpArgs(method: WarpMethod, port: number, configFile: string, peer?: string, fresh = false, verifyGateway = false, psiphon?: PsiphonChain, sni = MASQUE_SNIS[0], handoff?: WarpHandoff | WarpProxyStart, upstreamPort?: number): string[] {
+/** A local SOCKS address for Aether, with its user name and password when the port asks for them. */
+export function socksUrl(port: number, auth?: { user: string; password: string }): string {
+  return auth ? `socks5://${encodeURIComponent(auth.user)}:${encodeURIComponent(auth.password)}@127.0.0.1:${port}` : `socks5://127.0.0.1:${port}`
+}
+
+export function warpArgs(method: WarpMethod, port: number, configFile: string, peer?: string, fresh = false, verifyGateway = false, psiphon?: PsiphonChain, sni = MASQUE_SNIS[0], handoff?: WarpHandoff | WarpProxyStart, upstreamPort?: number, upstreamAuth?: { user: string; password: string }): string[] {
   // The handshake moves to this line by QUIC connection migration, so only HTTP/3 over IPv4 can.
   const via = handoff && method === 'h3' ? handoff : undefined
   return [
@@ -545,7 +550,7 @@ export function warpArgs(method: WarpMethod, port: number, configFile: string, p
     ...(via && 'region' in via && !psiphon ? ['--handshake-via', via.region, '--psiphon-bin', via.bin] : []),
     // The same through a proxy that already runs here (Firefox VPN), and the whole tunnel through one.
     ...(via && 'proxyPort' in via ? ['--handshake-via', `socks5://127.0.0.1:${via.proxyPort}`] : []),
-    ...(upstreamPort ? ['--upstream', `socks5://127.0.0.1:${upstreamPort}`] : [])
+    ...(upstreamPort ? ['--upstream', socksUrl(upstreamPort, upstreamAuth)] : [])
   ]
 }
 
@@ -579,8 +584,8 @@ export const WARP_CUTS_TO_AVOID = 2
 export const WARP_CUTS_WINDOW_MS = 10 * 60 * 1000
 
 /** Psiphon alone, on the computer's own line or through a local SOCKS proxy (another tunnel). `data` is where it keeps its files. */
-export function psiphonArgs(port: number, proxyPort: number | undefined, data: string, bin: string, region?: string): string[] {
-  return ['--psiphon-only', '--bind', `127.0.0.1:${port}`, ...(proxyPort ? ['--upstream', `socks5://127.0.0.1:${proxyPort}`] : []), '--psiphon-bin', bin, '--psiphon-dir', data, '--config', `${data}.toml`, ...(region ? ['--psiphon-region', region] : [])]
+export function psiphonArgs(port: number, proxyPort: number | undefined, data: string, bin: string, region?: string, proxyAuth?: { user: string; password: string }): string[] {
+  return ['--psiphon-only', '--bind', `127.0.0.1:${port}`, ...(proxyPort ? ['--upstream', socksUrl(proxyPort, proxyAuth)] : []), '--psiphon-bin', bin, '--psiphon-dir', data, '--config', `${data}.toml`, ...(region ? ['--psiphon-region', region] : [])]
 }
 
 export interface PsiphonChain {
@@ -780,8 +785,8 @@ export const WARP_REGISTER_TRIES: { label: string; args: string[]; via?: boolean
 ]
 
 /** Registers the WARP account once, before parallel attempts would each try to make their own. */
-export function warpRegisterArgs(configFile: string, extra: string[] = [], upstreamPort?: number, which: 'masque' | 'wg' = 'masque'): string[] {
-  return ['--register', which, ...extra, ...(upstreamPort ? ['--upstream', `socks5://127.0.0.1:${upstreamPort}`] : []), '--config', configFile]
+export function warpRegisterArgs(configFile: string, extra: string[] = [], upstreamPort?: number, which: 'masque' | 'wg' = 'masque', upstreamAuth?: { user: string; password: string }): string[] {
+  return ['--register', which, ...extra, ...(upstreamPort ? ['--upstream', socksUrl(upstreamPort, upstreamAuth)] : []), '--config', configFile]
 }
 
 /** Aether prints "[time LEVEL target] message"; returns the level and the message alone. */

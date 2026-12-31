@@ -5,7 +5,7 @@ import { createSocket } from 'node:dgram'
 import { connect } from 'node:net'
 import { connect as tlsConnect } from 'node:tls'
 import { bestWay, wayScore, type Hop, type SiteCheck, type WayKind, type WayTest, type WayTry } from '../shared/ways'
-import { quickDown, quickExit, quickPing, quickUp, socksDialer, trustFor } from './speedtest'
+import { quickDown, quickExit, quickPing, quickUp, socksDialer, trustFor, type SocksAuth } from './speedtest'
 import type { Opened, OpenOptions } from './ways'
 
 /**
@@ -23,8 +23,8 @@ const SITES: { name: string; host: string; path: string; ok: number[] }[] = [
 const SITE_MS = 7_000
 
 /** The status a site answers with through the tunnel; undefined when nothing came or its certificate is not its own. */
-async function siteStatus(port: number, host: string, path: string): Promise<number | undefined> {
-  const raw = await socksDialer(port, host)()
+async function siteStatus(port: number, host: string, path: string, auth?: SocksAuth): Promise<number | undefined> {
+  const raw = await socksDialer(port, host, 443, auth)()
   return new Promise((resolve) => {
     const s = tlsConnect({ socket: raw, servername: host, ALPNProtocols: ['http/1.1'], ...trustFor(port) })
     const end = (status?: number) => {
@@ -54,14 +54,14 @@ export async function opensBlocked(port: number): Promise<boolean> {
   return Promise.any(asked).then(() => true, () => false)
 }
 
-export async function checkSites(port: number): Promise<SiteCheck[]> {
+export async function checkSites(port: number, auth?: SocksAuth): Promise<SiteCheck[]> {
   return Promise.all(
     SITES.map(async ({ name, host, path, ok }) => {
       let status: number | undefined
       // One lost packet isn't a blocked site, but two tries in a row that hang would hold the test up.
       const began = Date.now()
       for (let i = 0; i < 2 && status === undefined && Date.now() - began < SITE_MS / 2; i++) {
-        status = await Promise.race([siteStatus(port, host, path).catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), SITE_MS + 2000))])
+        status = await Promise.race([siteStatus(port, host, path, auth).catch(() => undefined), new Promise<undefined>((r) => setTimeout(() => r(undefined), SITE_MS + 2000))])
       }
       return { name, state: status === undefined ? 'dead' : ok.includes(status) ? 'ok' : 'refused' } as SiteCheck
     })
@@ -150,13 +150,13 @@ export function checkUdp(port: number, timeoutMs = 3000): Promise<boolean> {
  * Sends a small request every `everyMs` until `until`, and once more if that time has passed already.
  * `cut`: the last three (`misses`) went unanswered, which is how filtering ends a tunnel it has recognised.
  */
-export async function watchTunnel(port: number, until: number, everyMs: number, stopped: () => boolean, misses = 3): Promise<{ times: number[]; lost: number; cut: boolean }> {
+export async function watchTunnel(port: number, until: number, everyMs: number, stopped: () => boolean, misses = 3, auth?: SocksAuth): Promise<{ times: number[]; lost: number; cut: boolean }> {
   const times: number[] = []
   let lost = 0
   let missed = 0
   do {
     const at = Date.now()
-    const ms = await quickPing(port, 4000)
+    const ms = await quickPing(port, 4000, 'google', auth)
     if (ms === undefined) {
       lost++
       missed++

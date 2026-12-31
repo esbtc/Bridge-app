@@ -17,7 +17,7 @@ import { hasInternetIpv6, proxyCleanupCommand } from '../src/main/system'
 import { findPathMtu, recommendMtu } from '../src/main/mtu'
 import { adapterDialer, averageMbps } from '../src/main/speedtest'
 import { lanAddresses } from '../src/main/lan'
-import { fastestTry, fastWay, newWarpServer, speedFindTries } from '../src/main/warp'
+import { fastestTry, fastWay, newWarpServer, socksUrl, speedFindTries } from '../src/main/warp'
 import { Store } from '../src/main/store'
 import { bridgeLines, newWayServer, torrc } from '../src/main/ways'
 import { killProcess } from '../src/main/core'
@@ -197,6 +197,22 @@ for (const mode of ['tun', 'per-app'] as ConnectionMode[]) {
 check('Other VPN apps bound to another adapter', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [{ id: 'd', name: 'Discord.exe', path: 'C:\\Users\\me\\AppData\\Local\\Discord\\app-1.0\\Discord.exe', action: 'other', enabled: true }], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), otherInterface: 'Ezconnect Virtual Adapter', defaultInterface: 'Wi-Fi' }))
 check('VPN-only probe port (per-app)', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), probePort: 19095 }))
 check('ipcheck.ing window port', buildConfig({ server: profiles[0], settings: { ...settings, mode: 'per-app' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules'), probePort: 19095, ipcheck: { port: 19096, user: 'bulldozer-ipcheck', password: 'test-password' } }))
+{
+  // An AmneziaWG config's local SOCKS asks for a user name and password, fresh each run:
+  // the sing-box outbound that dials it must carry exactly those, or the helper answers
+  // "no acceptable methods" (255) and nothing gets through.
+  const hop = { ...profiles[0], outbound: { type: 'socks', server: '127.0.0.1', server_port: 2081, version: '5', username: 'bz0123456789ab', password: 'fresh-password' } } as unknown as ServerProfile
+  const cfg = buildConfig({ server: hop, settings, appRules: [], clashApi: { port: 19090, secret: 'x' }, appRulesDir: join(dir, 'app-rules') }) as { outbounds: Record<string, unknown>[] }
+  const out = cfg.outbounds.find((o) => o.type === 'socks')
+  if (out?.username === 'bz0123456789ab' && out?.password === 'fresh-password') ok('sing-box outbound carries the Amnezia helper user name and password')
+  else fail('sing-box outbound auth', JSON.stringify(out))
+  check('Amnezia helper hop', cfg)
+  const rc = torrc({ port: 9050, data: dir, geoip: join(dir, 'geoip'), through: 2081, throughAuth: { user: 'bz0123456789ab', password: 'fresh-password' } })
+  if (rc.includes('Socks5ProxyUsername bz0123456789ab') && rc.includes('Socks5ProxyPassword fresh-password')) ok('torrc carries the relay user name and password')
+  else fail('torrc relay auth', rc)
+  if (socksUrl(2081, { user: 'bz0123456789ab', password: 'fresh-password' }) === 'socks5://bz0123456789ab:fresh-password@127.0.0.1:2081') ok('Aether upstream carries the relay user name and password')
+  else fail('socksUrl auth', socksUrl(2081, { user: 'bz0123456789ab', password: 'fresh-password' }))
+}
 for (const mode of ['tun', 'per-app', 'proxy-only'] as const) {
   const shared = buildConfig({ server: profiles[0], settings: { ...settings, mode, lanShare: true, lanPassword: 'abc' }, appRules: [], clashApi: { port: 19090, secret: 'x' }, rulesDir, appRulesDir: join(dir, 'app-rules'), lanListen: '0.0.0.0' })
   check(`shared over LAN (${mode})`, shared)

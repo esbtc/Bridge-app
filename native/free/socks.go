@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"time"
 )
@@ -162,7 +163,28 @@ func relay(a, b net.Conn) {
 
 // socksDial connects to address through a SOCKS5 server on this computer. args, when there are any,
 // go in as the user name and password, which is how a Tor transport takes a bridge's settings.
+// socksDialAuth is socksDial with a real user name and password: the tunnel underneath
+// (an AmneziaWG config's local SOCKS) asks for them. They come in the environment.
+func socksDialAuth(ctx context.Context, server, address string) (net.Conn, error) {
+	user, pass := os.Getenv("BULLDOZER_RELAY_USER"), os.Getenv("BULLDOZER_RELAY_PASS")
+	if user == "" {
+		return socksDial(ctx, server, "", address)
+	}
+	return socksDialCred(ctx, server, user, pass, address)
+}
+
 func socksDial(ctx context.Context, server, args, address string) (net.Conn, error) {
+	if args == "" {
+		return socksDialCred(ctx, server, "", "", address)
+	}
+	user, pass := args, "\x00"
+	if len(user) > 255 {
+		user, pass = args[:255], args[255:]
+	}
+	return socksDialCred(ctx, server, user, pass, address)
+}
+
+func socksDialCred(ctx context.Context, server, user, pass, address string) (net.Conn, error) {
 	host, portText, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
@@ -178,7 +200,7 @@ func socksDial(ctx context.Context, server, args, address string) (net.Conn, err
 	}
 	// Closing it is what ends a read that waits when ctx is over.
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	if err := socksAsk(conn, args, host, uint16(port)); err != nil {
+	if err := socksAsk(conn, user, pass, host, uint16(port)); err != nil {
 		stop()
 		_ = conn.Close()
 		return nil, err
@@ -189,9 +211,9 @@ func socksDial(ctx context.Context, server, args, address string) (net.Conn, err
 	return conn, nil
 }
 
-func socksAsk(conn net.Conn, args, host string, port uint16) error {
+func socksAsk(conn net.Conn, user, pass, host string, port uint16) error {
 	method := byte(0)
-	if args != "" {
+	if user != "" {
 		method = 2
 	}
 	two := make([]byte, 2)
@@ -204,12 +226,8 @@ func socksAsk(conn net.Conn, args, host string, port uint16) error {
 	if two[0] != 5 || two[1] != method {
 		return errors.New("the proxy wants another sign-in")
 	}
-	if args != "" {
-		user, pass := args, "\x00"
-		if len(user) > 255 {
-			user, pass = args[:255], args[255:]
-		}
-		if len(pass) > 255 {
+	if user != "" {
+		if len(user) > 255 || len(pass) > 255 {
 			return errors.New("too many settings")
 		}
 		if _, err := conn.Write([]byte("\x01" + string([]byte{byte(len(user))}) + user + string([]byte{byte(len(pass))}) + pass)); err != nil {

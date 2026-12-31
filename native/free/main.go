@@ -120,12 +120,12 @@ func main() {
 	if *upstream != "" {
 		// The tunnel underneath finds the addresses itself, so this line never sees the names.
 		route.resolver.through = func(ctx context.Context, address string) (net.Conn, error) {
-			return socksDial(ctx, *upstream, "", address)
+			return socksDialAuth(ctx, *upstream, address)
 		}
 	}
 	if *apiProxy != "" {
 		route.setVia(func(ctx context.Context, address string) (net.Conn, error) {
-			return socksDial(ctx, *apiProxy, "", address)
+			return socksDialAuth(ctx, *apiProxy, address)
 		})
 	}
 	var network Network

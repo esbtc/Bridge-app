@@ -326,7 +326,7 @@ interface WarpLaunch {
   sni?: string
   style?: HelloStyle
   /** Through Firefox VPN, on its local SOCKS `port` (see raceWarpFirefox). */
-  firefox?: { use: WarpFirefox; port: number }
+  firefox?: { use: WarpFirefox; port: number; auth?: { user: string; password: string } }
   /** True once the tunnel is no longer wanted: nothing new is started for it. */
   halt?: () => boolean
   /** One of the many tunnels of a name test: its output stays out of the log, where it would push out everything else. */
@@ -955,9 +955,26 @@ export class Core extends EventEmitter {
     return Date.now() - (this.choked.get(`${w.method} ${w.peer}`) ?? 0) < WARP_CHOKED_MS
   }
 
+  /** One tunnel proves itself at a time: the raced ones share one WARP account, and asking
+   * them all at once can starve each other's answers and fail every one of them. */
+  private proving: Promise<void> = Promise.resolve()
+
   /** The tunnel, once it has really carried something both ways and still does; closed and thrown out when it doesn't. */
   private async proven(w: WarpWinner, halt: () => boolean): Promise<WarpWinner> {
-    if (await provesItself(w.port, WARP_PROOF_MS, halt)) {
+    let release!: () => void
+    const mine = new Promise<void>((r) => (release = r))
+    const before = this.proving
+    this.proving = before.then(() => mine)
+    await before
+    try {
+      return await this.provenAlone(w, halt)
+    } finally {
+      release()
+    }
+  }
+
+  private async provenAlone(w: WarpWinner, halt: () => boolean): Promise<WarpWinner> {
+    if (!halt() && (await provesItself(w.port, WARP_PROOF_MS, halt))) {
       w.proven = true
       return w
     }
@@ -1010,7 +1027,7 @@ export class Core extends EventEmitter {
       let stalls: number[] = []
       const abroad = opts.fresh || method !== 'h3' ? undefined : this.handoff
       const handoff = opts.firefox?.use === 'start' ? { proxyPort: opts.firefox.port } : abroad
-      const child = this.spawnAether(warpArgs(method, port, isolated.account.config, opts.peer, opts.fresh, account.verify, psiphon, name, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port), `warp ${method}`, (text) => {
+      const child = this.spawnAether(warpArgs(method, port, isolated.account.config, opts.peer, opts.fresh, account.verify, psiphon, name, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port, opts.firefox?.use === 'all' ? opts.firefox.auth : undefined), `warp ${method}`, (text) => {
         if (won) {
           // Only Gool checks its exit before serving; the others print it just after.
           won.exit ??= warpExitCountry(text)
@@ -1140,18 +1157,18 @@ export class Core extends EventEmitter {
   }
 
   /** Runs `use` with this server on a local SOCKS port, and stops the core afterwards. */
-  private async withLocalProxy<T>(server: ServerProfile, name: string, use: (port: number) => Promise<T>): Promise<T> {
+  private async withLocalProxy<T>(server: ServerProfile, name: string, use: (port: number, auth?: { user: string; password: string }) => Promise<T>): Promise<T> {
     let child: ChildProcess | undefined
     try {
       const proxy = await this.launchLocalProxy(server, name)
       child = proxy.child
-      return await use(proxy.port)
+      return await use(proxy.port, proxy.auth)
     } finally {
       await killProcess(child)
     }
   }
 
-  private async startWarpHelper(cancelled: () => boolean): Promise<{ port: number; child?: ChildProcess } | undefined> {
+  private async startWarpHelper(cancelled: () => boolean): Promise<{ port: number; child?: ChildProcess; auth?: { user: string; password: string } } | undefined> {
     const server = this.warpHelper?.()
     if (!server) {
       const port = await this.firefoxForWarp(cancelled)
@@ -1159,12 +1176,12 @@ export class Core extends EventEmitter {
       return port ? { port } : undefined
     }
     try {
-      const { port, child } = await this.launchLocalProxy(server, 'warp-helper')
+      const { port, child, auth } = await this.launchLocalProxy(server, 'warp-helper')
       // Tracked with the aether processes, so a cancelled connect stops it too.
       this.warpChildren.add(child)
       child.once('exit', () => this.warpChildren.delete(child))
       this.log(`Free WARP: using "${server.name}" to reach Cloudflare's WARP service`)
-      return { port, child }
+      return { port, child, auth }
     } catch (e) {
       this.log(`Free WARP: could not start "${server.name}" to create the account (${e instanceof Error ? e.message : e})`, 'warn')
       return undefined
@@ -1280,7 +1297,7 @@ export class Core extends EventEmitter {
       checkCancelled()
       if (t.via && !helper) continue
       this.log(`Free WARP: creating the account ${t.label}`)
-      await this.runAether(warpRegisterArgs(config, t.args, helper?.port), t.timeoutMs)
+      await this.runAether(warpRegisterArgs(config, t.args, helper?.port, 'masque', helper?.auth), t.timeoutMs)
       if (helper?.child) {
         this.warpChildren.delete(helper.child)
         await killProcess(helper.child)
@@ -1353,7 +1370,7 @@ export class Core extends EventEmitter {
       case 'server': {
         const server = hop.serverId ? this.findServer?.(hop.serverId) : undefined
         if (!server) throw new Error('The server chosen for this tunnel is gone; pick another one')
-        const { port, child, auth } = await this.launchLocalProxy(server, `hop-${(this.hopFile = (this.hopFile + 1) % 8)}`, o.through)
+        const { port, child, auth } = await this.launchLocalProxy(server, `hop-${(this.hopFile = (this.hopFile + 1) % 8)}`, o.through, o.throughAuth)
         this.warpChildren.add(child)
         child.once('exit', () => this.warpChildren.delete(child))
         const opened = { ...tracked(child, port), auth }
@@ -1367,7 +1384,7 @@ export class Core extends EventEmitter {
         mkdirSync(this.warpDir, { recursive: true })
         if (!existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) {
           this.log('Free WARP: creating a WARP account through the outer tunnel')
-          await this.runAether(warpRegisterArgs(join(this.warpDir, 'aether.toml'), [], o.through), 60_000)
+          await this.runAether(warpRegisterArgs(join(this.warpDir, 'aether.toml'), [], o.through, 'masque', o.throughAuth), 60_000)
           if (!existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) throw new Error('could not create a WARP account through the outer tunnel')
         }
         // Inside another tunnel nobody on this line reads its server name, and only TCP is sure to pass: HTTP/2.
@@ -1377,7 +1394,7 @@ export class Core extends EventEmitter {
           for (let i = 0; i < 3; i++) {
             if (halt()) throw new Cancelled()
             try {
-              const w = await this.launchWarp('h2', await freePort(), { peer: takeGateway(this.gatewaysUsed), timeoutMs: WARP_INSIDE_MS, fresh: true, account: this.ownWarpAccount, firefox: { use: 'all', port: through }, halt }).then((up) => this.proven(up, halt))
+              const w = await this.launchWarp('h2', await freePort(), { peer: takeGateway(this.gatewaysUsed), timeoutMs: WARP_INSIDE_MS, fresh: true, account: this.ownWarpAccount, firefox: { use: 'all', port: through, auth: o.throughAuth }, halt }).then((up) => this.proven(up, halt))
               return { ...tracked(w.child, w.port), stalled: () => !!w.stalled }
             } catch (e) {
               last = e
@@ -1401,7 +1418,7 @@ export class Core extends EventEmitter {
         mkdirSync(this.warpDir, { recursive: true })
         const port = await freePort()
         const data = join(this.warpDir, friend ? 'friend-psiphon' : `${o.inside ?? 'own'}-psiphon`)
-        const start = (): ChildProcess => this.spawnAether([...psiphonArgs(port, friend ? undefined : o.through, data, bin, friend ? undefined : hop.location), ...(friend ? ['--psiphon-config', this.own.friendConfig()] : [])], friend ? 'friend' : 'psiphon', (text) => (locked ||= /tryDatastoreOpenDB/.test(text)))
+        const start = (): ChildProcess => this.spawnAether([...psiphonArgs(port, friend ? undefined : o.through, data, bin, friend ? undefined : hop.location, friend ? undefined : o.throughAuth), ...(friend ? ['--psiphon-config', this.own.friendConfig()] : [])], friend ? 'friend' : 'psiphon', (text) => (locked ||= /tryDatastoreOpenDB/.test(text)))
         let locked = false
         let child = start()
         let retried = false
@@ -1655,7 +1672,7 @@ export class Core extends EventEmitter {
       this.checkCancelled(gen)
       if (won.outer) watch(this.hopName({ kind: won.relay as WayKind }), won.outer)
       watch(this.hopName(hops[0]), won.opened)
-      return { ...server, outbound: socksOutbound(won.opened.port) }
+      return { ...server, outbound: socksOutbound(won.opened.port, won.opened.auth) }
     }
     let outer: { hop: Hop; opened: Opened } | undefined
     for (const hop of hops) {
@@ -1663,14 +1680,14 @@ export class Core extends EventEmitter {
       const inside = outer && this.hopName(outer.hop)
       this.log(`Connecting to ${name}${hop.location ? ` (${hop.location})` : ''}${inside ? ` through ${inside}` : ''}`)
       this.progress(inside ? `Connecting ${name} through ${inside}` : `Connecting to ${name}`, hops)
-      const opened = await this.openHop(hop, { through: outer?.opened.port, inside: outer?.hop.kind, cancelled, progress: (text) => this.progress(text) }, () => this.openWarpApart(cancelled))
+      const opened = await this.openHop(hop, { through: outer?.opened.port, throughAuth: outer?.opened.auth, inside: outer?.hop.kind, cancelled, progress: (text) => this.progress(text) }, () => this.openWarpApart(cancelled))
       this.checkCancelled(gen)
       this.log(`${name} connected (local SOCKS ${opened.port})`)
       watch(name, opened)
       outer = { hop, opened }
     }
     this.openedWay = { hops, failed: [] }
-    return { ...server, outbound: socksOutbound(outer!.opened.port) }
+    return { ...server, outbound: socksOutbound(outer!.opened.port, outer!.opened.auth) }
   }
 
   /**
@@ -1699,8 +1716,8 @@ export class Core extends EventEmitter {
         if (relay !== 'none') outer = await this.openHop({ kind: relay }, { cancelled: halt }, () => this.openWarpApart(halt))
         if (halt()) throw new Cancelled()
         const progress = relay === 'none' ? (text: string) => ((signingIn = true), this.progress(text)) : undefined
-        opened = await this.openHop(hop, { through: outer?.port, inside: relay === 'none' ? undefined : relay, cancelled: halt, progress }, () => this.openWarpApart(halt))
-        if ((await quickPing(opened.port, 8000)) === undefined && (await quickPing(opened.port, 8000)) === undefined) throw new Error('connected, but nothing got through')
+        opened = await this.openHop(hop, { through: outer?.port, throughAuth: outer?.auth, inside: relay === 'none' ? undefined : relay, cancelled: halt, progress }, () => this.openWarpApart(halt))
+        if ((await quickPing(opened.port, 8000, 'google', opened.auth)) === undefined && (await quickPing(opened.port, 8000, 'cloudflare', opened.auth)) === undefined) throw new Error('connected, but nothing got through')
         if (halt()) throw new Cancelled()
         won = { relay, outer, opened }
       } catch (e) {
@@ -3333,13 +3350,13 @@ export class Core extends EventEmitter {
     const sample = async (slot: number) => {
       for (let server = queue.shift(); server; server = queue.shift()) {
         const current = server
-        await this.withLocalProxy(current, `public-test-proxy-${slot}`, async (port) => {
+        await this.withLocalProxy(current, `public-test-proxy-${slot}`, async (port, auth) => {
           // The country over verified HTTPS, and beside it the quick IP check through the exit
           // itself (self-reported, labelled so wherever it is shown).
-          const [exit, report] = await Promise.all([quickExit(port), quickIpReport(port).catch(() => undefined)])
+          const [exit, report] = await Promise.all([quickExit(port, auth), quickIpReport(port, auth).catch(() => undefined)])
           // No answer: it doesn't really carry traffic, or it tampers with HTTPS. In Iran: filtered there too.
           if (exit && exit !== 'IR')
-            sampled.push({ server: current, exit, exitIp: report?.ip, ipScore: report?.score, ipProxy: report?.proxy === true || report?.vpn === true || report?.tor === true ? true : undefined, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS) })
+            sampled.push({ server: current, exit, exitIp: report?.ip, ipScore: report?.score, ipProxy: report?.proxy === true || report?.vpn === true || report?.tor === true ? true : undefined, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS, auth) })
         }).catch((e) => this.log(`Public configs: one couldn't be started (${e instanceof Error ? e.message : e})`))
       }
     }
@@ -3397,8 +3414,8 @@ export class Core extends EventEmitter {
         const pings = rounds.map((r) => r.get(server.id) ?? -1).filter((ms) => ms >= 0)
         // Answered only once out of three: too unsteady to hand to anyone.
         if (pings.length < 2) continue
-        await this.withLocalProxy(server, `public-test-proxy-${slot}`, async (port) => {
-          const [held, sites] = await Promise.all([watchTunnel(port, Date.now() + PUBLIC_WATCH_MS, 800, () => false), checkSites(port)])
+        await this.withLocalProxy(server, `public-test-proxy-${slot}`, async (port, auth) => {
+          const [held, sites] = await Promise.all([watchTunnel(port, Date.now() + PUBLIC_WATCH_MS, 800, () => false, 3, auth), checkSites(port, auth)])
           const probes = held.times.length + held.lost
           const ok = sites.filter((s) => s.state === 'ok').length
           if (held.cut || held.lost / probes > PUBLIC_LOST_MAX || !sites.some((s) => s.state !== 'dead')) return
@@ -3412,10 +3429,10 @@ export class Core extends EventEmitter {
     // And the line to themselves for a proper reading of the speed.
     const found: PublicFound[] = []
     for (const f of steady) {
-      const measured = await this.withLocalProxy(f.server, 'public-test-proxy-0', async (port) => ({
-        down: await quickDown(port, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MS),
+      const measured = await this.withLocalProxy(f.server, 'public-test-proxy-0', async (port, auth) => ({
+        down: await quickDown(port, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MS, auth),
         // Iran's firewall lets many connections download while it holds their upload back, and no ping shows that.
-        up: await quickUp(port, PUBLIC_UP_BYTES, PUBLIC_UP_MS)
+        up: await quickUp(port, PUBLIC_UP_BYTES, PUBLIC_UP_MS, auth)
       })).catch(() => undefined)
       found.push({ ...f, downMbps: measured?.down ?? f.downMbps, upMbps: measured?.up })
     }
