@@ -33,7 +33,7 @@ import { emergencyOrder, isSlowWay, raceWays, type Candidate, type EmergencyMemo
 import { SteadyTunnel, SwitchPort } from './steady'
 import { autoOrder, autoOrderOn, FREE_KINDS, hopsKey, effectiveThrough, relayHop, relayOrder, WAY_NAMES, wayScore, type AutoSeen, type FreeKind, type Hop, type Relay, type Through, type WayKind, type WayTest, type WayTry } from '../shared/ways'
 import { HEALTH_INTERVAL_MS, usesTun, WARP_FIREFOX, WARP_FULL_SPEED_REGIONS, warpFullSpeedRegion } from '../shared/types'
-import type { PublicMeasured } from '../shared/publicscore'
+import { ipFactor, type PublicMeasured } from '../shared/publicscore'
 import type { AppRoute, AppRule, AppTraffic, CoreStatus, EmergencyTry, FirefoxInfo, HealthCheck, LogLine, MtuResult, ServerProfile, Settings, SpeedPath, SpeedResult, SpeedTestResult, TrafficStats, WarpCheck, WarpDiagnosis, WarpFirefox, WarpSpeedFind, WarpSpeedTry, WarpFound, WarpMethod, WarpNameResult, WarpNames } from '../shared/types'
 
 export interface CorePaths {
@@ -190,6 +190,7 @@ export interface PublicSample {
   /** The address the exit reported, and its quick IP score (self-reported by the exit). */
   exitIp?: string
   ipScore?: number
+  ipProxy?: boolean
 }
 
 /** A config from a public list that proved itself on this network. */
@@ -3243,7 +3244,7 @@ export class Core extends EventEmitter {
           const [exit, report] = await Promise.all([quickExit(port), quickIpReport(port).catch(() => undefined)])
           // No answer: it doesn't really carry traffic, or it tampers with HTTPS. In Iran: filtered there too.
           if (exit && exit !== 'IR')
-            sampled.push({ server: current, exit, exitIp: report?.ip, ipScore: report?.score, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS) })
+            sampled.push({ server: current, exit, exitIp: report?.ip, ipScore: report?.score, ipProxy: report?.proxy === true || report?.vpn === true || report?.tor === true ? true : undefined, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS) })
         }).catch((e) => this.log(`Public configs: one couldn't be started (${e instanceof Error ? e.message : e})`))
       }
     }
@@ -3278,7 +3279,7 @@ export class Core extends EventEmitter {
     const shortlist = pickSample(answering, latency, PUBLIC_SAMPLE_MAX)
     progress('measure', shortlist.length)
     const sampled = await this.samplePublic(shortlist, PUBLIC_SAMPLE_WORKERS)
-    sampled.sort((a, b) => (b.rough ?? 0) - (a.rough ?? 0) || latency.get(a.server.id)! - latency.get(b.server.id)!)
+    sampled.sort((a, b) => (b.rough ?? 0) * ipFactor(b) - (a.rough ?? 0) * ipFactor(a) || latency.get(a.server.id)! - latency.get(b.server.id)!)
     const finalists = sampled.slice(0, PUBLIC_MEASURE_MAX)
 
     // The best ones get two more pings, so one lucky answer doesn't count for much.
@@ -3301,7 +3302,7 @@ export class Core extends EventEmitter {
           const probes = held.times.length + held.lost
           const ok = sites.filter((s) => s.state === 'ok').length
           if (held.cut || held.lost / probes > PUBLIC_LOST_MAX || !sites.some((s) => s.state !== 'dead')) return
-          steady.push({ server, exit, exitIp: next.exitIp, ipScore: next.ipScore, latency: middleOf(pings), downMbps: rough, jitterMs: jitterOf(held.times), probes, lost: held.lost, sites: { ok, of: sites.length } })
+          steady.push({ server, exit, exitIp: next.exitIp, ipScore: next.ipScore, ipProxy: next.ipProxy, latency: middleOf(pings), downMbps: rough, jitterMs: jitterOf(held.times), probes, lost: held.lost, sites: { ok, of: sites.length } })
         }).catch(() => undefined)
       }
     }

@@ -795,7 +795,7 @@ function refreshPublicConfigs(): Promise<ImportResult> {
         name: `Public ${i + 1}`,
         subscriptionId: id,
         latency: f.latency,
-        publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
+        publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, ipProxy: f.ipProxy, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
       }))
       // The test can miss the config this PC is connected through; it stays until the user moves.
       // A starred (pinned) public exit stays too, exactly as starred: a list refresh never drops it.

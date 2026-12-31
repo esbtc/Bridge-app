@@ -59,6 +59,10 @@ const SOURCES = [
   { repo: 'hamedcode/port-based-v2ray-configs', path: 'sub/vless.txt' },
   { repo: 'nyeinkokoaung404/V2ray-Configs', path: 'All_Configs_Sub.txt' },
   { repo: 'mahdibland/V2RayAggregator', branch: 'master', path: 'Eternity.txt' },
+  // Rebuilt daily from measurement; sampled 2026-12-31 as the least datacentre-heavy candidate.
+  // An ordinary source, no guaranteed share: the gain is diversity, not proven cleanliness.
+  { repo: 'morpheusadam/v2ray-config', path: 'subs/bundles/iran.txt' },
+  { repo: 'morpheusadam/v2ray-config', path: 'subs/bundles/best.txt' },
 ]
 
 const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string; path: string }) => [`https://raw.githubusercontent.com/${repo}/${branch}/${path}`, `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${path}`]

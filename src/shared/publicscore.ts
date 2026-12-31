@@ -16,6 +16,8 @@ export interface PublicMeasured {
    * the screen labels it so, and ranking only ever uses its broad band (see bandedRank).
    */
   ipScore?: number
+  /** A source flagged the exit as a proxy/VPN/Tor (self-reported like ipScore). */ 
+  ipProxy?: boolean
   /** How much one request's time differs from the next one's. */
   jitterMs?: number
   /** Requests sent over a while, and how many got no answer. */
@@ -44,7 +46,21 @@ export function publicScore(s: { latency?: number; publicConfig?: PublicMeasured
   const kept = m.probes ? 1 - (m.lost ?? 0) / m.probes : 1
   const open = m.sites?.of ? Math.max(m.sites.ok / m.sites.of, 0.05) : 1
   const up = m.upMbps === undefined ? 1 : Math.max(Math.min(m.upMbps / ENOUGH_UP_MBPS, 1), 0.15)
-  return up * (speed / (1 + (s.latency + (m.jitterMs ?? 0)) / 400)) * kept ** 3 * open * (s.latency > SLOW_PING_MS ? 0.1 : 1)
+  return up * (speed / (1 + (s.latency + (m.jitterMs ?? 0)) / 400)) * kept ** 3 * open * ipFactor(m) * (s.latency > SLOW_PING_MS ? 0.1 : 1)
+}
+
+/**
+ * How much the exit's IP quality counts in the measured score. The score is self-reported
+ * (see ipScore), so only its broad band counts and the factor is bounded: a faked perfect
+ * score gains at most about twice a poor one, and measured speed/steadiness still decide
+ * between exits in the same band. A proxy/VPN/Tor flag takes more off, on top of the
+ * deduction already inside ipScore, because flagged exits are what sites block first.
+ * Unknown (no check answered) sits between clean and middling: not rewarded, not buried.
+ */
+export function ipFactor(m: PublicMeasured): number {
+  const band = scoreBand(m.ipScore)
+  const base = band === 2 ? 1 : band === 1 ? 0.7 : band === 0 ? 0.45 : 0.85
+  return m.ipProxy ? base * 0.6 : base
 }
 
 /** Best first; the ones that don't answer go last, otherwise as they came. */
@@ -68,7 +84,7 @@ export function scoreBand(score: number | undefined): number {
  * (see PublicMeasured.ipScore), so an exact score ranking would let an operator who fakes a
  * perfect score always be picked; a band keeps the signal, not the crown, and the ping inside
  * it is measured here, not reported by the exit. Bulldozer's own performance score above is
- * measured locally, so which configs are kept at all still ranks by that exactly.
+ * measured locally, so which configs are kept at all ranks by that, weighted by ipFactor's bounded band factor.
  */
 export function bandedRank<T>(found: T[], score: (t: T) => number | undefined, ping: (t: T) => number | undefined, random: () => number = Math.random): T[] {
   const bands = new Map<number, T[]>()

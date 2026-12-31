@@ -11,7 +11,7 @@ import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPubl
 import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
-import { bandedRank, byPublicScore, publicScore, scoreBand } from '../src/shared/publicscore'
+import { bandedRank, byPublicScore, ipFactor, publicScore, scoreBand } from '../src/shared/publicscore'
 import { effectiveThrough } from '../src/shared/ways'
 
 const root = join(__dirname, '..')
@@ -151,6 +151,14 @@ function offline() {
   check(names(upload) === 'both ways,slow upload,held back', `an upload that is held back counts (${names(upload)})`)
   check(publicScore({ latency: 100, publicConfig: { downMbps: 50 } }) === publicScore({ latency: 100, publicConfig: { downMbps: 50, upMbps: 20 } }), 'an upload that could not be measured is not held against it')
   check(publicScore({ latency: -1, publicConfig: { downMbps: 90 } }) === 0 && publicScore({}) === 0, 'one that does not answer is worth nothing')
+  check(ipFactor({ ipScore: 95 }) === 1 && ipFactor({ ipScore: 60 }) === 0.7 && ipFactor({ ipScore: 20 }) === 0.45 && ipFactor({}) === 0.85, 'IP quality counts by broad band only')
+  check(ipFactor({ ipScore: 95, ipProxy: true }) === 0.6 && ipFactor({ ipScore: 20, ipProxy: true }) < ipFactor({ ipScore: 20 }), 'a proxy/VPN/Tor flag is penalised on top of the score')
+  const cleanVsDirty = rankPublic([
+    { name: 'fast dirty', latency: 100, downMbps: 40, ipScore: 20, ipProxy: true, ...good },
+    { name: 'slower clean', latency: 300, downMbps: 40, ipScore: 90, ...good }
+  ])
+  check(names(cleanVsDirty) === 'slower clean,fast dirty', 'a clean exit outranks a faster flagged one for the kept places')
+  check(publicScore({ latency: 100, publicConfig: { downMbps: 40, ipScore: 100 } }) / publicScore({ latency: 100, publicConfig: { downMbps: 40, ipScore: 0 } }) < 2.5, 'a faked perfect score gains a bounded factor, not the crown')
   check(names(byPublicScore([{ name: 'dead', latency: -1 }, { name: 'untested' }, { name: 'ok', latency: 900, publicConfig: { downMbps: 3 } }])) === 'ok,untested,dead', 'the list shows the ones that do not answer last')
 
   console.log('Leaving a config that has become slow')
