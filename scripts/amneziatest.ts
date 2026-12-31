@@ -191,17 +191,39 @@ check(normalizeCaptchaSolution(' ۱۲3４٥ ') === '12345', 'Persian, full-width
 check(normalizeCaptchaSolution('abc') === 'abc', 'no digits falls back to the text')
 
 // NOHANDSHAKE from the helper reaches onHandshake(false), and a late CONNECTED clears it.
+// The fake helper is this Node binary under another name: launchAmnezia spawns it as
+// `fake-awg connect --conf - --port 1`, and Node runs the `connect` script in the working
+// directory. A shell script would not spawn on Windows (ENOENT), and a .cmd shim would
+// need a shell; a copied node.exe spawns exactly like the real helper everywhere.
 void (async () => {
-  const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs')
+  const { mkdtempSync, writeFileSync, copyFileSync, symlinkSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const { join } = await import('node:path')
   const dir = mkdtempSync(join(tmpdir(), 'awg-fake-'))
-  const exe = join(dir, 'fake-awg')
-  writeFileSync(exe, '#!/bin/sh\ncat >/dev/null\necho "BULLDOZER-AMNEZIA READY 1"\necho "BULLDOZER-AMNEZIA NOHANDSHAKE 20"\nsleep 0.2\necho "BULLDOZER-AMNEZIA CONNECTED"\nsleep 0.2\n')
-  chmodSync(exe, 0o755)
+  const exe = join(dir, process.platform === 'win32' ? 'fake-awg.exe' : 'fake-awg')
+  try {
+    symlinkSync(process.execPath, exe)
+  } catch {
+    copyFileSync(process.execPath, exe)
+  }
+  writeFileSync(
+    join(dir, 'connect'),
+    "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{" +
+      "console.log('BULLDOZER-AMNEZIA READY 1');" +
+      "console.log('BULLDOZER-AMNEZIA NOHANDSHAKE 20');" +
+      "setTimeout(()=>console.log('BULLDOZER-AMNEZIA CONNECTED'),200);" +
+      'setTimeout(()=>{},400)})\n'
+  )
   const seen: boolean[] = []
   const logs: string[] = []
-  const launched = await launchAmnezia(exe, awgConf, 1, { log: (t) => logs.push(t), onHandshake: (ok) => seen.push(ok) })
+  const cwd = process.cwd()
+  process.chdir(dir)
+  let launched
+  try {
+    launched = await launchAmnezia(exe, awgConf, 1, { log: (t) => logs.push(t), onHandshake: (ok) => seen.push(ok) })
+  } finally {
+    process.chdir(cwd)
+  }
   await new Promise((r) => setTimeout(r, 600))
   launched.child.kill()
   check(seen.join(',') === 'false,true', `handshake silence then late answer reported (${seen})`)
