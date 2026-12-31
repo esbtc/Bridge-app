@@ -13,6 +13,22 @@ export const WARP_IDENTITY_FILE = 'aether-masque.toml'
 /** WireGuard's account: one of its own, since an account takes either a MASQUE key or a WireGuard one. */
 export const WARP_WG_IDENTITY_FILE = 'aether.toml'
 
+/**
+ * Aether rewrites its identity file on every start (temp file, then rename over it), so two
+ * attempts sharing one account folder can meet on Windows as "Access is denied. (os error 5)"
+ * before any gateway is tried. Each attempt therefore runs on its own copy of these files.
+ */
+export function warpAccountFiles(names: string[]): string[] {
+  return names.filter((n) => /^aether(?:-[a-z0-9-]+)?\.toml$/i.test(n))
+}
+
+/** Aether's bare Windows denial when its account files are held or not writable. */
+export const WARP_ACCESS_DENIED = /access is denied.*\(os error 5\)/i
+
+export function warpDeniedMessage(method: WarpMethod): string {
+  return `${warpLabel(method)}: Windows denied Aether access to its WARP account files — another Bulldozer window, a leftover Aether, or antivirus may hold them; close other Bulldozer windows and try again`
+}
+
 /** The ways over UDP, about twice as fast as HTTP/2: worth a few seconds' wait once another works. */
 export const FAST_WARP_METHODS: WarpMethod[] = ['h3', 'wireguard', 'h3-ipv6']
 /** Whether the firewall can read a server name in this method's first packets. */

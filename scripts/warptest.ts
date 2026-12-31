@@ -16,7 +16,7 @@ import { Core } from '../src/main/core'
 import { parseLink } from '../src/main/parser'
 import { DEFAULT_SETTINGS } from '../src/main/store'
 import { parseSniList, SNI_LIST_EVERY_MS, SNI_LIST_MAX, SNI_LIST_URLS, SniList } from '../src/main/snilist'
-import { orderSniWays, sniVerdict, type SniWay, markFailedSnis, nameCutTunnel, sniFinderNames, SNI_FINDER_POOL, WARP_EARLY_DEATH_MS, cleanMasqueSnis, GOOL_RETRY_MS, markSnis, SNI_CUT_FORGET_MS, isHostName, isWarpConfig, MASQUE_SNIS, WARP_SNI_CANDIDATES, masqueSni, nextMasqueSni, WARP_STALLED, newWarpConfig, newWarpServer, parseWarpLine, parseWarpShareLink, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, warpArgs, warpExitCountry, warpGateway, warpMethods, warpReady, warpServerFromLink, warpShareLink, fastWay, forgetWay, knownWay, rememberWay, spareMethods, takeGateway, WARP_GATEWAYS, type WarpState } from '../src/main/warp'
+import { orderSniWays, sniVerdict, type SniWay, markFailedSnis, nameCutTunnel, sniFinderNames, SNI_FINDER_POOL, WARP_EARLY_DEATH_MS, cleanMasqueSnis, GOOL_RETRY_MS, markSnis, SNI_CUT_FORGET_MS, isHostName, isWarpConfig, MASQUE_SNIS, WARP_SNI_CANDIDATES, masqueSni, nextMasqueSni, WARP_STALLED, newWarpConfig, newWarpServer, parseWarpLine, parseWarpShareLink, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, WARP_ACCESS_DENIED, warpAccountFiles, warpArgs, warpDeniedMessage, warpExitCountry, warpGateway, warpMethods, warpReady, warpServerFromLink, warpShareLink, fastWay, forgetWay, knownWay, rememberWay, spareMethods, takeGateway, WARP_GATEWAYS, type WarpState } from '../src/main/warp'
 import { h3Gateways, WARP_WG_IDENTITY_FILE, WARP_H3_ADDRESSES, WARP_H3_PORTS, WARP_FIREFOX_PEERS, psiphonArgs, rescueMethods, steadyFirst } from '../src/main/warp'
 import { WARP_NO_WAY } from '../src/main/core'
 import { FIREFOX_SIGN_IN, newFirefoxServer } from '../src/main/firefox'
@@ -201,6 +201,8 @@ function offline() {
   check(gool.includes('--gool --h2') && gool.includes('--exit-loc !IR'), `gool refuses Iranian exits: ${gool}`)
   check(warpExitCountry('[+] masque exit: 104.28.214.161, IR via FRA, 316ms to cloudflare, warp on') === 'IR', 'exit country read from the log')
   check(!warpReady('[+] socks5 server listening on 127.0.0.1:52859', 21819), "gool's internal port is not taken for the real one")
+  check(warpAccountFiles(['aether.toml', 'aether-masque.toml', 'aether-masque-lastconn.toml', 'aether-gool.toml', '.aether-masque.toml.123.abcd.tmp', 'bulldozer-warp-state.json', 'starter-account']).join() === 'aether.toml,aether-masque.toml,aether-masque-lastconn.toml,aether-gool.toml', 'each WARP attempt copies only Aether account files, not state or temp files')
+  check(WARP_ACCESS_DENIED.test('Error: io: Access is denied. (os error 5)') && warpDeniedMessage('h2').includes('close other Bulldozer windows'), 'the Windows account-file denial is named plainly, not as a bare exit code')
   const line = parseWarpLine('[2026-11-01T13:44:28.292Z INFO  aether::socks] [+] socks5 server listening on 127.0.0.1:21819')
   check(line.level === 'info' && line.text.startsWith('[+] socks5') && warpReady(line.text, 21819), 'ready line parsed')
   check(parseWarpLine('[2026-11-01T13:44:28.292Z WARN  aether] [-] gateway lost').level === 'warn', 'warn level parsed')

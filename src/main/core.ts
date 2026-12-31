@@ -2,7 +2,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { buildConfig, buildHelperConfig, NORMAL_MODE, TCP_ONLY_MODE, buildTestConfig, processPathRegex, serverTag, SPEED_TEST_PORTS, withServerIp, SITES_INBOUND, writeAppRuleSets, writeSiteRuleSet, type ClashApi } from './config'
 import { siteDomains } from '../shared/sites'
@@ -14,7 +14,7 @@ import { networkInterfaces } from 'node:os'
 import { DnsRelay } from './dnsrelay'
 import { DOH_SERVERS, pickDirectDns, ServerResolver } from './resolve'
 import { buildXrayConfig, needsRelay, xrayServer, xrayWithServerIp, type XrayOutbound } from './xray'
-import { FAST_WARP_METHODS, h3Gateways, showsServerName, WARP_H3_GATEWAY_MS, WARP_WG_IDENTITY_FILE, SNI_BACKGROUND_PARALLEL, SNI_BACKGROUND_SCREEN, SNI_HOPELESS_AFTER, SNI_HOPELESS_WAIT_MS, steadyFirst, cutOften, WARP_CUTS_WINDOW_MS, WARP_FIREFOX_CONNECT_MS, WARP_FIREFOX_COUNTRY, WARP_FIREFOX_PEERS, WARP_FIREFOX_REST_MS, WARP_FIREFOX_TUNNEL_MS, psiphonArgs, rescueMethods, SPARE_AGAIN_MS, SPARE_RESCUE_MS, WARP_RESCUE_MS, cleanMasqueSnis, fastestTry, fastWay, markSnis, sniRecentlyCut, SNI_RESERVE, SNI_SEARCH_EVERY_MS, GOOL_RETRY_MS, isHostName, isWarp, masqueSni, masqueSniOrder, SPEED_FIND_AGAIN, SPEED_FIND_HOLD_MS, SPEED_FIND_MEASURE, speedFindTries, SNI_FINDER_ENOUGH, SNI_FINDER_NAME_MS, SNI_FINDER_PARALLEL, SNI_FINDER_MS, sniFinderNames, markFailedSnis, nameCutTunnel, SNI_SCREEN_MS, SNI_SCREEN_PARALLEL, WARP_SNI_CANDIDATES, WARP_TEST_ADDRESS, WARP_TEST_ADDRESS6, MASQUE_SNIS, orderSniWays, sniVerdict, type SniTally, type SniWay, WARP_TEST_NAME_MS, WARP_TEST_PARALLEL, WARP_TEST_PROBE_EVERY_MS, WARP_TEST_PROBE_MS, WARP_TEST_UDP_MS, nextMasqueSni, WARP_STALLED, WARP_STALL_WINDOW_MS, WARP_STALLS_TO_SWITCH, parseWarpLine, parseWarpShareLink, WARP_SHARE_SCHEME, WARP_STARTER_LIST, WARP_STARTER_MARK, prefersForeignExit, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_MAX_EXIT_REFUSED, WARP_NO_IPV6, WARP_REGISTER_TRIES, WARP_STATE_FILE, waitForGool, waitForH3, warpArgs, warpExitCountry, warpGateway, warpLabel, warpMethods, warpReady, type PsiphonChain, type WarpHandoff, warpRegisterArgs, warpShareLink, type WarpState, forgetWay, knownWay, rememberWay, type WarpWay, SPARE_AFTER_FAILING_MS, WARP_EARLY_DEATH_MS, WARP_TEST_HIDDEN_MS, SPARE_AFTER_MS, SPARE_CHECK_MS, SPARE_CONNECT_MS, SPARE_FIRST_CHECK_MS, SPARE_WAIT_MAX_MS, spareMethods, takeGateway, takesGateway, WARP_OWN_GATEWAY_MS, WARP_WAY_MS, WARP_WAY_PROVEN_MS } from './warp'
+import { FAST_WARP_METHODS, h3Gateways, showsServerName, WARP_H3_GATEWAY_MS, WARP_WG_IDENTITY_FILE, SNI_BACKGROUND_PARALLEL, SNI_BACKGROUND_SCREEN, SNI_HOPELESS_AFTER, SNI_HOPELESS_WAIT_MS, steadyFirst, cutOften, WARP_CUTS_WINDOW_MS, WARP_FIREFOX_CONNECT_MS, WARP_FIREFOX_COUNTRY, WARP_FIREFOX_PEERS, WARP_FIREFOX_REST_MS, WARP_FIREFOX_TUNNEL_MS, psiphonArgs, rescueMethods, SPARE_AGAIN_MS, SPARE_RESCUE_MS, WARP_RESCUE_MS, cleanMasqueSnis, fastestTry, fastWay, markSnis, sniRecentlyCut, SNI_RESERVE, SNI_SEARCH_EVERY_MS, GOOL_RETRY_MS, isHostName, isWarp, masqueSni, masqueSniOrder, SPEED_FIND_AGAIN, SPEED_FIND_HOLD_MS, SPEED_FIND_MEASURE, speedFindTries, SNI_FINDER_ENOUGH, SNI_FINDER_NAME_MS, SNI_FINDER_PARALLEL, SNI_FINDER_MS, sniFinderNames, markFailedSnis, nameCutTunnel, SNI_SCREEN_MS, SNI_SCREEN_PARALLEL, WARP_SNI_CANDIDATES, WARP_TEST_ADDRESS, WARP_TEST_ADDRESS6, MASQUE_SNIS, orderSniWays, sniVerdict, type SniTally, type SniWay, WARP_TEST_NAME_MS, WARP_TEST_PARALLEL, WARP_TEST_PROBE_EVERY_MS, WARP_TEST_PROBE_MS, WARP_TEST_UDP_MS, nextMasqueSni, WARP_STALLED, WARP_STALL_WINDOW_MS, WARP_STALLS_TO_SWITCH, parseWarpLine, parseWarpShareLink, WARP_SHARE_SCHEME, WARP_STARTER_LIST, WARP_STARTER_MARK, prefersForeignExit, WARP_EXIT_REFUSED, WARP_FIND_METHODS, WARP_IDENTITY_FILE, WARP_MAX_EXIT_REFUSED, WARP_NO_IPV6, WARP_REGISTER_TRIES, WARP_STATE_FILE, WARP_ACCESS_DENIED, warpAccountFiles, warpDeniedMessage, waitForGool, waitForH3, warpArgs, warpExitCountry, warpGateway, warpLabel, warpMethods, warpReady, type PsiphonChain, type WarpHandoff, warpRegisterArgs, warpShareLink, type WarpState, forgetWay, knownWay, rememberWay, type WarpWay, SPARE_AFTER_FAILING_MS, WARP_EARLY_DEATH_MS, WARP_TEST_HIDDEN_MS, SPARE_AFTER_MS, SPARE_CHECK_MS, SPARE_CONNECT_MS, SPARE_FIRST_CHECK_MS, SPARE_WAIT_MAX_MS, spareMethods, takeGateway, takesGateway, WARP_OWN_GATEWAY_MS, WARP_WAY_MS, WARP_WAY_PROVEN_MS } from './warp'
 import { currentNetwork, startHelloRelay, type HelloRelay, type HelloStyle } from './hello'
 import { clearSystemProxy, flushDns, freePort, hasInternetIpv6, internetIpv6, stopOrphans, networkInfo, setHostRoutes, setSystemProxy } from './system'
 import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
@@ -814,10 +814,11 @@ export class Core extends EventEmitter {
   }
 
   /** Starts aether.exe, logging its output under `tag`; `onLine` sees each message. */
-  private spawnAether(args: string[], tag: string, onLine?: (text: string) => void, quiet = false): ChildProcess {
+  private spawnAether(args: string[], tag: string, onLine?: (text: string) => void, quiet = false, cwd = this.warpDir): ChildProcess {
+    mkdirSync(cwd, { recursive: true })
     // Its own 15 s between two signs of life and 20 s for the answer leave a cut tunnel up for over half a minute.
     const env = { ...process.env, AETHER_MASQUE_H2_KEEPALIVE_SECS: '8', AETHER_MASQUE_H2_KEEPALIVE_TIMEOUT_SECS: '10' }
-    const child = spawn(this.paths.aether!, args, { windowsHide: true, cwd: this.warpDir, env })
+    const child = spawn(this.paths.aether!, args, { windowsHide: true, cwd, env })
     child.stdin?.end()
     this.warpChildren.add(child)
     child.once('exit', () => this.warpChildren.delete(child))
@@ -832,6 +833,76 @@ export class Core extends EventEmitter {
     child.stdout?.on('data', feed)
     child.stderr?.on('data', feed)
     return child
+  }
+
+  /**
+   * One attempt's own copy of the WARP account. Aether rewrites the identity file on every
+   * start by renaming a temp file over it; attempts racing on one folder (or a leftover
+   * Aether holding it) die on Windows with "Access is denied. (os error 5)" before trying a
+   * gateway. The winner's copy is written back when its tunnel ends.
+   */
+  private isolateWarpAccount(account: WarpAccount): { account: WarpAccount; dir: string; done: (won: boolean) => void } {
+    const from = dirname(account.config)
+    const dir = join(this.warpDir, 'tries', randomUUID())
+    mkdirSync(from, { recursive: true })
+    mkdirSync(dir, { recursive: true })
+    const own = from === this.warpDir
+    try {
+      for (const name of warpAccountFiles(readdirSync(from))) {
+        try {
+          copyFileSync(join(from, name), join(dir, name))
+        } catch (e) {
+          const code = (e as NodeJS.ErrnoException).code
+          if (code !== 'EACCES' && code !== 'EPERM') throw e
+          // The saved identity itself is unreadable (made by an elevated run, or held):
+          // set it aside when the folder allows, so a fresh account can be made and kept.
+          let moved = false
+          if (own) {
+            try {
+              renameSync(join(from, name), join(from, `${name}.denied-${Date.now()}`))
+              moved = true
+            } catch {
+              // The folder is not writable either; the error below says so plainly.
+            }
+          }
+          if (!moved) throw new Error('Windows denied access to the saved WARP account files — close other Bulldozer windows (and check antivirus), then try again')
+          this.log(`Free WARP: the saved account file ${name} could not be read, so it was set aside and a fresh account will be made`, 'warn')
+        }
+      }
+    } catch (e) {
+      rmSync(dir, { recursive: true, force: true })
+      throw e
+    }
+    let finished = false
+    return {
+      account: { config: join(dir, 'aether.toml'), verify: account.verify },
+      dir,
+      done: (won) => {
+        if (finished) return
+        finished = true
+        try {
+          if (won) {
+            mkdirSync(from, { recursive: true })
+            for (const name of warpAccountFiles(readdirSync(dir))) {
+              try {
+                copyFileSync(join(dir, name), join(from, name))
+              } catch {
+                // The tunnel already worked; keeping its account is best-effort.
+              }
+            }
+          }
+        } finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
+      }
+    }
+  }
+
+  /** Stops Aether processes a crashed Bulldozer left behind, holding the account files. */
+  private async clearWarpOrphans(): Promise<void> {
+    if (process.platform !== 'win32' || !this.paths.aether) return
+    const stopped = await stopOrphans(this.paths.aether, this.warpDir).catch(() => 0)
+    if (stopped) this.log(`Free WARP: stopped ${stopped} leftover Aether process(es) holding the account files`, 'warn')
   }
 
   /** The gateways given out lately (see takeGateway). */
@@ -915,16 +986,18 @@ export class Core extends EventEmitter {
       relay?.stop()
       throw new Cancelled()
     }
+    const isolated = this.isolateWarpAccount(account)
     return new Promise((resolve, reject) => {
       const t0 = Date.now()
       let won: WarpWinner | undefined
       let exit: string | undefined
       let gateway: string | undefined
       let refused = 0
+      let denied = false
       let stalls: number[] = []
       const abroad = opts.fresh || method !== 'h3' ? undefined : this.handoff
       const handoff = opts.firefox?.use === 'start' ? { proxyPort: opts.firefox.port } : abroad
-      const child = this.spawnAether(warpArgs(method, port, account.config, opts.peer, opts.fresh, account.verify, psiphon, name, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port), `warp ${method}`, (text) => {
+      const child = this.spawnAether(warpArgs(method, port, isolated.account.config, opts.peer, opts.fresh, account.verify, psiphon, name, handoff, opts.firefox?.use === 'all' ? opts.firefox.port : relay?.port), `warp ${method}`, (text) => {
         if (won) {
           // Only Gool checks its exit before serving; the others print it just after.
           won.exit ??= warpExitCountry(text)
@@ -940,6 +1013,7 @@ export class Core extends EventEmitter {
           }
           return
         }
+        if (WARP_ACCESS_DENIED.test(text)) denied = true
         exit = warpExitCountry(text) ?? exit
         // The first edge is Gool's outer hop, the one a saved config has to name.
         gateway ??= warpGateway(text)
@@ -975,14 +1049,17 @@ export class Core extends EventEmitter {
             indirect: !!psiphon || !!abroad
           })
         )
-      }, opts.quiet)
+      }, opts.quiet, isolated.dir)
       opts.onChild?.(child)
       if (method === 'wireguard') {
         this.wireguardChild = child
         child.once('close', () => this.wireguardChild === child && (this.wireguardChild = undefined))
       }
       // 'close' and not 'exit', whose listeners killProcess takes off.
-      child.once('close', () => relay?.stop())
+      child.once('close', () => {
+        relay?.stop()
+        isolated.done(!!won)
+      })
       // A test's tunnel: Stop ends it at once, even while Bulldozer is connected.
       if (opts.fresh) {
         this.testChildren.add(child)
@@ -998,7 +1075,7 @@ export class Core extends EventEmitter {
       // connect that was cancelled) would wait for ever; the window then said "reply was never sent".
       for (const event of ['exit', 'close'] as const) child.once(event, (code) => {
         clearTimeout(timer)
-        if (!won) reject(new Error(`${warpLabel(method)}: ${late ? `no working gateway within ${timeoutMs / 1000} s` : `stopped (exit code ${code})`}`))
+        if (!won) reject(new Error(denied ? warpDeniedMessage(method) : `${warpLabel(method)}: ${late ? `no working gateway within ${timeoutMs / 1000} s` : `stopped (exit code ${code})`}`))
       })
     })
   }
@@ -2119,6 +2196,7 @@ export class Core extends EventEmitter {
    */
   private async openWarpApart(stopped: () => boolean, patient = false, spare = false): Promise<Opened> {
     if (!this.paths.aether || !existsSync(this.paths.aether)) throw new Error('WARP core (aether.exe) not found; reinstall Bulldozer')
+    await this.clearWarpOrphans()
     await this.ensureWarpAccount(stopped)
     const net = await currentNetwork(this.paths.hello)
     const state = this.readWarpState()
@@ -2546,6 +2624,7 @@ export class Core extends EventEmitter {
     // A received config brings its own account. Otherwise one account for every attempt, made
     // once and kept: Cloudflare limits new sign-ups.
     const account = shared ? this.sharedWarpAccount(server) : this.ownWarpAccount
+    await this.clearWarpOrphans()
     if (!shared && !existsSync(join(this.warpDir, WARP_IDENTITY_FILE))) await this.registerWarp(() => this.checkCancelled(gen))
     const methods = this.readyMethods(warpMethods(server.warp), shared)
     const peer = server.warp?.peer
