@@ -147,7 +147,7 @@ export function torrc(o: { port: number; data: string; geoip: string; country?: 
     ...(o.country && /^[a-z]{2}$/i.test(o.country) ? [`ExitNodes {${o.country.toLowerCase()}}`, 'StrictNodes 1'] : []),
     // Tunnels that carry it may let only the web's ports out.
     ...(o.through ? [`Socks5Proxy 127.0.0.1:${o.through}`, 'ReachableAddresses *:443,*:80,*:8443,*:8080'] : []),
-    ...(o.bridges?.length ? ['UseBulldozers 1', 'ClientTransportPlugin obfs4,webtunnel,meek_lite,snowflake exec lyrebird.exe', ...o.bridges.map((b) => `Bulldozer ${b}`)] : []),
+    ...(o.bridges?.length ? ['UseBridges 1', 'ClientTransportPlugin obfs4,webtunnel,meek_lite,snowflake exec lyrebird.exe', ...o.bridges.map((b) => `Bridge ${b}`)] : []),
     ''
   ].join('\n')
 }
