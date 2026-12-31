@@ -98,6 +98,79 @@ about parts that are not listed.
   instead of looking dead. There is no fake TCP ping for these UDP servers:
   latency is measured through a real tunnel or not at all.
 
+## What the public-exit and IP-quality phase added
+
+- **The public pool has anti-flood caps and a list guard.** From the public
+  lists, at most 4 configs from one host and 8 from one subnet (/24, or IPv6
+  /64) are ever taken, at most 2 kept exits leave from one subnet, and a
+  fresh download replaces the kept configs only when it still holds at
+  least 50 usable configs and at least a quarter of the last good
+  download's usable count. A truncated or replaced answer therefore can't
+  wipe out the configs already kept. Private, loopback, link-local,
+  multicast and IPv4-mapped forms of them, and localhost/.lan/.local/
+  .internal names, are refused as before, mapped forms included.
+- **Pool IP scores are self-reported, and labelled so.** A public config's
+  quick IP score comes from ip-api.com asked through the exit itself over
+  plain HTTP (its free plan has no https), so the exit can lie about who
+  it is. The screen says "self-reported by the exit", and ranking uses
+  only broad bands (80+, 50+, under 50, unknown last) with the locally
+  measured ping inside the band, so faking a perfect score wins no fixed
+  place. Which configs are kept at all is still decided by Bulldozer's own
+  measured speed, steadiness and sites opened, which the exit cannot fake.
+- **Favorite exits are pinned exactly.** Starring a public config or one of
+  your own keeps the whole config (encrypted in state.json with the
+  servers); connecting uses exactly it, a public-list refresh never drops
+  it, and slowness alone never moves off it. A free way's settings are
+  kept instead and its exit address may differ; the screen says so. One
+  starred over 14 days ago shows a hint that its address and score may
+  have changed.
+- **IP quality is checked through the exit itself.** For every way's exit,
+  Bulldozer asks keyless public sources (ip-api.com, proxycheck.io,
+  ip2location.io, StopForumSpam, DNS blocklists over DNS-over-HTTPS,
+  RIPEstat, PeeringDB) from the exit's address, so the exit address is
+  what those services learn — the same disclosure any site you open makes,
+  and the reason the check runs only while connected. The score follows
+  ipcheck.ing's published method (network type, anonymity, abuse, ASN
+  neighbourhood, ASN-geo match); it is Bulldozer's own reimplementation,
+  not ipcheck.ing's server score. A source that doesn't answer is left
+  out and shown as unavailable, never guessed. Optional free keys the
+  user brings (ipapi.is, IPQualityScore, Scamalytics, IP2Location.io) are
+  kept encrypted in state.json and sent only to their own service, in a
+  header over https — except Scamalytics, which takes its key in the
+  address, also over https. Reports are cached per exit address for six
+  hours in state.json (plain, like other settings: an exit address and
+  what sources said about it).
+- **ipcheck.ing opens in Bulldozer's own window, through the tunnel only.**
+  The window has a session of its own whose proxy is the connection's own
+  password-protected local port (a fresh password per connection, loopback
+  only, always routed to the VPN). There is no direct fallback: with the
+  tunnel down the session proxy points at a dead port and the page does
+  not load. Navigation is limited to ipcheck.ing and its sign-in (the
+  Firebase popup opens in a second window on the same session, opener
+  kept); requests to loopback, private or link-local addresses and
+  non-web schemes are refused; the proxy password is given only to that
+  exact local proxy and only so often; no permission (camera, microphone,
+  location, notifications) is granted; the user agent doesn't call the
+  window Electron. Cookies and storage are kept in that session for the
+  user's own sign-in, and "Sign out of ipcheck.ing and clear its data" on
+  the Dashboard wipes them. The score read off the page follows the
+  current exit's address, and the public exit in use is held while the
+  window is open. Nothing is fetched until the user opens the window, and
+  each check spends the user's own free ipcheck.ing quota.
+- **WebRTC in that window.** Chromium is told never to send WebRTC UDP
+  outside the proxy (`disable_non_proxied_udp`, for the whole app), and
+  the RTC constructors are removed before page scripts through the
+  session's preload script. That is the honest Electron equivalent of
+  Android's document-start injection, not the identical guarantee: a page
+  script that somehow ran before the preload still could not send UDP
+  direct, because of the policy, but Bulldozer does not claim the
+  constructors are unreachable in every frame in every Chromium version.
+  Client-hint brands (Sec-CH-UA) are Chromium's own and are not rewritten;
+  Android rewrites "Android WebView" to "Google Chrome", and Google may
+  still refuse sign-in in this window — GitHub sign-in is the fallback,
+  and the window says so when Google's page opens.
+
+
 ## Residual risks (not yet hardened)
 
 - **The cores' working files are still plaintext.** While connected,
@@ -133,4 +206,7 @@ about parts that are not listed.
   Windows and its offline tests pass, but no real Amnezia server or
   Free/Premium key has been tried yet, and its loopback tunnel test does
   not pass on the Linux build VM (it fails the same way for the Android
-  source there).
+  source there). The ipcheck.ing window, its sign-in popup and the IP
+  quality sources have likewise not been tried live: the rules, parsing
+  and scoring are covered by offline tests with scripted answers, and no
+  one's account was used to test sign-in.
