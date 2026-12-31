@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ipKeys: { ipapiIs: '', ipqs: '', scamalytics: '', ip2location: '' },
   killSwitch: false,
   killOffered: false,
+  autoStart: false,
   settingsVersion: 4
 }
 

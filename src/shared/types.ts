@@ -472,6 +472,12 @@ export interface Settings {
   killSwitch: boolean
   /** The one-time kill-switch offer was answered (either way it isn't asked again). */
   killOffered: boolean
+  /**
+   * Start with Windows (the Run key, with --boot). Off by default; turning the kill switch
+   * on turns this on too, so a kill-switch connection can come back after a restart, and it
+   * can be turned off again here on its own.
+   */
+  autoStart: boolean
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }
@@ -501,6 +507,12 @@ export interface AppState {
   publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
   /** Exits the user starred (see shared/favorites.ts). Encrypted at rest with the servers. */
   favorites?: Favorite[]
+  /**
+   * The user connected and never disconnected. With the kill switch on, Bulldozer brings
+   * that connection back by itself after a restart (block first, then connect); the user's
+   * own Disconnect is what clears it. Kept plain: it is an intention, not a secret.
+   */
+  wantConnected?: boolean
   /** IP quality reports by exit address, fresh for six hours (see shared/ipcheck.ts). */
   ipReports?: Record<string, IpReport>
   /** ipcheck.ing's own IP Quality score by exit address, read off its page in Bulldozer's window. */

@@ -4,6 +4,7 @@
 // Usage: tsx scripts/killswitchtest.ts
 import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../src/shared/killswitch'
 import { engageAllScript, engageAppsScript, isRuleProgram, parsePolicy, releaseScript } from '../src/main/killswitch'
+import { autoStartCommand } from '../src/main/system'
 import type { AppRule } from '../src/shared/types'
 
 let failed = 0
@@ -71,6 +72,11 @@ console.log('The firewall scripts')
   check(rel.includes('Remove-NetFirewallRule'), 'release removes the rules')
   const policy = parsePolicy('Domain=Allow\r\nPrivate=Block\nPublic=NotConfigured\ngarbage\n')
   check(policy.Domain === 'Allow' && policy.Private === 'Block' && policy.Public === 'NotConfigured', 'the saved policy parses')
+}
+
+console.log('Boot')
+{
+  check(autoStartCommand('C:\\Program Files\\Bulldozer\\Bulldozer.exe') === '"C:\\Program Files\\Bulldozer\\Bulldozer.exe" --boot', 'the Run key starts Bulldozer told it is a boot start')
 }
 
 console.log(failed ? `\n${failed} failed` : '\nall ok')

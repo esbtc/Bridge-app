@@ -89,6 +89,12 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
             >
               <Switch checked={draft.killSwitch} onCheckedChange={(v) => set('killSwitch', v)} />
             </Row>
+            <Row
+              title={t('Start with Windows')}
+              description={t('Bulldozer starts when you sign in, hidden in the tray. With the kill switch on and a connection you never disconnected, it blocks traffic first and reconnects by itself after a restart. Turning the kill switch on turns this on too; you can turn it off here on its own, and then a restart leaves you unconnected until you open Bulldozer.')}
+            >
+              <Switch checked={draft.autoStart} onCheckedChange={(v) => set('autoStart', v)} />
+            </Row>
           </CardContent>
         </Card>
 

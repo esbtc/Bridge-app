@@ -224,3 +224,19 @@ export async function listProcesses(): Promise<RunningProcess[]> {
     .map((p) => ({ name: p.Path.split('\\').pop() || p.ProcessName, path: p.Path }))
     .sort((a, b) => a.name.localeCompare(b.name))
 }
+
+const RUN_KEY = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+
+/** What Windows runs at sign-in when Bulldozer starts with it: Bulldozer itself, told it is a boot start. */
+export function autoStartCommand(exe: string): string {
+  return `"${exe}" --boot`
+}
+
+/** Starts Bulldozer with Windows, or stops doing so (the current user's Run key; no admin needed). */
+export async function setAutoStart(enabled: boolean, exe: string): Promise<void> {
+  await powershell(
+    enabled
+      ? `Set-ItemProperty -Path '${RUN_KEY}' -Name Bulldozer -Value ${psQuote(autoStartCommand(exe))}`
+      : `Remove-ItemProperty -Path '${RUN_KEY}' -Name Bulldozer -ErrorAction SilentlyContinue`
+  )
+}

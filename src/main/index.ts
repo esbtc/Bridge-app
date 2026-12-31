@@ -20,8 +20,8 @@ import { electronSafeStorageBox } from './safestorage'
 import { generateLocalProxyPassword } from './localproxy'
 import { fetchSubscription, SubscriptionAnswer, type SubscriptionResult } from './subscription'
 import { forgetLan } from './lan'
-import { clearSystemProxy, flushDns, isAdmin, listProcesses, networkInfo, relaunchAsAdmin, stopLeftoverEngines } from './system'
-import { KillSwitch, blockedApps, killCover } from '../shared/killswitch'
+import { clearSystemProxy, flushDns, isAdmin, listProcesses, networkInfo, relaunchAsAdmin, setAutoStart, stopLeftoverEngines } from './system'
+import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../shared/killswitch'
 import { FirewallKillSwitch } from './killswitch'
 import { checkForUpdate, latestRelease, runInstaller, type Release } from './updater'
 import { downloadTo, type Fetcher } from './download'
@@ -239,8 +239,15 @@ async function killSwitchFailed(again: boolean): Promise<void> {
 }
 
 /** The user's own Disconnect: the one thing that always lets go. */
+/** The connection intention, kept across restarts: Connect sets it, Disconnect clears it. */
+function setWantConnected(want: boolean): void {
+  if (!!store.state.wantConnected === want) return
+  store.update((st) => (st.wantConnected = want))
+}
+
 async function disconnect(): Promise<void> {
   userDisconnecting = true
+  setWantConnected(false)
   try {
     ks.stopped()
     ksError = undefined
@@ -1278,8 +1285,13 @@ function importKit(text: string): KitResult {
 
 /** What is left of cleaning up after a previous run when Bulldozer starts (see app.whenReady). */
 let startupCleanup: Promise<void> = Promise.resolve()
-/** This start brings back a kill-switch connection the user never disconnected. */
-let bootReconnect = false
+/**
+ * This start brings back a kill-switch connection the user never disconnected: after a
+ * restart (started by Windows with --boot) or after Bulldozer was quit while connected.
+ * Quitting is not Disconnect; only Disconnect clears the intention.
+ */
+const bootStart = process.argv.includes('--boot')
+let bootReconnect = shouldReconnect(store.state.settings.killSwitch, !!store.state.wantConnected)
 
 async function connect(opts?: { again?: boolean }): Promise<void> {
   // `again`: Bulldozer connecting by itself (a retry, boot, failover) or switching while up.
@@ -1867,6 +1879,7 @@ handle('starCurrentExit', (): Favorite => {
 
 /** Connects straight to a favorite: a pinned config exactly as starred, a way by its settings. */
 handle('connectFavorite', async (id: string) => {
+  setWantConnected(true)
   const fav = (store.state.favorites ?? []).find((f) => f.id === String(id))
   if (!fav) throw new Error('That favorite is gone')
   if (fav.kind !== 'way') {
@@ -1948,18 +1961,32 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through
   const pingWasOn = store.state.settings.autoPing
   const lanWasOn = store.state.settings.lanShare
   const killWasOn = store.state.settings.killSwitch
+  const autoStartWasOn = store.state.settings.autoStart
   store.update((s) => {
     Object.assign(s.settings, patch)
     // Turning it on anywhere answers the one-time offer too.
     if (patch.killSwitch) s.settings.killOffered = true
   })
+  if (!killWasOn && store.state.settings.killSwitch && !store.state.settings.autoStart) {
+    // A kill-switch connection must be able to come back after a restart, so turning the
+    // kill switch on also starts Bulldozer with Windows. It can be turned off on its own.
+    store.update((s) => (s.settings.autoStart = true))
+    pushState()
+    core.log('Kill switch on: Bulldozer will also start with Windows, so the connection can come back after a restart (Settings can turn that off)')
+  }
+  if (store.state.settings.autoStart !== autoStartWasOn || (!killWasOn && store.state.settings.killSwitch)) {
+    void setAutoStart(store.state.settings.autoStart, process.execPath).catch((e) => {
+      core.log(`Could not ${store.state.settings.autoStart ? 'make Bulldozer start with Windows' : 'stop Bulldozer starting with Windows'}: ${e instanceof Error ? e.message : e}`, 'error')
+      notify(fa() ? 'شروع با ویندوز تنظیم نشد' : 'Start with Windows could not be set', String(e instanceof Error ? e.message : e))
+    })
+  }
   if (killWasOn && !store.state.settings.killSwitch) {
     // Turned off while it holds traffic back: the attempt ends and the network is let go.
     const holding = ks.blocking || !!firewall.engaged
@@ -2023,7 +2050,7 @@ handle('checkUpdate', () => checkUpdate(false))
 handle('installUpdate', () => installUpdate())
 handle('openUpdatePage', () => shell.openExternal(update.update?.pageUrl ?? RELEASES_PAGE))
 
-handle('connect', () => connect())
+handle('connect', () => { setWantConnected(true); return connect() })
 handle('disconnect', () => disconnect())
 handle('checkHealth', () => core.checkHealth())
 handle('getSpeedTest', () => speedTest)
@@ -2058,13 +2085,35 @@ handle('relaunchAsAdmin', async () => {
   app.quit()
 })
 
+/**
+ * After a restart, a kill-switch connection the user never disconnected comes back by
+ * itself: the block goes up first, then Bulldozer reconnects as before. Without admin
+ * rights it cannot block or (in TUN modes) connect at all: then it says so, lets go, and
+ * clears the intention, instead of blocking the PC and failing again at every boot.
+ */
+async function reconnectAfterRestart(): Promise<void> {
+  core.log('Kill switch: bringing back the connection that was on before the restart; blocking traffic first')
+  if (!(await isAdmin().catch(() => false))) {
+    const msg = 'Bulldozer could not bring the connection back after the restart: it needs administrator rights for the kill switch. The intention is cleared, so it will not try again at the next boot; connect by hand (Restart as admin) when ready.'
+    core.log(msg, 'error')
+    notify(fa() ? 'اتصال بعد از ری‌استارت برنگشت' : 'Connection not restored after restart', msg)
+    setWantConnected(false)
+    ks.stopped()
+    bootReconnect = false
+    await releaseKillSwitch()
+    return
+  }
+  await engageKillSwitch()
+  await connect({ again: true }).catch((e) => core.log(`Kill switch: reconnecting after the restart failed: ${e instanceof Error ? e.message : e}; traffic stays blocked and Bulldozer keeps trying`, 'error'))
+}
+
 // ---------- window & tray ----------
 
 function iconPath(): string {
   return join(resourcesDir, 'icon.png')
 }
 
-function createWindow(): void {
+function createWindow(show = true): void {
   win = new BrowserWindow({
     width: 1040,
     height: 700,
@@ -2076,7 +2125,7 @@ function createWindow(): void {
     show: false,
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
   })
-  win.once('ready-to-show', () => win?.show())
+  if (show) win.once('ready-to-show', () => win?.show())
   win.on('show', resync)
   win.on('restore', resync)
   win.on('close', (e) => {
@@ -2113,7 +2162,7 @@ function updateTray(): void {
         ? { label: fa ? 'قطع اتصال' : 'Disconnect', click: () => void disconnect() }
         : core.status.state === 'starting'
           ? { label: fa ? 'لغو اتصال' : 'Cancel connecting', click: () => void disconnect() }
-          : { label: fa ? 'اتصال' : 'Connect', enabled: !!server, click: () => void connect().catch((e) => core.log(String(e.message ?? e), 'error')) },
+          : { label: fa ? 'اتصال' : 'Connect', enabled: !!server, click: () => { setWantConnected(true); void connect().catch((e) => core.log(String(e.message ?? e), 'error')) } },
       { type: 'separator' },
       { label: fa ? 'خروج' : 'Quit', click: () => { quitting = true; app.quit() } }
     ])
@@ -2148,7 +2197,7 @@ app.whenReady().then(async () => {
   // Engines left running go before the window opens: anything the user starts there could start one of them.
   const leftover = await stopLeftoverEngines(engines).catch(() => 0)
   if (leftover) core.log(`Stopped ${leftover} engine program(s) a previous run of Bulldozer left running`, 'warn')
-  createWindow()
+  createWindow(!bootStart)
   tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }))
   tray.on('click', showWindow)
   updateTray()
@@ -2160,6 +2209,9 @@ app.whenReady().then(async () => {
   // Look for a new Bulldozer shortly after start and then a few times a day.
   setTimeout(() => void checkUpdate(true), 20_000)
   setInterval(() => void checkUpdate(true), UPDATE_CHECK_EVERY_MS)
+  // The Run key points at this exe (an update may have moved it).
+  if (store.state.settings.autoStart) void setAutoStart(true, process.execPath).catch(() => undefined)
+  if (bootReconnect) void reconnectAfterRestart()
   // Bulldozers for Iran, kept for the day their own site doesn't open.
   setTimeout(() => void refreshBridges(), 60_000)
   setInterval(() => void refreshBridges(), UPDATE_CHECK_EVERY_MS)
