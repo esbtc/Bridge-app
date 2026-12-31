@@ -21,8 +21,8 @@ import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
-import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
-import { isPrivateAddress, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
+import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickIpReport, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
+import { capReadyPerSubnet, isPrivateAddress, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
 import { getWarpAccount, isWarpKey, putWarpLicense, WarpApiError, warpCredentials, type WarpAccountInfo, type WarpCredentials } from './warpplus'
 import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel } from './waytest'
 import { FreeWays, isAutoFree, isEmergency, isWay, type OpenOptions, type Opened } from './ways'
@@ -187,6 +187,9 @@ export interface PublicSample {
   server: ServerProfile
   exit: string
   rough?: number
+  /** The address the exit reported, and its quick IP score (self-reported by the exit). */
+  exitIp?: string
+  ipScore?: number
 }
 
 /** A config from a public list that proved itself on this network. */
@@ -3228,9 +3231,12 @@ export class Core extends EventEmitter {
       for (let server = queue.shift(); server; server = queue.shift()) {
         const current = server
         await this.withLocalProxy(current, `public-test-proxy-${slot}`, async (port) => {
-          const exit = await quickExit(port)
+          // The country over verified HTTPS, and beside it the quick IP check through the exit
+          // itself (self-reported, labelled so wherever it is shown).
+          const [exit, report] = await Promise.all([quickExit(port), quickIpReport(port).catch(() => undefined)])
           // No answer: it doesn't really carry traffic, or it tampers with HTTPS. In Iran: filtered there too.
-          if (exit && exit !== 'IR') sampled.push({ server: current, exit, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS) })
+          if (exit && exit !== 'IR')
+            sampled.push({ server: current, exit, exitIp: report?.ip, ipScore: report?.score, rough: await quickDown(port, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MS) })
         }).catch((e) => this.log(`Public configs: one couldn't be started (${e instanceof Error ? e.message : e})`))
       }
     }
@@ -3288,7 +3294,7 @@ export class Core extends EventEmitter {
           const probes = held.times.length + held.lost
           const ok = sites.filter((s) => s.state === 'ok').length
           if (held.cut || held.lost / probes > PUBLIC_LOST_MAX || !sites.some((s) => s.state !== 'dead')) return
-          steady.push({ server, exit, latency: middleOf(pings), downMbps: rough, jitterMs: jitterOf(held.times), probes, lost: held.lost, sites: { ok, of: sites.length } })
+          steady.push({ server, exit, exitIp: next.exitIp, ipScore: next.ipScore, latency: middleOf(pings), downMbps: rough, jitterMs: jitterOf(held.times), probes, lost: held.lost, sites: { ok, of: sites.length } })
         }).catch(() => undefined)
       }
     }
@@ -3305,7 +3311,7 @@ export class Core extends EventEmitter {
       })).catch(() => undefined)
       found.push({ ...f, downMbps: measured?.down ?? f.downMbps, upMbps: measured?.up })
     }
-    const kept = rankPublic(found).slice(0, PUBLIC_KEEP)
+    const kept = capReadyPerSubnet(rankPublic(found), PUBLIC_KEEP)
     this.log(`Public configs: ${kept.length} kept, ${kept.map((f) => `${f.downMbps ?? '?'} Mbps down / ${f.upMbps ?? '?'} up / ${f.latency} ms / ${f.sites?.ok} sites${f.lost ? ` / ${f.lost} lost` : ''}`).join(', ')}`)
     return kept
   }
@@ -4603,6 +4609,11 @@ export class Core extends EventEmitter {
   /** Adds the VPN's exit location to the status (looked up by the app shell). */
   setExit(exit: CoreStatus['exit']): void {
     if (this.status.state === 'running') this.setStatus({ ...this.status, exit })
+  }
+
+  /** Adds the exit's IP quality (and ipcheck.ing's own score for it) to the status. */
+  setIpQuality(ipQuality: CoreStatus['ipQuality'], ipcheckScore?: number): void {
+    if (this.status.state === 'running') this.setStatus({ ...this.status, ipQuality, ipcheckScore: ipcheckScore ?? this.status.ipcheckScore })
   }
 
   private endEmergency(): void {

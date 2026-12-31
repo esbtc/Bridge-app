@@ -12,6 +12,7 @@ import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_KEE
 import { SlowWatch } from './slowwatch'
 import { bandedRank, byPublicScore, publicScore } from '../shared/publicscore'
 import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
+import { checkIpQuality, type IpReport } from '../shared/ipcheck'
 import { installPerAppDriver, perAppDriverReady, removeOldProxiFyre, restoreDns } from './perapp'
 import { Store } from './store'
 import { electronSafeStorageBox } from './safestorage'
@@ -261,7 +262,9 @@ async function findExit(port: number, startedAt: number): Promise<void> {
           () => undefined
         )
       }
-      return core.setExit(exit)
+      core.setExit(exit)
+      void refreshIpQuality()
+      return
     }
   }
   const code = core.warpExit
@@ -271,6 +274,64 @@ async function findExit(port: number, startedAt: number): Promise<void> {
     core.setExit({ ip: '', countryCode: code, country })
   } else core.log('Could not look up the VPN exit location', 'warn')
 }
+
+
+// ---------- IP quality ----------
+
+/** A report this young for the same exit address is shown again instead of asking every source. */
+const IP_REPORT_FRESH_MS = 6 * 3600_000
+let ipCheckRun: Promise<void> | undefined
+
+/** One source's answer through the exit itself; undefined when it doesn't answer. Keys ride in headers. */
+function ipFetcher(port: number): (url: string, headers?: Record<string, string>) => Promise<string | undefined> {
+  return async (url, headers) => {
+    try {
+      const res = await fetcherVia(port)(url, { headers, signal: AbortSignal.timeout(20_000) })
+      if (!res.ok) return undefined
+      return await readTextCapped(res, 256 * 1024)
+    } catch {
+      return undefined
+    }
+  }
+}
+
+/**
+ * The current exit's IP quality, checked through the exit itself (every source is asked from
+ * the exit's address, so the sources judge that address). Cached per address for six hours;
+ * `force` asks again, e.g. after the user adds a key. A source that doesn't answer is left
+ * out of the report, never guessed.
+ */
+async function refreshIpQuality(force = false): Promise<void> {
+  const exit = core.status.exit
+  const port = core.probePort
+  if (core.status.state !== 'running' || !exit?.ip || !port) return
+  const ipcheckScore = store.state.ipcheckScores?.[exit.ip]?.score
+  const cached = store.state.ipReports?.[exit.ip]
+  if (!force && cached && Date.now() - cached.at < IP_REPORT_FRESH_MS) {
+    core.setIpQuality(cached, ipcheckScore)
+    return
+  }
+  if (ipCheckRun) return ipCheckRun
+  const serverId = core.status.serverId
+  const startedAt = core.status.startedAt
+  ipCheckRun = (async () => {
+    const report: IpReport | undefined = await checkIpQuality(ipFetcher(port), { full: true, keys: store.state.settings.ipKeys }).catch(() => undefined)
+    if (!report) return core.log('IP quality: no source answered through this exit', 'warn')
+    store.update((st) => {
+      const reports = { ...(st.ipReports ?? {}), [report.ip]: report }
+      // Keep the newest fifty addresses; older reports are of exits long gone.
+      st.ipReports = Object.fromEntries(Object.entries(reports).sort((a, b) => b[1].at - a[1].at).slice(0, 50))
+    })
+    core.log(
+      `IP quality: ${report.score === undefined ? 'unavailable' : `${report.score}/100`} for ${report.ip} (${report.sources.join(', ') || 'no sources'})`
+    )
+    if (core.status.state === 'running' && core.status.serverId === serverId && core.status.startedAt === startedAt && core.status.exit?.ip === report.ip) {
+      core.setIpQuality(report, store.state.ipcheckScores?.[report.ip]?.score)
+    }
+  })().finally(() => (ipCheckRun = undefined))
+  return ipCheckRun
+}
+handle('recheckIpQuality', () => refreshIpQuality(true))
 
 // The server names the SNI finder goes through, from the list shared with Bulldozer for Android:
 // through the VPN while connected (it may be blocked otherwise), else on the user's own network.
@@ -522,7 +583,7 @@ function refreshPublicConfigs(): Promise<ImportResult> {
         name: `Public ${i + 1}`,
         subscriptionId: id,
         latency: f.latency,
-        publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
+        publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, exitIp: f.exitIp, ipScore: f.ipScore, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
       }))
       // The test can miss the config this PC is connected through; it stays until the user moves.
       // A starred (pinned) public exit stays too, exactly as starred: a list refresh never drops it.
@@ -1586,7 +1647,7 @@ handle('starCurrentExit', (): Favorite => {
       : undefined,
     ip: exit?.ip || undefined,
     country: exit?.countryCode ?? server.publicConfig?.exit,
-    score: server.publicConfig?.ipScore,
+    score: core.status.state === 'running' && core.status.serverId === server.id ? (core.status.ipQuality?.score ?? server.publicConfig?.ipScore) : server.publicConfig?.ipScore,
     savedAt: Date.now()
   }
   store.update((st) => (st.favorites = addFavorite(st.favorites ?? [], fav)))
@@ -1677,7 +1738,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through

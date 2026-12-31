@@ -6,6 +6,7 @@ import { connect as tcpConnect, type Socket } from 'node:net'
 import { rootCertificates, checkServerIdentity, connect as tlsConnect, type TLSSocket } from 'node:tls'
 import { SPEED_TEST_PORTS } from './config'
 import type { SpeedResult } from '../shared/types'
+import { IP_API_URL, mergeIpReports, parseIpApi, reportFromNames, type IpReport } from '../shared/ipcheck'
 
 const HOST = 'speed.cloudflare.com'
 const DIAL_TIMEOUT_MS = 15_000
@@ -551,6 +552,40 @@ export async function quickExit(port: number): Promise<string | undefined> {
   // For Tor, whose exits Cloudflare calls "T1" and the second one often refuses.
   const who = () => ask('ipwho.is', '/', (b) => b.match(/"country_code"\s*:\s*"(\w+)"/)?.[1])
   return (await withDeadline(trace()).catch(() => undefined)) ?? (await withDeadline(country()).catch(() => undefined)) ?? (await withDeadline(who()).catch(() => undefined))
+}
+
+
+/**
+ * The quick IP quality check through one config, as on Android: one ip-api.com request through
+ * the exit itself (plain HTTP, its free plan has no https, over a raw socket through the
+ * tunnel), plus what the ISP/org/AS names give away. Self-reported by the exit — it can lie
+ * about who it is — so callers label it so and rank only by its broad band.
+ */
+export async function quickIpReport(port: number): Promise<IpReport | undefined> {
+  const url = new URL(IP_API_URL)
+  let text = ''
+  const read = (async () => {
+    const s = await socksDialer(port, url.hostname, 80)()
+    return new Promise<void>((resolve) => {
+      const end = () => {
+        clearTimeout(timer)
+        s.destroy()
+        resolve()
+      }
+      const timer = setTimeout(end, 6000)
+      s.on('data', (d: Buffer) => {
+        text += d.toString('utf8')
+        if (text.length > 64 * 1024) end()
+      })
+      s.once('error', end)
+      s.once('close', end)
+      s.write(`GET ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${url.hostname}\r\nUser-Agent: Bulldozer\r\nAccept: application/json\r\nConnection: close\r\n\r\n`)
+    })
+  })()
+  await withDeadline(read, 8000).catch(() => undefined)
+  const body = text.slice(text.indexOf('\r\n\r\n') + 4)
+  const report = body ? parseIpApi(body, Date.now()) : undefined
+  return report ? mergeIpReports([report, reportFromNames(report.ip, report.isp, report.org, report.asName)]) : undefined
 }
 
 /** A server that accepts the local connection and then says nothing must not hold up the test. */

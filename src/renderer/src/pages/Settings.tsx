@@ -242,6 +242,30 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
           </CardContent>
         </Card>
 
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('IP quality')}</CardTitle>
+            <CardDescription>
+              {t('How clean your exit address looks, scored the way ipcheck.ing explains its score. The check asks public sources through the exit itself and works without any key; your own free keys from these services make it surer. Keys are kept encrypted on this PC and sent only to their own service, in a header over https (Scamalytics takes its key in the address).')}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="divide-y">
+            <Row title="ipapi.is" description={t('Free key from ipapi.is. Adds datacenter, proxy, VPN, Tor and abuser flags.')}>
+              <Input type="password" dir="ltr" className="w-64 font-mono text-xs" placeholder={t('No key')} value={draft.ipKeys.ipapiIs} onChange={(e) => set('ipKeys', { ...draft.ipKeys, ipapiIs: e.target.value })} />
+            </Row>
+            <Row title="IPQualityScore" description={t('Free key from ipqualityscore.com. Adds proxy, VPN and fraud score.')}>
+              <Input type="password" dir="ltr" className="w-64 font-mono text-xs" placeholder={t('No key')} value={draft.ipKeys.ipqs} onChange={(e) => set('ipKeys', { ...draft.ipKeys, ipqs: e.target.value })} />
+            </Row>
+            <Row title="Scamalytics" description={t('Your Scamalytics user and key, as user:key.')}>
+              <Input type="password" dir="ltr" className="w-64 font-mono text-xs" placeholder="user:key" value={draft.ipKeys.scamalytics} onChange={(e) => set('ipKeys', { ...draft.ipKeys, scamalytics: e.target.value })} />
+            </Row>
+            <Row title="IP2Location.io" description={t('Free key from ip2location.io. Raises the keyless limit and adds proxy kinds.')}>
+              <Input type="password" dir="ltr" className="w-64 font-mono text-xs" placeholder={t('No key')} value={draft.ipKeys.ip2location} onChange={(e) => set('ipKeys', { ...draft.ipKeys, ip2location: e.target.value })} />
+            </Row>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>{t('Diagnostics')}</CardTitle>

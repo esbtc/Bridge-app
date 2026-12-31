@@ -10,7 +10,7 @@ import { isWarp, isWarpConfig } from './warp'
 import { newWayServer } from './ways'
 
 /** Settings that hold a secret and are encrypted inside the otherwise readable settings. */
-const SECRET_SETTINGS = ['lanPassword', 'localProxyPassword'] as const
+const SECRET_SETTINGS = ['lanPassword', 'localProxyPassword', 'ipKeys'] as const
 
 export const DEFAULT_SETTINGS: Settings = {
   mode: 'per-app',
@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   warpPsiphon: '',
   through: '',
   amneziaInstallationId: '',
+  ipKeys: { ipapiIs: '', ipqs: '', scamalytics: '', ip2location: '' },
   settingsVersion: 4
 }
 
@@ -90,8 +91,18 @@ export class Store {
         if (savedSettings[key] !== undefined) Object.assign(settings, { [key]: savedSettings[key] })
       }
       for (const key of SECRET_SETTINGS) {
-        const value = this.decodeSecret(`settings.${key}`, savedSettings[key] ?? '')
-        settings[key] = typeof value === 'string' ? value : ''
+        const value = this.decodeSecret(`settings.${key}`, savedSettings[key] ?? (key === 'ipKeys' ? { ...DEFAULT_SETTINGS.ipKeys } : ''))
+        if (key === 'ipKeys') {
+          const keys = (value ?? {}) as Record<string, unknown>
+          settings.ipKeys = {
+            ipapiIs: typeof keys.ipapiIs === 'string' ? keys.ipapiIs : '',
+            ipqs: typeof keys.ipqs === 'string' ? keys.ipqs : '',
+            scamalytics: typeof keys.scamalytics === 'string' ? keys.scamalytics : '',
+            ip2location: typeof keys.ip2location === 'string' ? keys.ip2location : ''
+          }
+        } else {
+          settings[key] = typeof value === 'string' ? value : ''
+        }
       }
       // Until 0.4.14 the defaults suited a PC with another VPN or game tool open. Settings saved
       // then mostly hold those old defaults, so they move once to the new ones. Home offers the
@@ -135,7 +146,7 @@ export class Store {
   /** One sensitive field for the file; a kept unreadable value survives until it is replaced. */
   private encodeSecret(key: string, value: unknown): unknown {
     if (this.unreadable.has(key)) {
-      const empty = value === '' || (Array.isArray(value) && value.length === 0)
+      const empty = value === '' || (Array.isArray(value) && value.length === 0) || (value !== null && typeof value === 'object' && Object.values(value).every((v) => v === ''))
       if (empty) return this.unreadable.get(key)
       // The user put something new where the unreadable value was; theirs wins from now on.
       this.unreadable.delete(key)

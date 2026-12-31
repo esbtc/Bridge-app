@@ -2,6 +2,9 @@
 import type { FreeKind, Hop, OwnKind, Relay, WayKind, WayTest } from './ways'
 import type { PublicMeasured } from './publicscore'
 import type { Favorite } from './favorites'
+import type { IpCheckKeys, IpReport } from './ipcheck'
+
+export type { IpCheckKeys, IpReport } from './ipcheck'
 
 export type { Favorite } from './favorites'
 
@@ -455,6 +458,12 @@ export interface Settings {
   through?: string
   /** This installation's id, sent to Amnezia's API with a Free/Premium vpn:// key, as the AmneziaVPN app sends its own. Made once, kept plain (an identifier, not a credential). */
   amneziaInstallationId?: string
+  /**
+   * The user's own free keys for the IP quality check (ipapi.is, IPQualityScore, Scamalytics
+   * as "user:key", IP2Location.io). Empty ones aren't used; the check works without any.
+   * Encrypted in state.json with the other secrets.
+   */
+  ipKeys: IpCheckKeys
   /** Which defaults the saved settings have been moved to (see Store.load). */
   settingsVersion?: number
 }
@@ -484,6 +493,10 @@ export interface AppState {
   publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
   /** Exits the user starred (see shared/favorites.ts). Encrypted at rest with the servers. */
   favorites?: Favorite[]
+  /** IP quality reports by exit address, fresh for six hours (see shared/ipcheck.ts). */
+  ipReports?: Record<string, IpReport>
+  /** ipcheck.ing's own IP Quality score by exit address, read off its page in Bulldozer's window. */
+  ipcheckScores?: Record<string, { score: number; at: number }>
   /** When the user last had Bulldozer prepare for a shutdown. */
   preparedAt?: number
   /** What preparing, or writing the kit, is doing right now. Never saved. */
@@ -551,6 +564,10 @@ export interface CoreStatus {
   lan?: { addresses: string[]; port: number }
   /** Where traffic leaves the VPN, looked up through the VPN shortly after connecting. */
   exit?: ExitLocation
+  /** The exit's IP quality, checked through the exit itself (see shared/ipcheck.ts). */
+  ipQuality?: IpReport
+  /** ipcheck.ing's own score for this exit address, when its page showed one. */
+  ipcheckScore?: number
   /** Connected through Free WARP (or one of its saved configs). */
   warp?: boolean
   /** The WARP tunnel in use was started through Firefox VPN, or runs inside it. */
@@ -856,6 +873,12 @@ export interface BulldozerApi {
   connectFavorite(id: string): Promise<void>
   renameFavorite(id: string, name: string): Promise<void>
   removeFavorite(id: string): Promise<void>
+  /** Opens ipcheck.ing itself in a Bulldozer window, through the active tunnel only. */
+  openIpcheck(): Promise<void>
+  /** Signs out of ipcheck.ing in that window and clears its cookies and storage. */
+  clearIpcheckData(): Promise<void>
+  /** Checks the current exit's IP quality again now (through the exit itself). */
+  recheckIpQuality(): Promise<void>
 
   updateSettings(patch: Partial<Settings>): Promise<void>
 

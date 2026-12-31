@@ -454,6 +454,18 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
               </TooltipContent>
             </Tooltip>
           )}
+          {s.publicConfig.ipScore !== undefined && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span dir="ltr" className="text-muted-foreground tabular text-xs whitespace-nowrap">
+                  IP {s.publicConfig.ipScore}/100
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{t('IP quality when this config was found, self-reported by the exit: the answer came through the exit itself, so it can lie about who it is')}</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
           {s.publicConfig.exit && (
             <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <Flag code={s.publicConfig.exit} className="h-3 w-4" />

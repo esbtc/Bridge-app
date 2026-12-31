@@ -3,6 +3,7 @@ import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, Monit
 import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
 import { LOCAL_PROXY_USER } from '../../../shared/lan'
 import { favoriteStale, type Favorite } from '../../../shared/favorites'
+import { ipDimensions, ipRiskOf, type IpReport } from '../../../shared/ipcheck'
 import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
@@ -283,6 +284,8 @@ export function Home({ state, status, stats, run, go }: PageProps) {
           </div>
         </section>
 
+        <IpQualityCard status={status} run={run} />
+
         <FavoritesCard state={state} status={status} run={run} />
 
         {status.state === 'stopped' && status.error && <ConnectError error={status.error} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
@@ -321,6 +324,123 @@ export function Home({ state, status, stats, run, go }: PageProps) {
   )
 }
 
+
+
+/** What each score dimension is called, and what its answers mean, in the screen's words. */
+const IP_DIMENSION_LABELS: Record<string, string> = {
+  network: 'Network type',
+  anonymity: 'Anonymity',
+  abuse: 'Abuse reports',
+  asn: 'ASN neighbourhood',
+  geo: 'ASN registered where the address is'
+}
+const IP_SAID_LABELS: Record<string, string> = {
+  datacenter: 'Data centre',
+  mobile: 'Mobile line',
+  residential: 'Home line',
+  'no-line-evidence': 'No sign of a home or mobile line',
+  tor: 'Tor exit',
+  'proxy-vpn-multi': 'Proxy or VPN, by several sources',
+  'proxy-vpn-single': 'Proxy or VPN, by one source',
+  'residential-proxy': 'Residential proxy',
+  'none-seen': 'No proxy or VPN seen',
+  none: 'None reported',
+  low: 'Occasional',
+  medium: 'Moderate',
+  high: 'Frequent',
+  typical: 'Typical for its network',
+  raised: 'Raised',
+  'very-high': 'Very high',
+  native: 'Yes',
+  'not-native': 'No',
+  unavailable: 'Unavailable'
+}
+
+/**
+ * The exit's IP quality: Bulldozer's own score by ipcheck.ing's method, from sources asked
+ * through the exit itself, with what each dimension took off. What no source said is shown
+ * as unavailable, never filled in. ipcheck.ing's own score, read off its page, sits beside it.
+ */
+function IpQualityCard({ status, run }: { status: CoreStatus; run: PageProps['run'] }) {
+  const report: IpReport | undefined = status.state === 'running' ? status.ipQuality : undefined
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('IP quality')}</CardTitle>
+        <CardDescription>
+          {t('How clean this exit address looks to the sites that judge them, scored the way ipcheck.ing explains its score, from sources asked through the exit itself.')}
+        </CardDescription>
+        <CardAction>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={status.state !== 'running'} onClick={() => run(() => api.openIpcheck())}>
+              {t('Check on ipcheck.ing')}
+            </Button>
+            <Button variant="ghost" size="sm" disabled={status.state !== 'running'} onClick={() => run(() => api.recheckIpQuality())}>
+              <RefreshCw />
+              {t('Check again')}
+            </Button>
+          </div>
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {status.state !== 'running' ? (
+          <p className="text-muted-foreground text-sm">{t('Connect, and the exit in use is checked here.')}</p>
+        ) : !report ? (
+          <p className="text-muted-foreground text-sm">{status.exit?.ip ? t('Checking this exit…') : t('Finding where your traffic exits…')}</p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span className="tabular text-3xl font-semibold">{report.score === undefined ? '—' : `${report.score}/100`}</span>
+              {report.score !== undefined && (
+                <Badge variant={ipRiskOf(report.score) === 'low' ? 'secondary' : 'warning'}>
+                  {t(ipRiskOf(report.score) === 'low' ? 'Low risk' : ipRiskOf(report.score) === 'medium' ? 'Medium risk' : 'High risk')}
+                </Badge>
+              )}
+              <span dir="ltr" className="text-muted-foreground font-mono text-xs">
+                {report.ip}
+                {report.asn ? ` · ${report.asn}` : ''}
+                {report.org ? ` · ${report.org}` : ''}
+              </span>
+              {status.ipcheckScore !== undefined && (
+                <span className="text-sm">
+                  {t("ipcheck.ing's own score: {n}/100", { n: status.ipcheckScore })}
+                </span>
+              )}
+            </div>
+            <div className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+              {ipDimensions(report).map((dim) => (
+                <div key={dim.id} className="flex items-baseline justify-between gap-3">
+                  <span className="text-muted-foreground">{t(IP_DIMENSION_LABELS[dim.id])}</span>
+                  <span className="text-end">
+                    {t(IP_SAID_LABELS[dim.said] ?? dim.said)}
+                    {dim.off > 0 && <span className="tabular text-muted-foreground"> −{dim.off}</span>}
+                  </span>
+                </div>
+              ))}
+            </div>
+            {Object.keys(report.metrics).length > 0 && (
+              <p className="text-muted-foreground text-xs">
+                {Object.entries(report.metrics)
+                  .map(([name, value]) => `${name}: ${value}`)
+                  .join(' · ')}
+              </p>
+            )}
+            <p className="text-muted-foreground text-xs">
+              {t('Sources that answered: {sources}', { sources: report.sources.join(', ') || t('none') })}
+              {' · '}
+              {t('A source that does not answer is left out; nothing here is guessed.')}
+            </p>
+            <div>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => run(() => api.clearIpcheckData(), () => t('ipcheck.ing sign-in and data cleared'))}>
+                {t('Sign out of ipcheck.ing and clear its data')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
 
 /**
  * Starred exits. A public config or one of your own is pinned exactly: connecting uses that
