@@ -192,8 +192,8 @@ function parseUrl(link: string): ParsedUrl {
   const port = writtenPort(link) ?? Number(url.port || 443)
   if (!host) throw new Error('Missing server address')
   return {
-    user: decodeURIComponent(url.username),
-    pass: decodeURIComponent(url.password),
+    user: safeDecode(url.username),
+    pass: safeDecode(url.password),
     host,
     port,
     params: url.searchParams,
@@ -201,7 +201,8 @@ function parseUrl(link: string): ParsedUrl {
   }
 }
 
-function safeDecode(s: string): string {
+/** Percent-decode, keeping a malformed escape (a bare trailing %, say) as written instead of throwing. */
+export function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s)
   } catch {

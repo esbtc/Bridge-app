@@ -3,7 +3,7 @@
 // that only Xray understands (xhttp, VLESS Encryption, TCP HTTP camouflage...) run in
 // a local xray.exe, and sing-box's "proxy" outbound becomes a SOCKS hop into it:
 //   app -> TUN -> sing-box (rules) -> socks 127.0.0.1 -> xray.exe -> VPN server
-import { decodeBase64 } from './parser'
+import { decodeBase64, safeDecode } from './parser'
 
 export type XrayOutbound = Record<string, any>
 
@@ -123,8 +123,8 @@ function buildStream(p: StreamParams): Record<string, any> {
 function urlParts(link: string) {
   const url = new URL('http' + link.slice(link.indexOf('://')))
   return {
-    user: decodeURIComponent(url.username),
-    pass: decodeURIComponent(url.password),
+    user: safeDecode(url.username),
+    pass: safeDecode(url.password),
     host: url.hostname.replace(/^\[|\]$/g, ''),
     port: Number(url.port || 443),
     params: url.searchParams

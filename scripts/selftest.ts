@@ -157,6 +157,18 @@ try {
   if (d.name === 'VLESS-REALITY-XHTTP' && d.kind === 'vless / xhttp / reality') ok(`unsupported link still described: ${d.name} (${d.kind})`)
   else fail('describeLink', JSON.stringify(d))
 }
+// A bare trailing % in the name or credentials is kept as written, never a URIError.
+for (const [label, link] of [
+  ['trailing % in name', 'trojan://pass@x.com:443#100%'],
+  ['trailing % in credentials', 'trojan://pass%@x.com:443#trojan']
+]) {
+  try {
+    const p = parseLink(link)
+    ok(`${label} -> "${p.name}"`)
+  } catch (e) {
+    fail(label, e)
+  }
+}
 try {
   parseLink('vless://b831381d-6324-4d53-ad4f-8cda48b30811@x.com:443?type=quic&security=tls')
   fail('transport neither core supports should be rejected', 'no error thrown')
