@@ -171,6 +171,54 @@ about parts that are not listed.
   and the window says so when Google's page opens.
 
 
+## What the kill-switch, boot and sounds phase added
+
+- **Kill switch (off by default, offered once after the first connection
+  that works).** While connecting, switching, or bringing a dropped tunnel
+  back, Windows Firewall holds traffic back so it cannot fall back to the
+  PC's own network, and Bulldozer reconnects by itself with a growing
+  pause until it works. Only the user's own Disconnect, or turning the
+  kill switch off, lets go; a first connect that fails before it was ever
+  up lets go too, so the error is seen instead of a mysteriously offline
+  PC. A block rule beats an allow rule in Windows Firewall, so the block
+  is the profiles' default outbound action set to Block, with allow rules
+  for Bulldozer's own engines and for DHCP. The profiles' original actions
+  are saved in the data folder before anything changes and restored
+  exactly on release; a watchdog process restores them if Bulldozer dies
+  while blocking, and a later start removes a leftover block. Coverage is
+  stated in Settings: Full VPN, Per-App through the adapter, System Proxy
+  and Proxy only hold every program except Bulldozer itself (in the proxy
+  modes that includes apps that ignore the proxy, which are direct by
+  design while connected); Per-App through its driver holds only the VPN
+  apps by program, and sites-on-VPN are not covered there. It needs
+  administrator rights; without them, or with another VPN tool active
+  (which Bulldozer does not fight), it does not block and says so on the
+  Dashboard, in a notification and in the log — it never claims traffic
+  is held when it is not. Honest limits: while the tunnel is up the block
+  is down and the tunnel itself carries traffic, so a core crash leaves a
+  short window (the cleanup) before the block is back; Bulldozer's own
+  program is allowed out while blocking, because subscriptions and APIs
+  are fetched by it; and a user who had already set a profile to Block
+  keeps Block after release, by design.
+- **Boot behaviour.** Connect records the intention (`wantConnected`,
+  kept plain in state.json), Disconnect clears it. Turning the kill switch
+  on also turns on Start with Windows (the current user's Run key, with
+  `--boot`, hidden in the tray); it can be turned off again on its own.
+  At a start where the kill switch is on and the intention stands —
+  after a restart, or after Bulldozer was quit while connected (quitting
+  is not Disconnect) — the block goes up first and Bulldozer reconnects.
+  Without administrator rights it cannot do either: it notifies, lets go
+  and clears the intention, so it does not block the PC and fail again at
+  every boot. Honest limit: the Run key runs at sign-in, so between
+  Windows starting and the user signing in nothing of Bulldozer's runs;
+  if the PC shut down while the block was up, the firewall policy itself
+  persists across the reboot and covers that gap, but if it shut down
+  while connected (block down, tunnel carrying), that pre-sign-in gap is
+  open. There is no service and no pre-login component.
+- **Connection sounds (on by default).** Two short soft tones, rising for
+  connected and falling for disconnected, synthesized in code (no audio
+  files shipped), played at the Windows volume, with a Settings switch.
+
 ## Residual risks (not yet hardened)
 
 - **The cores' working files are still plaintext.** While connected,
@@ -187,9 +235,11 @@ about parts that are not listed.
   known service (Cloudflare, Firefox, Proton, DNS-over-HTTPS) and loopback
   calls to Bulldozer's own cores use the platform fetch directly; the
   redirect and size rules above cover subscriptions, lists and updates.
-- **No kill switch yet.** strict_route blocks DNS leaks, but if the tunnel
-  drops, traffic can leave directly. A firewall-based kill switch with
-  boot behaviour is planned (phase 6) and needs testing on real Windows.
+- **The kill switch is off until asked for.** It is offered once after the
+  first connection that works and can be turned on in Settings; until
+  then, if the tunnel drops, traffic can leave directly (strict_route
+  still blocks DNS leaks). Its firewall rules, boot reconnect and sounds
+  have not been tested on real Windows yet.
 - **External lists still come from upstream.** The SNI list, the public
   config lists and the WARP starter accounts are fetched from m4hdisa's
   Bridge-sni and Bridge-configs repositories. They are treated as hostile
@@ -207,6 +257,6 @@ about parts that are not listed.
   Free/Premium key has been tried yet, and its loopback tunnel test does
   not pass on the Linux build VM (it fails the same way for the Android
   source there). The ipcheck.ing window, its sign-in popup and the IP
-  quality sources have likewise not been tried live: the rules, parsing
+  quality sources, the kill-switch firewall block, the boot reconnect and the connection sounds have likewise not been tried live: the rules, parsing
   and scoring are covered by offline tests with scripted answers, and no
   one's account was used to test sign-in.
