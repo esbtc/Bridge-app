@@ -58,7 +58,9 @@ const SOURCES = [
   { repo: 'Surfboardv2ray/TGParse', path: 'splitted/mixed' },
   { repo: 'hamedcode/port-based-v2ray-configs', path: 'sub/vless.txt' },
   { repo: 'nyeinkokoaung404/V2ray-Configs', path: 'All_Configs_Sub.txt' },
-  { repo: 'mahdibland/V2RayAggregator', branch: 'master', path: 'Eternity.txt' }
+  { repo: 'mahdibland/V2RayAggregator', branch: 'master', path: 'Eternity.txt' },
+  // The list Bulldozer for Android uses for its public exits (republished every 12 hours).
+  { repo: 'justVisiting992/xray-Config-Collector', path: 'mixed_iran.txt' }
 ]
 
 const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string; path: string }) => [`https://raw.githubusercontent.com/${repo}/${branch}/${path}`, `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${path}`]
