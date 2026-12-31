@@ -8,6 +8,14 @@ export interface PublicMeasured {
   upMbps?: number
   /** The country it leaves from. */
   exit?: string
+  /** The address it leaves from, when the exit itself reported one. */
+  exitIp?: string
+  /**
+   * Its IP quality score (0–100), from the quick check through the exit itself. The exit can
+   * lie about who it is (the answer comes through it, over plain HTTP), so this is self-reported:
+   * the screen labels it so, and ranking only ever uses its broad band (see bandedRank).
+   */
+  ipScore?: number
   /** How much one request's time differs from the next one's. */
   jitterMs?: number
   /** Requests sent over a while, and how many got no answer. */
@@ -43,4 +51,44 @@ export function publicScore(s: { latency?: number; publicConfig?: PublicMeasured
 export function byPublicScore<T extends { latency?: number; publicConfig?: PublicMeasured }>(list: T[]): T[] {
   const rank = (s: T) => (s.latency !== undefined && s.latency < 0 ? -1 : publicScore(s))
   return list.map((s, i) => ({ s, i })).sort((a, b) => rank(b.s) - rank(a.s) || a.i - b.i).map((e) => e.s)
+}
+
+/** A self-reported IP score's broad band: clean (80+), middling (50+), poor, unknown last. */
+export function scoreBand(score: number | undefined): number {
+  if (score === undefined) return -1
+  if (score >= 80) return 2
+  if (score >= 50) return 1
+  return 0
+}
+
+/**
+ * Among exits that answered, the ones to use first, as on Android: the cleanest band first,
+ * fastest measured ping first inside it, and the ones with no ping measured last in their band,
+ * shuffled among themselves so they still get tried. The IP score is self-reported by the exit
+ * (see PublicMeasured.ipScore), so an exact score ranking would let an operator who fakes a
+ * perfect score always be picked; a band keeps the signal, not the crown, and the ping inside
+ * it is measured here, not reported by the exit. Bulldozer's own performance score above is
+ * measured locally, so which configs are kept at all still ranks by that exactly.
+ */
+export function bandedRank<T>(found: T[], score: (t: T) => number | undefined, ping: (t: T) => number | undefined, random: () => number = Math.random): T[] {
+  const bands = new Map<number, T[]>()
+  for (const t of found) {
+    const band = scoreBand(score(t))
+    bands.set(band, [...(bands.get(band) ?? []), t])
+  }
+  const shuffled = (items: T[]): T[] => {
+    const a = [...items]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }
+  return [...bands.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .flatMap(([, band]) => {
+      const measured = band.filter((t) => (ping(t) ?? -1) >= 0).sort((a, b) => ping(a)! - ping(b)!)
+      const unmeasured = shuffled(band.filter((t) => (ping(t) ?? -1) < 0))
+      return [...measured, ...unmeasured]
+    })
 }

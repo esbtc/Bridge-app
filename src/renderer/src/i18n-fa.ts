@@ -1143,6 +1143,19 @@ export const fa: Record<string, string> = {
   'One share link per line, a base64 subscription body, or an AmneziaWG / WireGuard .conf.':
     'هر خط یک لینک اشتراک، متن base64 اشتراک، یا فایل .conf از AmneziaWG یا WireGuard.',
 
+  // Favorite exits and IP quality
+  'Favorite exits': 'خروجی‌های محبوب',
+  'Star an exit to connect straight to it later. A starred public config is kept exactly as it is, even when the public lists are refreshed.':
+    'یک خروجی را ستاره‌دار کنید تا بعداً مستقیم به همان وصل شوید. کانفیگ عمومی ستاره‌دار دقیقاً همان‌طور که هست نگه داشته می‌شود، حتی وقتی لیست‌های عمومی تازه می‌شوند.',
+  'Star this exit': 'ستاره‌دار کردن این خروجی',
+  Starred: 'ستاره‌دار شد',
+  'Pinned public exit': 'خروجی عمومی پین‌شده',
+  'Pinned config': 'کانفیگ پین‌شده',
+  'Way settings; the exit address may differ': 'تنظیمات راه؛ نشانی خروجی ممکن است فرق کند',
+  'IP score {n}/100 (self-reported by the exit)': 'امتیاز IP ‏{n}/100 (خوداظهاری خروجی)',
+  'Starred over 14 days ago; its address and score may have changed': 'بیش از ۱۴ روز پیش ستاره‌دار شده؛ نشانی و امتیازش ممکن است عوض شده باشد',
+  Rename: 'تغییر نام',
+
   // Time
   '{time} ago': '{time} پیش'
 }

@@ -8,9 +8,10 @@ import { DiscordPresence, type DiscordActivity } from './discord'
 import { fetcherVia, fetchTextVia, lookupExit } from './geo'
 import { SNI_LIST_FETCH_MS, SniList } from './snilist'
 import { describeLink, extractLinks, parseLink } from './parser'
-import { choosePublicCandidates, fetchPublicLinks, PUBLIC_KEEP, publicKey, publicRefusal } from './publicconfigs'
+import { choosePublicCandidates, countUsablePublic, fetchPublicLinks, PUBLIC_KEEP, publicKey, publicListAccepted, publicRefusal } from './publicconfigs'
 import { SlowWatch } from './slowwatch'
-import { byPublicScore, publicScore } from '../shared/publicscore'
+import { bandedRank, byPublicScore, publicScore } from '../shared/publicscore'
+import { addFavorite, favoriteForLink, removeFavorite as dropFavorite, renameFavorite as renameFav, type Favorite } from '../shared/favorites'
 import { installPerAppDriver, perAppDriverReady, removeOldProxiFyre, restoreDns } from './perapp'
 import { Store } from './store'
 import { electronSafeStorageBox } from './safestorage'
@@ -500,7 +501,19 @@ function refreshPublicConfigs(): Promise<ImportResult> {
       const old = store.state.servers.filter((s) => s.subscriptionId === id)
       // During a shutdown: the ones already here, from before or out of a kit, are still worth a look.
       if (!links.length && !old.length) throw new Error("The public lists can't be reached on this network right now")
-      const candidates = choosePublicCandidates(links, new Set(old.map(publicKey)), undefined, undefined, first)
+      // The replacement guard, as on Android: a download that no longer holds a real list
+      // (truncated, replaced, or most lists blocked) must not wipe out the configs already
+      // kept, and a starred exit among them least of all. The kept ones are still retested.
+      let usable = 0
+      if (links.length) {
+        usable = countUsablePublic(links)
+        if (!publicListAccepted(usable, sub.publicListUsable ?? 0, old.length)) {
+          core.log(`Public configs: the lists came back with only ${usable} usable configs (the last good download had ${sub.publicListUsable ?? '?'}) so they are not trusted to replace the ones already kept`, 'warn')
+          if (!old.length) throw new Error("The public lists can't be reached on this network right now")
+        }
+      }
+      const trusted = links.length > 0 && publicListAccepted(usable, sub.publicListUsable ?? 0, old.length)
+      const candidates = trusted ? choosePublicCandidates(links, new Set(old.map(publicKey)), undefined, undefined, first) : []
       const found = await core.findPublicConfigs([...old, ...candidates], store.state.settings.testUrl, (step, n) => setPublicStatus({ step, n }))
       if (!found.length) throw new Error('None of the public configs works on this network right now')
       const kept: ServerProfile[] = found.slice(0, PUBLIC_KEEP).map((f, i) => ({
@@ -512,12 +525,14 @@ function refreshPublicConfigs(): Promise<ImportResult> {
         publicConfig: { downMbps: f.downMbps, upMbps: f.upMbps, exit: f.exit, jitterMs: f.jitterMs, probes: f.probes, lost: f.lost, sites: f.sites }
       }))
       // The test can miss the config this PC is connected through; it stays until the user moves.
-      const stay = (s: ServerProfile) => (s.id === core.status.serverId || !links.length) && !kept.some((k) => k.id === s.id)
+      // A starred (pinned) public exit stays too, exactly as starred: a list refresh never drops it.
+      const stay = (s: ServerProfile) =>
+        (s.id === core.status.serverId || !trusted || !!favoriteForLink(store.state.favorites, s.link)) && !kept.some((k) => k.id === s.id)
       const others = old.filter(stay)
       store.update((s) => {
         s.servers = [...s.servers.filter((x) => x.subscriptionId !== id), ...kept, ...others]
         if (!s.servers.some((x) => x.id === s.selectedServerId)) s.selectedServerId = kept[0].id
-        Object.assign(s.subscriptions.find((x) => x.id === id)!, { updatedAt: Date.now(), lastError: undefined, total: candidates.length + old.length })
+        Object.assign(s.subscriptions.find((x) => x.id === id)!, { updatedAt: Date.now(), lastError: undefined, total: candidates.length + old.length, ...(trusted && usable >= 50 ? { publicListUsable: usable } : {}) })
       })
       return importResult(kept.length, [])
     } catch (e) {
@@ -587,9 +602,15 @@ const isBuiltIn = (s: ServerProfile) => isWarp(s) || isFirefox(s) || isWay(s)
 const ownServers = () => store.state.servers.filter((s) => !s.publicConfig)
 const publicServers = () => store.state.servers.filter((s) => s.publicConfig)
 
-/** The best responding public config: not the lowest ping, which says little about how well one carries. */
+/**
+ * The public config Auto (or a move off a dead/slow one) goes to. The cleanest IP-score band
+ * first, fastest measured ping inside it (see bandedRank): the IP score is self-reported by
+ * the exit, so it only ever sorts into broad bands. Which configs are kept at all is still
+ * decided by Bulldozer's own measured performance when the lists are refreshed.
+ */
 function bestPublic(exclude?: string): ServerProfile | undefined {
-  return byPublicScore(publicServers().filter((s) => s.id !== exclude && publicScore(s) > 0))[0]
+  const answering = publicServers().filter((s) => s.id !== exclude && publicScore(s) > 0)
+  return bandedRank(answering, (s) => s.publicConfig?.ipScore, (s) => s.latency)[0]
 }
 
 /**
@@ -717,7 +738,9 @@ function watchHealth(s: CoreStatus): void {
   if (h.ok) warpRecoveries = 0
   // Public configs come and go, so someone on one moves to the next public one, even with Auto off.
   const selected = store.state.servers.find((x) => x.id === store.state.selectedServerId)
-  const onPublic = !!selected?.publicConfig
+  // A starred public exit is the one the user chose: slowness alone never moves off it
+  // (Android keeps a pinned exit that stalls; only the user, or a dead tunnel, moves it).
+  const onPublic = !!selected?.publicConfig && !favoriteForLink(store.state.favorites, selected.link)
   if (selected && onPublic && s.serverId === selected.id && !failingOver) {
     const internet = s.health?.internet
     const slow = slowWatch.note(selected.id, selected.latency, { at: h.checkedAt, ms: h.ok ? h.latency : undefined, down: downSpeed, internet: internet && { ok: internet.ok, ms: internet.latency } })
@@ -1542,6 +1565,105 @@ handle('updateSubscription', async (id: string) => {
   return withAutoPing(await refreshSubscription(id), 'subscription updated')
 })
 handle('addPublicConfigs', () => refreshPublicConfigs())
+// ---------- favorites ----------
+
+/** Stars the exit in use (or the selected server, when not connected). */
+handle('starCurrentExit', (): Favorite => {
+  const serverId = core.status.state === 'running' || core.status.state === 'starting' ? core.status.serverId : store.state.selectedServerId
+  const server = store.state.servers.find((x) => x.id === serverId) ?? store.state.servers.find((x) => x.id === store.state.selectedServerId)
+  if (!server) throw new Error('Choose a server first')
+  const exit = core.status.state === 'running' && core.status.serverId === server.id ? core.status.exit : undefined
+  const fav: Favorite = {
+    id: randomUUID(),
+    name: server.name,
+    kind: server.publicConfig ? 'pool' : isBuiltIn(server) ? 'way' : 'config',
+    link: isBuiltIn(server) ? undefined : server.link,
+    serverId: server.id,
+    way: isBuiltIn(server)
+      ? server.way
+        ? { hops: server.way.hops, relay: server.way.relay }
+        : { place: server.firefox?.location ?? store.state.settings.warpPsiphon }
+      : undefined,
+    ip: exit?.ip || undefined,
+    country: exit?.countryCode ?? server.publicConfig?.exit,
+    score: server.publicConfig?.ipScore,
+    savedAt: Date.now()
+  }
+  store.update((st) => (st.favorites = addFavorite(st.favorites ?? [], fav)))
+  pushState()
+  return store.state.favorites!.find((f) => f.link === fav.link && f.kind === fav.kind) ?? fav
+})
+
+/** Connects straight to a favorite: a pinned config exactly as starred, a way by its settings. */
+handle('connectFavorite', async (id: string) => {
+  const fav = (store.state.favorites ?? []).find((f) => f.id === String(id))
+  if (!fav) throw new Error('That favorite is gone')
+  if (fav.kind !== 'way') {
+    if (!fav.link) throw new Error('That favorite has no config kept with it')
+    let server = store.state.servers.find((x) => x.link === fav.link)
+    if (!server) {
+      // It was dropped by a refresh or deleted: the exact starred config comes back.
+      server = parseLink(fav.link)
+      if (fav.kind === 'pool') {
+        if (publicRefusal(server)) throw new Error('That starred public config is no longer one Bulldozer will use')
+        let sub = store.state.subscriptions.find((x) => x.public)
+        if (!sub) {
+          sub = { id: randomUUID(), name: 'Public configs', url: '', public: true }
+          const created = sub
+          store.update((st) => st.subscriptions.push(created))
+        }
+        server = { ...server, name: fav.name, subscriptionId: sub.id, publicConfig: {} }
+      } else {
+        server = { ...server, name: fav.name }
+      }
+      const added = server
+      store.update((st) => st.servers.push(added))
+    }
+    const before = store.state.selectedServerId
+    store.update((st) => {
+      st.selectedServerId = server!.id
+      st.settings.autoServer = false
+    })
+    pushState()
+    if (core.status.state === 'running' && before !== server.id) await moveToSelected()
+    else await connect()
+    return
+  }
+  // A way: its settings are kept, its exit address may differ.
+  let server = store.state.servers.find((x) => x.id === fav.serverId)
+  if (!server && fav.way?.hops?.length) {
+    await selectWay(fav.way.hops.map(cleanHop), cleanRelay(fav.way.relay))
+    if (core.status.state === 'stopped') await connect()
+    return
+  }
+  if (!server) {
+    // Free WARP or Firefox VPN was deleted: make it again with the place that was starred.
+    const firefox = fav.name.toLowerCase().includes('firefox')
+    server = firefox ? newFirefoxServer(randomUUID()) : newWarpServer()
+    if (server.firefox && fav.way?.place) server.firefox.location = fav.way.place
+    const added = server
+    store.update((st) => {
+      st.servers.unshift(added)
+      if (!firefox && fav.way?.place !== undefined) st.settings.warpPsiphon = fav.way.place
+    })
+  }
+  store.update((st) => {
+    st.selectedServerId = server!.id
+    st.settings.autoServer = false
+  })
+  pushState()
+  if (core.status.state === 'running') await moveToSelected()
+  else await connect()
+})
+handle('renameFavorite', (id: string, name: string) => {
+  store.update((st) => (st.favorites = renameFav(st.favorites ?? [], String(id), String(name ?? ''))))
+  pushState()
+})
+handle('removeFavorite', (id: string) => {
+  store.update((st) => (st.favorites = dropFavorite(st.favorites ?? [], String(id))))
+  pushState()
+})
+
 handle('removeSubscription', (id: string) => {
   if (publicRun && store.state.subscriptions.find((s) => s.id === id)?.public) throw new Error('Still looking for public configs; try again when it finishes')
   store.update((s) => {

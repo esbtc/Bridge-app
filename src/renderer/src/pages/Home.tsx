@@ -1,7 +1,8 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
+import { AppWindow, ArrowRight, ArrowDown, ArrowUp, Copy, Globe, LifeBuoy, MonitorCog, MonitorSmartphone, Pencil, Plug, Plus, Power, RefreshCw, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Split, Star, Trash2, TriangleAlert, Wifi, X, Zap } from 'lucide-react'
 import { AUTO_SERVER, HEALTH_INTERVAL_MS, usesTun, warpFullSpeedRegion, type AppRule, type AppState, type ConnectionMode, type CoreStatus, type HealthCheck, type ServerProfile, type TrafficStats, type WarpFirefox } from '../../../shared/types'
 import { LOCAL_PROXY_USER } from '../../../shared/lan'
+import { favoriteStale, type Favorite } from '../../../shared/favorites'
 import { api, connectionSummary, type PageProps } from '../App'
 import { ago, bytes, duration, speed } from '../format'
 import { cn } from '@/lib/utils'
@@ -282,6 +283,8 @@ export function Home({ state, status, stats, run, go }: PageProps) {
           </div>
         </section>
 
+        <FavoritesCard state={state} status={status} run={run} />
+
         {status.state === 'stopped' && status.error && <ConnectError error={status.error} firefox={state.servers.some((s) => s.firefox)} onRetry={() => run(() => api.connect())} onEmergency={server?.protocol === 'emergency' ? undefined : () => run(startEmergency)} onLogs={() => go('logs')} onNames={() => go('tools')} />}
 
         {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
@@ -315,6 +318,120 @@ export function Home({ state, status, stats, run, go }: PageProps) {
         </Card>
       </div>
     </>
+  )
+}
+
+
+/**
+ * Starred exits. A public config or one of your own is pinned exactly: connecting uses that
+ * config, and a refresh of the public lists never drops it. A free way's settings are kept
+ * instead, so its exit address may differ next time. One starred over 14 days ago says so:
+ * the address and score it showed then may be out of date.
+ */
+function FavoritesCard({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
+  const favorites = state.favorites ?? []
+  const [editing, setEditing] = useState<string | undefined>()
+  const [draft, setDraft] = useState('')
+  const current = state.servers.find((x) => x.id === (status.state === 'running' ? status.serverId : state.selectedServerId))
+  const starred = !!current && favorites.some((f) => (f.kind !== 'way' ? f.link === current.link : f.serverId === current.id))
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('Favorite exits')}</CardTitle>
+        <CardDescription>{t('Star an exit to connect straight to it later. A starred public config is kept exactly as it is, even when the public lists are refreshed.')}</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm" disabled={!current} onClick={() => run(() => api.starCurrentExit(), () => t('Starred'))}>
+            <Star className={starred ? 'fill-current text-amber-400' : undefined} />
+            {starred ? t('Starred') : t('Star this exit')}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {favorites.length > 0 && (
+        <CardContent className="flex flex-col divide-y">
+          {favorites.map((f) => (
+            <FavoriteRow
+              key={f.id}
+              favorite={f}
+              connected={status.state === 'running' && !!current && (f.kind !== 'way' ? f.link === current.link : f.serverId === current.id)}
+              editing={editing === f.id}
+              draft={draft}
+              onDraft={setDraft}
+              onEdit={() => {
+                setEditing(f.id)
+                setDraft(f.name)
+              }}
+              onSave={() => {
+                setEditing(undefined)
+                run(() => api.renameFavorite(f.id, draft))
+              }}
+              run={run}
+            />
+          ))}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+function FavoriteRow({
+  favorite: f,
+  connected,
+  editing,
+  draft,
+  onDraft,
+  onEdit,
+  onSave,
+  run
+}: {
+  favorite: Favorite
+  connected: boolean
+  editing: boolean
+  draft: string
+  onDraft: (v: string) => void
+  onEdit: () => void
+  onSave: () => void
+  run: PageProps['run']
+}) {
+  const stale = favoriteStale(f, Date.now())
+  return (
+    <div className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <Star className={connected ? 'size-4 shrink-0 fill-current text-emerald-400' : 'text-muted-foreground size-4 shrink-0'} />
+      <div className="min-w-0 flex-1">
+        {editing ? (
+          <input
+            className="bg-background w-full rounded-md border px-2 py-1 text-sm"
+            value={draft}
+            autoFocus
+            onChange={(e) => onDraft(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && onSave()}
+            onBlur={onSave}
+          />
+        ) : (
+          <div className="truncate text-sm font-medium">{f.name}</div>
+        )}
+        <div className="text-muted-foreground truncate text-xs">
+          {[
+            f.kind === 'pool' ? t('Pinned public exit') : f.kind === 'config' ? t('Pinned config') : t('Way settings; the exit address may differ'),
+            f.country,
+            f.ip,
+            f.score !== undefined ? t('IP score {n}/100 (self-reported by the exit)', { n: f.score }) : undefined,
+            stale ? t('Starred over 14 days ago; its address and score may have changed') : undefined
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      </div>
+      {connected && <Badge variant="secondary">{t('Connected')}</Badge>}
+      <Button variant="outline" size="sm" onClick={() => run(() => api.connectFavorite(f.id))}>
+        {t('Connect')}
+      </Button>
+      <Button variant="ghost" size="icon" aria-label={t('Rename')} onClick={onEdit}>
+        <Pencil />
+      </Button>
+      <Button variant="ghost" size="icon" aria-label={t('Remove')} onClick={() => run(() => api.removeFavorite(f.id))}>
+        <Trash2 />
+      </Button>
+    </div>
   )
 }
 

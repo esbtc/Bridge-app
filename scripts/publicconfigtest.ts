@@ -7,10 +7,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Core } from '../src/main/core'
 import { parseLink } from '../src/main/parser'
-import { choosePublicCandidates, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicRefusal, rankPublic, spreadOut } from '../src/main/publicconfigs'
+import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
+import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
-import { byPublicScore, publicScore } from '../src/shared/publicscore'
+import { bandedRank, byPublicScore, publicScore, scoreBand } from '../src/shared/publicscore'
 
 const root = join(__dirname, '..')
 let failed = 0
@@ -33,12 +34,18 @@ function offline() {
   check(refusal(tls('203.0.113.1', '&allowInsecure=1')) === "doesn't check the server's certificate", "a config that doesn't check the certificate is refused")
   for (const host of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.16.0.9', '169.254.1.1', 'localhost', 'router.local', 'example.ir']) check(!!refusal(reality(host)), `${host} is refused`)
   check(isPrivateAddress('100.64.0.1') && !isPrivateAddress('8.8.8.8') && isPrivateAddress('::1') && !isPrivateAddress('2606:4700::1'), 'private addresses are told from public ones')
+  check(
+    isPrivateAddress('::ffff:127.0.0.1') && isPrivateAddress('::ffff:7f00:1') && isPrivateAddress('::ffff:192.168.0.1') && !isPrivateAddress('::ffff:8.8.8.8') && isPrivateAddress('fe80::1') && isPrivateAddress('fd00::1') && isPrivateAddress('ff02::1') && isPrivateAddress('192.0.0.1') && isPrivateAddress('198.18.0.1') && isPrivateAddress('224.0.0.1'),
+    'mapped, link-local, unique-local and multicast forms are private too'
+  )
+  for (const host of ['[::ffff:127.0.0.1]', 'printer.lan', 'host.internal']) check(!!refusal(reality(host)), `${host} is refused`)
+  check(subnetOf('203.0.113.9') === '203.0.113' && subnetOf('2001:db8:1:2:3:4:5:6') === '2001:db8:1:2' && subnetOf('2001:db8::1') === '2001:db8:0:0' && subnetOf('example.com') === undefined, 'subnets are /24 and /64')
 
   console.log('Picking what to test')
   const links = [
-    ...Array.from({ length: 30 }, (_, i) => reality(`203.0.113.${i + 1}`)),
-    ...Array.from({ length: 30 }, (_, i) => `ss://${Buffer.from('aes-128-gcm:pw').toString('base64')}@198.51.100.${i + 1}:8388#y`),
-    reality('203.0.113.1').replace('#ad', '#copy'),
+    ...Array.from({ length: 30 }, (_, i) => reality(`203.0.${i + 1}.1`)),
+    ...Array.from({ length: 30 }, (_, i) => `ss://${Buffer.from('aes-128-gcm:pw').toString('base64')}@198.51.${i + 1}.1:8388#y`),
+    reality('203.0.1.1').replace('#ad', '#copy'),
     `vless://${UUID}@127.0.0.1:443?security=none#z`,
     'bridge://warp?m=h2&a=AAAA',
     'not a link://',
@@ -49,8 +56,8 @@ function offline() {
   check(picked.filter((s) => s.protocol === 'vless').length === 16, 'mostly TLS and Reality, but not only')
   check(new Set(picked.map((s) => `${s.server}:${s.port}`)).size === 20, 'one for each address')
   check(picked.every((s) => !s.warp), 'never a WARP link from a list')
-  const all = choosePublicCandidates(links, new Set(['203.0.113.2:443']), 1000)
-  check(all.length === 59 && !all.some((s) => s.server === '203.0.113.2' || s.server === '127.0.0.1'), `what it holds and what is refused are left out (${all.length})`)
+  const all = choosePublicCandidates(links, new Set(['203.0.2.1:443']), 1000)
+  check(all.length === 59 && !all.some((s) => s.server === '203.0.2.1' || s.server === '127.0.0.1'), `what it holds and what is refused are left out (${all.length})`)
   let calls = 0
   const seeded = () => ((calls = (calls * 9301 + 49297) % 233280), calls / 233280)
   check(choosePublicCandidates(links, new Set(), 5, seeded)[0].server !== choosePublicCandidates(links, new Set(), 5, seeded)[0].server, 'each try looks at different ones')
@@ -69,6 +76,43 @@ function offline() {
   const tried = pickSample(answered, times, 20)
   check(tried.length === 20 && new Set(tried).size === 20 && tried[0] === answered[90] && tried.filter((s) => times.get(s.id)! > 500).length >= 6, 'the ones already held get a try, and so do higher pings')
   check(tried.slice(1).every((s) => times.get(s.id)! <= 1500), 'a ping that makes pages crawl gets none while there are others')
+  console.log('Anti-flood caps and the list guard')
+  const floodHost = Array.from({ length: 20 }, (_, i) => reality('203.0.114.1').replace(':443', `:${443 + i}`))
+  check(choosePublicCandidates(floodHost, new Set(), 100).length === 4, 'one host gives at most 4 configs, however many ports it lists')
+  const floodSubnet = Array.from({ length: 40 }, (_, i) => reality(`203.0.115.${i + 1}`))
+  check(choosePublicCandidates(floodSubnet, new Set(), 100).length === 8, 'one /24 gives at most 8 configs')
+  const floodV6 = Array.from({ length: 20 }, (_, i) => reality(`[2001:db8:9:9::${i + 1}]`))
+  check(choosePublicCandidates(floodV6, new Set(), 100).length === 8, 'one IPv6 /64 gives at most 8 configs')
+  check(countUsablePublic(floodSubnet) === 8 && countUsablePublic(links) === 60, 'usable counts apply the same caps')
+  check(publicListAccepted(50, 0, 0) && publicListAccepted(100, 400, 12) && !publicListAccepted(99, 400, 12) && !publicListAccepted(49, 0, 12) && publicListAccepted(10, 0, 0) && !publicListAccepted(0, 0, 0), 'a download replaces the kept list only with 50+ usable and a quarter of the last good one')
+  const ready = Array.from({ length: 6 }, (_, i) => ({ server: parseLink(reality(`203.0.116.${i + 1}`)), exitIp: `198.51.100.${i + 1}` }))
+  const readyKept = capReadyPerSubnet([...ready, { server: parseLink(reality('203.0.117.1')), exitIp: '192.0.2.1' }], 12)
+  check(readyKept.length === 3 && readyKept[2].exitIp === '192.0.2.1', 'at most 2 ready exits leave from one /24; the next from elsewhere takes the place')
+  console.log('Banded ranking and favorites')
+  check(scoreBand(80) === 2 && scoreBand(79) === 1 && scoreBand(50) === 1 && scoreBand(49) === 0 && scoreBand(undefined) === -1, 'bands are 80+, 50+, under 50, unknown')
+  const exits = [
+    { name: 'unknown fast', score: undefined, ping: 10 },
+    { name: 'clean slow', score: 100, ping: 900 },
+    { name: 'clean fast', score: 81, ping: 100 },
+    { name: 'middling', score: 60, ping: 50 },
+    { name: 'poor', score: 10, ping: 20 },
+    { name: 'clean unmeasured', score: 90, ping: undefined },
+    { name: 'clean unmeasured 2', score: 85, ping: -1 }
+  ]
+  let seed = 7
+  const rand = () => ((seed = (seed * 9301 + 49297) % 233280), seed / 233280)
+  const banded = bandedRank(exits, (e) => e.score, (e) => e.ping, rand).map((e) => e.name)
+  check(banded.slice(0, 2).join() === 'clean fast,clean slow' && banded[4] === 'middling' && banded[5] === 'poor' && banded[6] === 'unknown fast', `cleanest band first, ping inside it, unknown last (${banded.join(', ')})`)
+  check(new Set(banded.slice(2, 4)).size === 2 && banded.slice(2, 4).every((n) => n.startsWith('clean unmeasured')), 'unmeasured ones go last in their band')
+  check(bandedRank(exits, (e) => e.score, (e) => e.ping, rand).indexOf(exits[1]) > 0, 'a faked perfect score wins no fixed place: the faster clean exit still leads')
+  const fav = (over: Partial<Favorite>): Favorite => ({ id: 'f1', name: 'Public 1', kind: 'pool', link: 'vless://x', savedAt: 1000, ...over })
+  let favs = addFavorite([], fav({}))
+  favs = addFavorite(favs, fav({ id: 'f2', name: 'Renamed by the app', ip: '203.0.113.1' }))
+  check(favs.length === 1 && favs[0].id === 'f1' && favs[0].name === 'Public 1' && favs[0].ip === '203.0.113.1', 'starring the same exit again updates it, keeping its id and name')
+  favs = renameFavorite(favs, 'f1', '  My exit  ')
+  check(favs[0].name === 'My exit' && removeFavorite(favs, 'f1').length === 0, 'a favorite can be renamed and removed')
+  check(!favoriteStale(fav({ savedAt: 0 }), Date.now()) && favoriteStale(fav({ savedAt: Date.now() - 15 * 86400_000 }), Date.now()) && !favoriteStale(fav({ savedAt: Date.now() - 13 * 86400_000 }), Date.now()), 'the stale hint comes after 14 days')
+  check(addFavorite(Array.from({ length: 100 }, (_, i) => fav({ id: `x${i}`, link: `vless://${i}` })), fav({ id: 'new', link: 'vless://new' })).length === 100, 'at most 100 favorites are kept')
   console.log('Ranking')
   const names = (list: { name: string }[]) => list.map((x) => x.name).join()
   const good = { probes: 12, lost: 0, jitterMs: 20, sites: { ok: 5, of: 5 } }

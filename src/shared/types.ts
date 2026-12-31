@@ -1,6 +1,9 @@
 // Types shared by the main process (Node) and the renderer (UI).
 import type { FreeKind, Hop, OwnKind, Relay, WayKind, WayTest } from './ways'
 import type { PublicMeasured } from './publicscore'
+import type { Favorite } from './favorites'
+
+export type { Favorite } from './favorites'
 
 export type Protocol = 'amneziawg' | 'wireguard' | 'vless' | 'vmess' | 'trojan' | 'shadowsocks' | 'hysteria2' | 'tuic' | 'warp' | 'firefox' | 'psiphon' | 'lantern' | 'proton' | 'opera' | 'veepn' | 'onevpn' | 'vpngate' | 'tor' | 'friend' | 'google' | 'dns' | 'emergency' | 'chain' | 'autofree'
 
@@ -336,6 +339,8 @@ export interface Subscription {
   updateHours?: number
   /** The one that holds configs from public lists. It has no URL of its own. */
   public?: boolean
+  /** Usable configs in the last accepted public-list download, for the replacement guard. */
+  publicListUsable?: number
 }
 
 /**
@@ -477,6 +482,8 @@ export interface AppState {
   warpPlus?: { accountType: string; at: number }
   /** What finding public configs is doing right now, with how many it is looking at. Never saved. */
   publicStatus?: { step: 'download' | 'warp' | 'test' | 'measure' | 'speed'; n?: number }
+  /** Exits the user starred (see shared/favorites.ts). Encrypted at rest with the servers. */
+  favorites?: Favorite[]
   /** When the user last had Bulldozer prepare for a shutdown. */
   preparedAt?: number
   /** What preparing, or writing the kit, is doing right now. Never saved. */
@@ -843,6 +850,12 @@ export interface BulldozerApi {
   removeSubscription(id: string): Promise<void>
   /** Downloads public config lists, tests them on this network and keeps the best. */
   addPublicConfigs(): Promise<ImportResult>
+  /** Stars the exit in use (or the selected server) as a favorite; returns it. */
+  starCurrentExit(): Promise<Favorite>
+  /** Connects straight to a favorite: a pinned config exactly, a way by its settings. */
+  connectFavorite(id: string): Promise<void>
+  renameFavorite(id: string, name: string): Promise<void>
+  removeFavorite(id: string): Promise<void>
 
   updateSettings(patch: Partial<Settings>): Promise<void>
 

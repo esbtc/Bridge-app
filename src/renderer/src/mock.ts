@@ -644,6 +644,26 @@ export function createMockBulldozer(): BulldozerApi {
       emitState()
       return { added: 3, errors: [] }
     },
+    starCurrentExit: async () => {
+      const server = state.servers.find((x) => x.id === (status.serverId ?? state.selectedServerId)) ?? state.servers[0]
+      const fav = { id: `fav-${Date.now()}`, name: server.name, kind: server.publicConfig ? ('pool' as const) : ('config' as const), link: server.link, serverId: server.id, savedAt: Date.now() }
+      state.favorites = [fav, ...(state.favorites ?? [])]
+      emitState()
+      return fav
+    },
+    connectFavorite: async (id) => {
+      const fav = state.favorites?.find((f) => f.id === id)
+      if (fav?.serverId) state.selectedServerId = fav.serverId
+      emitState()
+    },
+    renameFavorite: async (id, name) => {
+      state.favorites = (state.favorites ?? []).map((f) => (f.id === id ? { ...f, name } : f))
+      emitState()
+    },
+    removeFavorite: async (id) => {
+      state.favorites = (state.favorites ?? []).filter((f) => f.id !== id)
+      emitState()
+    },
     addSubscription: async () => ({ added: 0, errors: ['Mock backend cannot fetch'] }),
     updateSubscription: async () => ({ added: 0, errors: [] }),
     removeSubscription: async (id) => {

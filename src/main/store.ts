@@ -1,5 +1,5 @@
 // Persists app state (servers, subscriptions, app rules, settings) as JSON in the user data folder.
-// The sensitive parts — servers, subscriptions and the passwords in settings — are encrypted at
+// The sensitive parts — servers, subscriptions, favorites and the passwords in settings — are encrypted at
 // rest when a SecretBox is given (DPAPI on Windows, see secrets.ts); everything else stays readable.
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -76,12 +76,13 @@ export class Store {
   }
 
   private load(): AppState {
-    const empty: AppState = { servers: [], subscriptions: [], appRules: [], settings: { ...DEFAULT_SETTINGS } }
+    const empty: AppState = { servers: [], subscriptions: [], favorites: [], appRules: [], settings: { ...DEFAULT_SETTINGS } }
     if (!existsSync(this.file)) return empty
     try {
       const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Record<string, unknown>
       const savedServers = this.decodeSecret('servers', saved.servers ?? [])
       const savedSubscriptions = this.decodeSecret('subscriptions', saved.subscriptions ?? [])
+      const savedFavorites = this.decodeSecret('favorites', saved.favorites ?? [])
       const savedSettings = (saved.settings ?? {}) as Record<string, unknown>
       // Only keep known settings, so options removed in newer versions disappear.
       const settings = { ...DEFAULT_SETTINGS }
@@ -121,8 +122,9 @@ export class Store {
       }
       // "Free, auto" was renamed "Auto connection" after 0.9.16.
       for (const s of servers) if (s.protocol === 'autofree' && s.name === 'Free, auto') s.name = s.server = 'Auto connection'
-      const { servers: _servers, subscriptions: _subscriptions, settings: _settings, ...rest } = saved
-      return { ...empty, ...(rest as Partial<AppState>), servers, subscriptions, selectedServerId, settings }
+      const favorites = Array.isArray(savedFavorites) ? (savedFavorites as AppState['favorites']) : []
+      const { servers: _servers, subscriptions: _subscriptions, favorites: _favorites, settings: _settings, ...rest } = saved
+      return { ...empty, ...(rest as Partial<AppState>), servers, subscriptions, favorites, selectedServerId, settings }
     } catch {
       // Keep the broken file for inspection and start fresh.
       renameSync(this.file, this.file + '.broken')
@@ -149,6 +151,7 @@ export class Store {
       ...this.state,
       servers: this.encodeSecret('servers', this.state.servers),
       subscriptions: this.encodeSecret('subscriptions', this.state.subscriptions),
+      favorites: this.encodeSecret('favorites', this.state.favorites ?? []),
       settings
     }
     const tmp = this.file + '.tmp'

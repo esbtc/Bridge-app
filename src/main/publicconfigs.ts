@@ -33,6 +33,21 @@ const SLOW_PING_MS = 1500
 const STRONG_SHARE = 0.8
 /** More than this from one list is ignored. */
 const MAX_LINKS_PER_LIST = 5000
+/**
+ * Anti-flood caps, as on Android: at most this many configs from one host, and from one subnet
+ * (/24, or IPv6 /64), are ever taken from the lists. One operator flooding a list buys no more
+ * of the pool than that, however many configs they publish.
+ */
+export const PUBLIC_MAX_PER_HOST = 4
+export const PUBLIC_MAX_PER_SUBNET = 8
+/** At most this many kept (ready) exits leave from one /24 (or /64): spares from one range are one operator's. */
+export const PUBLIC_MAX_READY_PER_SUBNET = 2
+/**
+ * A downloaded set of lists is trusted only when it still holds a real list: at least this many
+ * usable configs, and at least a quarter of what the last accepted download held. A truncated
+ * or replaced answer must not wipe out the configs already kept (Android's list guard).
+ */
+export const PUBLIC_MIN_LIST = 50
 
 const SOURCES = [
   { repo: 'barry-far/V2ray-Config', path: 'Splitted-By-Protocol/vless.txt' },
@@ -166,9 +181,57 @@ export async function fetchPublicLinks(get: (url: string) => Promise<string>, lo
 
 /** Addresses on the user's own machine or network, which a list has no business pointing at. */
 export function isPrivateAddress(ip: string): boolean {
-  if (isIP(ip) === 6) return /^(::1?$|f[cd]|fe[89ab]|::ffff:)/i.test(ip)
-  const [a, b] = ip.split('.').map(Number)
-  return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224
+  const host = ip.replace(/^\[|\]$/g, '')
+  if (isIP(host) === 6) {
+    const h = host.toLowerCase()
+    // IPv4-mapped and IPv4-compatible forms of a private address are the same address.
+    const mapped = h.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/)?.[1]
+    if (mapped) return isPrivateAddress(mapped)
+    const hexMapped = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/)?.slice(1).map((g) => parseInt(g, 16))
+    if (hexMapped) return isPrivateAddress(`${hexMapped[0] >> 8}.${hexMapped[0] & 255}.${hexMapped[1] >> 8}.${hexMapped[1] & 255}`)
+    const first = parseInt(h.split(':')[0] || '0', 16)
+    return h === '::' || h === '::1' || (first >= 0xfe80 && first <= 0xfebf) || (first >= 0xfc00 && first <= 0xfdff) || first >= 0xff00
+  }
+  if (isIP(host) !== 4) return false
+  const [a, b, c] = host.split('.').map(Number)
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && (b === 168 || (b === 0 && c === 0))) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224
+  )
+}
+
+/** The /24 of an IPv4 address, the /64 of an IPv6 one, for telling one operator's exits apart; undefined for a name. */
+export function subnetOf(host: string): string | undefined {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase()
+  if (isIP(h) === 4) return h.split('.').slice(0, 3).join('.')
+  if (isIP(h) === 6) {
+    const mapped = h.match(/^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/)?.[1]
+    if (mapped) return subnetOf(mapped)
+    // Expand "::" so the first four groups are really the /64.
+    const [left, right] = h.split('::')
+    const groups = [...(left ? left.split(':') : []), ...Array.from({ length: 8 - (left ? left.split(':').length : 0) - (right ? right.split(':').length : 0) }, () => '0'), ...(right ? right.split(':') : [])]
+    return groups.slice(0, 4).map((g) => parseInt(g || '0', 16).toString(16)).join(':')
+  }
+  return undefined
+}
+
+/**
+ * The host a config really goes to, for the anti-flood cap: behind a CDN that is the Host it
+ * asks for (many different servers share one CDN address, and one operator's many names on it
+ * are still one operator's), otherwise the server address itself.
+ */
+export function publicHost(s: ServerProfile): string {
+  const t = (s.outbound as { transport?: { headers?: { Host?: string }; host?: string } }).transport
+  const x = (s.xray as XrayOutbound | undefined)?.streamSettings
+  const front = x?.wsSettings ?? x?.httpupgradeSettings ?? x?.xhttpSettings
+  return (t?.headers?.Host ?? t?.host ?? front?.host ?? s.server).replace(/^\[|\]$/g, '').toLowerCase()
 }
 
 const LOCAL_HOST = /(^|\.)(localhost|local|lan|internal|home|ir)$/i
@@ -222,41 +285,106 @@ function isStrong(s: ServerProfile): boolean {
   return !!(s.outbound as { tls?: { enabled?: boolean } }).tls?.enabled || !!(s.xray as XrayOutbound | undefined)?.streamSettings?.security || s.protocol === 'hysteria2' || s.protocol === 'tuic'
 }
 
-/**
- * Picks which configs to test: one for each address, none that `publicRefusal` turns down and none
- * in `skip` (their publicKey, the ones already held), at random so that each try looks at different ones.
- * The lists in `first` take their places before the rest, in equal shares, but no more than half
- * together: filtering can kill a list that looked fine from abroad, and the others are the way out of that.
- */
-export function choosePublicCandidates(links: string[], skip: Set<string>, max = PUBLIC_TEST_MAX, random: () => number = Math.random, first: string[][] = []): ServerProfile[] {
-  if (first.length) {
-    const chosen: ServerProfile[] = []
-    const held = new Set(skip)
-    for (const list of first) {
-      for (const s of choosePublicCandidates(list, held, Math.floor(max / 2 / first.length), random)) {
-        chosen.push(s)
-        held.add(publicKey(s))
-      }
-    }
-    return [...chosen, ...choosePublicCandidates(links, held, max - chosen.length, random)]
-  }
+/** The anti-flood counters, shared across the lists that go first and the rest. */
+interface FloodCaps {
+  perHost: Map<string, number>
+  perSubnet: Map<string, number>
+}
+
+/** Whether this config is within the anti-flood caps; taking it counts it. */
+function withinCaps(s: ServerProfile, caps: FloodCaps): boolean {
+  const host = publicHost(s)
+  if ((caps.perHost.get(host) ?? 0) >= PUBLIC_MAX_PER_HOST) return false
+  const subnet = subnetOf(s.server)
+  if (subnet && (caps.perSubnet.get(subnet) ?? 0) >= PUBLIC_MAX_PER_SUBNET) return false
+  caps.perHost.set(host, (caps.perHost.get(host) ?? 0) + 1)
+  if (subnet) caps.perSubnet.set(subnet, (caps.perSubnet.get(subnet) ?? 0) + 1)
+  return true
+}
+
+/** The configs in these links that could be used at all: parse, pass `publicRefusal`, one per address, within the anti-flood caps. */
+function usablePublic(links: string[], skip: Set<string>, caps: FloodCaps): ServerProfile[] {
   const seen = new Set(skip)
   const usable: ServerProfile[] = []
-  for (const link of shuffled(links, random)) {
+  for (const link of links) {
     if (!/^(vless|vmess|trojan|ss|hysteria2|hy2|tuic):\/\//i.test(link)) continue
     try {
       const s = parseLink(link)
       const key = publicKey(s)
       if (seen.has(key) || publicRefusal(s)) continue
       seen.add(key)
-      usable.push(s)
+      if (withinCaps(s, caps)) usable.push(s)
     } catch {
       // Lists are full of links that don't parse.
     }
   }
-  const strong = usable.filter(isStrong)
-  const rest = usable.filter((s) => !isStrong(s))
-  const leading = strong.slice(0, Math.ceil(max * STRONG_SHARE))
-  const others = rest.slice(0, max - leading.length)
-  return [...leading, ...others, ...strong.slice(leading.length)].slice(0, max)
+  return usable
+}
+
+/**
+ * How many usable configs a download holds, counted the same way candidates are picked
+ * (refusals, repeats and the anti-flood caps all applied), for the list-replacement guard.
+ */
+export function countUsablePublic(links: string[]): number {
+  return usablePublic(links, new Set(), { perHost: new Map(), perSubnet: new Map() }).length
+}
+
+/**
+ * Whether a freshly downloaded set of lists may replace what was kept: at least PUBLIC_MIN_LIST
+ * usable configs, and at least a quarter of the previous accepted download's usable count.
+ * With nothing kept before (`previous` 0 and no configs held) a small list is still taken —
+ * Windows has no bundled seed list to fall back on, unlike Android — but it does not become
+ * the baseline the next download is judged against unless it passes the guard itself.
+ */
+export function publicListAccepted(usable: number, previous: number, held: number): boolean {
+  if (usable >= PUBLIC_MIN_LIST && (previous === 0 || usable * 4 >= previous)) return true
+  return previous === 0 && held === 0 && usable > 0
+}
+
+/**
+ * Picks which configs to test: one for each address, none that `publicRefusal` turns down and none
+ * in `skip` (their publicKey, the ones already held), at random so that each try looks at different ones.
+ * The anti-flood caps (PUBLIC_MAX_PER_HOST / PUBLIC_MAX_PER_SUBNET) apply across the whole pick.
+ * The lists in `first` take their places before the rest, in equal shares, but no more than half
+ * together: filtering can kill a list that looked fine from abroad, and the others are the way out of that.
+ */
+export function choosePublicCandidates(links: string[], skip: Set<string>, max = PUBLIC_TEST_MAX, random: () => number = Math.random, first: string[][] = []): ServerProfile[] {
+  const caps: FloodCaps = { perHost: new Map(), perSubnet: new Map() }
+  const pick = (from: string[], held: Set<string>, limit: number): ServerProfile[] => {
+    const usable = usablePublic(shuffled(from, random), held, caps)
+    const strong = usable.filter(isStrong)
+    const rest = usable.filter((s) => !isStrong(s))
+    const leading = strong.slice(0, Math.ceil(limit * STRONG_SHARE))
+    const others = rest.slice(0, limit - leading.length)
+    return [...leading, ...others, ...strong.slice(leading.length)].slice(0, limit)
+  }
+  if (!first.length) return pick(links, skip, max)
+  const chosen: ServerProfile[] = []
+  const held = new Set(skip)
+  for (const list of first) {
+    for (const s of pick(list, held, Math.floor(max / 2 / first.length))) {
+      chosen.push(s)
+      held.add(publicKey(s))
+    }
+  }
+  return [...chosen, ...pick(links, held, max - chosen.length)]
+}
+
+/**
+ * The kept exits, best first, with at most PUBLIC_MAX_READY_PER_SUBNET of them leaving from one
+ * subnet: spares from one /24 are one operator's, however well they measured. `exitIp` is the
+ * address the exit reported; without one its server address stands in. Ones over the cap are
+ * dropped, not held back, so the next best from elsewhere takes the place.
+ */
+export function capReadyPerSubnet<T extends { server: ServerProfile; exitIp?: string }>(found: T[], max: number): T[] {
+  const perSubnet = new Map<string, number>()
+  const kept: T[] = []
+  for (const f of found) {
+    if (kept.length >= max) break
+    const subnet = subnetOf(f.exitIp ?? f.server.server)
+    if (subnet && (perSubnet.get(subnet) ?? 0) >= PUBLIC_MAX_READY_PER_SUBNET) continue
+    if (subnet) perSubnet.set(subnet, (perSubnet.get(subnet) ?? 0) + 1)
+    kept.push(f)
+  }
+  return kept
 }
