@@ -598,6 +598,8 @@ export interface CoreStatus {
   error?: string
   /** Checked right after connecting and then every 20 seconds while connected. */
   health?: Health
+  /** AmneziaWG in use but no WireGuard handshake yet: the server isn't answering on this path. */
+  amneziaNoHandshake?: boolean
   /** Other tunnels (VPNs, game boosters) that were active when connecting. */
   otherTunnels?: string[]
   /** Local SOCKS5/HTTP proxy port while running. */

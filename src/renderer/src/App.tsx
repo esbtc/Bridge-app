@@ -56,6 +56,7 @@ export function connectionSummary(status: CoreStatus): {
   label: string
 } {
   if (status.state === 'running') {
+    if (status.amneziaNoHandshake) return { tone: 'warning', label: t('Amnezia server not answering — try a relay') }
     if (status.health?.server?.ok === false) return { tone: 'warning', label: t('Server not responding') }
     return { tone: 'success', label: t('Protected') }
   }

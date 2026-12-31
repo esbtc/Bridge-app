@@ -485,6 +485,8 @@ export class Core extends EventEmitter {
   private xrayChild?: ChildProcess
   /** bulldozer-awg.exe processes by server id: the one in use and the others kept ready (at most four). */
   private amneziaChildren = new Map<string, ChildProcess>()
+  /** The Amnezia server in use that hasn't answered its handshake yet (see launchAmnezia). */
+  private amneziaSilentId?: string
   /** The servers the running xray.exe carries. */
   private xrayServers = new Set<string>()
   /** aether.exe processes: several while WARP methods race, one once connected. */
@@ -728,7 +730,18 @@ export class Core extends EventEmitter {
         relayPort: this.throughPort,
         relayUser: this.throughAuth?.user,
         relayPassword: this.throughAuth?.password,
-        log: (text, level) => this.log(text, level)
+        log: (text, level) => this.log(text, level),
+        // READY only means the local port is offered; until the handshake lands the tunnel
+        // carries nothing, so silence is named in the status instead of a generic health fail.
+        onHandshake:
+          s.id === main.id
+            ? (ok) => {
+                this.amneziaSilentId = ok ? undefined : s.id
+                if (this.status.state === 'running' && this.status.serverId === s.id) {
+                  this.setStatus({ ...this.status, amneziaNoHandshake: ok ? undefined : true })
+                }
+              }
+            : undefined
       })
       this.amneziaChildren.set(s.id, launched.child)
       launched.child.once('exit', (code) => {
@@ -4379,7 +4392,8 @@ export class Core extends EventEmitter {
         warpFirefox: usesWarp ? this.wonWarp?.firefox : undefined,
         firefoxPsiphon: usesFirefox ? this.foxPsiphon : undefined,
         ...(usesWay || this.warpRelayed ? this.wayStatus() : {}),
-        emergency: this.emergency ? this.status.emergency : undefined
+        emergency: this.emergency ? this.status.emergency : undefined,
+        amneziaNoHandshake: this.amneziaSilentId === server.id ? true : undefined
       })
       this.log(`Connected in ${((Date.now() - began) / 1000).toFixed(1)} s (${steps.join(', ')})`)
       void this.checkHealth()
@@ -4453,10 +4467,10 @@ export class Core extends EventEmitter {
   }
 
   /** Runs a real request through one outbound ("proxy" = VPN server, "direct" = normal internet). */
-  private async probe(api: ClashApi, outbound: string, testUrl: string): Promise<HealthCheck> {
+  private async probe(api: ClashApi, outbound: string, testUrl: string, timeoutMs = 5000): Promise<HealthCheck> {
     const checkedAt = Date.now()
     try {
-      const r = await clashGet<{ delay: number }>(api, `/proxies/${outbound}/delay?timeout=5000&url=${encodeURIComponent(testUrl)}`, 7000)
+      const r = await clashGet<{ delay: number }>(api, `/proxies/${outbound}/delay?timeout=${timeoutMs}&url=${encodeURIComponent(testUrl)}`, timeoutMs + 2000)
       return { ok: true, latency: r.delay, checkedAt }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -4516,7 +4530,10 @@ export class Core extends EventEmitter {
     // The server every second; the direct line (several Iranian sites) every few seconds is plenty.
     const last = this.status.health?.internet
     const direct = !last || Date.now() - last.checkedAt >= DIRECT_CHECK_EVERY_MS || !last.ok
-    const [server, internet] = await Promise.all([this.probe(api, 'proxy', testUrl), direct ? this.probeDirect(api) : Promise.resolve(last)])
+    const [first, internet] = await Promise.all([this.probe(api, 'proxy', testUrl), direct ? this.probeDirect(api) : Promise.resolve(last)])
+    // One test site can be unreachable through a working exit (blocked there, or down): a
+    // second, unrelated one decides before the tunnel is called dead.
+    const server = first.ok || testUrl.includes('cloudflare.com') ? first : await this.probe(api, 'proxy', 'https://cp.cloudflare.com/generate_204', 3000)
     if (this.api !== api || this.status.state !== 'running') return
     const prev = this.status.health?.server
     // One lost check is often the test site, not the tunnel: the page shows "not responding" only after three in a row.
@@ -4688,7 +4705,7 @@ export class Core extends EventEmitter {
     this.log(`Switched to ${server.name} without reconnecting (${check.latency} ms)`)
     await this.setQuic(api, !(await carriesTcpOnly(server)))
     // The servers kept ready are never Free WARP.
-    this.setStatus({ ...this.status, serverId: server.id, health: undefined, exit: undefined, switchedAt: Date.now(), warp: undefined, warpFirefox: undefined, firefoxPsiphon: undefined, hops: undefined, relaysFailed: undefined })
+    this.setStatus({ ...this.status, serverId: server.id, health: undefined, exit: undefined, switchedAt: Date.now(), warp: undefined, warpFirefox: undefined, firefoxPsiphon: undefined, hops: undefined, relaysFailed: undefined, amneziaNoHandshake: this.amneziaSilentId === server.id ? true : undefined })
     void this.checkHealth()
     return true
   }

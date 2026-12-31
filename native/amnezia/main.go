@@ -272,8 +272,11 @@ func (t *tunnel) nextEndpoint(round int) []string {
 	return moved
 }
 
-// watchHandshake says when the server first answers (or that it hasn't yet), for the log only: the
-// port is offered at once, so a server that answers late still works.
+// watchHandshake says when the server first answers. The SOCKS port is offered at once (READY),
+// so a server that answers late still works, but silence is reported distinctly (NOHANDSHAKE)
+// once every address has had its turn, and watching continues: a handshake that completes
+// after that is still CONNECTED, and alternate addresses keep getting their turn meanwhile.
+// Without this a filtered direct UDP path looks like a live tunnel that merely fails checks.
 func (t *tunnel) watchHandshake(ctx context.Context, relayed bool) {
 	wait := 20 * time.Second
 	step := 7 * time.Second
@@ -292,15 +295,20 @@ func (t *tunnel) watchHandshake(ctx context.Context, relayed bool) {
 		wait = d
 	}
 	began := time.Now()
-	until := began.Add(wait)
 	round := 0
-	for time.Now().Before(until) && ctx.Err() == nil {
+	saidSilent := false
+	for ctx.Err() == nil {
 		state, err := t.dev.IpcGet()
 		if err == nil && handshakeDone(state) {
 			say("CONNECTED")
 			return
 		}
-		if most > 1 && time.Since(began) > time.Duration(round+1)*step && round+1 < most {
+		elapsed := time.Since(began)
+		if !saidSilent && elapsed >= wait {
+			saidSilent = true
+			say("NOHANDSHAKE %d", int(wait.Seconds()))
+		}
+		if most > 1 && elapsed > time.Duration(round+1)*step {
 			round++
 			if moved := t.nextEndpoint(round); len(moved) > 0 {
 				say("NOTE no answer yet; trying the server's next address %s", strings.Join(moved, ", "))
@@ -308,7 +316,6 @@ func (t *tunnel) watchHandshake(ctx context.Context, relayed bool) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
-	say("NOTE the server hasn't answered in %d s", int(wait.Seconds()))
 }
 
 // handshakeDone: whether the UAPI state shows a handshake with any peer.

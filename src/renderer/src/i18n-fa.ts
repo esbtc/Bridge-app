@@ -178,6 +178,7 @@ export const fa: Record<string, string> = {
   'Disconnecting…': 'در حال قطع…',
   'Stopping…': 'در حال قطع…',
   'Server not responding': 'سرور پاسخ نمی‌دهد',
+  'Amnezia server not answering — try a relay': 'سرور Amnezia جواب نمی‌دهد — با رله امتحان کن',
   Connect: 'اتصال',
   Disconnect: 'قطع اتصال',
   Connecting: 'در حال اتصال',

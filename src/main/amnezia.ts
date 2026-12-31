@@ -566,7 +566,8 @@ const PREFIX = 'BULLDOZER-AMNEZIA '
 
 /**
  * Starts bulldozer-awg.exe for one server on `port` and resolves once its SOCKS port is
- * offered (READY); the handshake itself may complete later, as on Android. The .conf goes
+ * offered (READY); the handshake itself may complete later, as on Android, and is reported
+ * through onHandshake (false = NOHANDSHAKE: no answer in time, e.g. direct UDP filtered). The .conf goes
  * over stdin, the SOCKS user/password (fresh for this launch) in the environment, never
  * argv. `relayPort` is a local SOCKS port that carries UDP, for the tunnel to run inside.
  */
@@ -574,7 +575,14 @@ export function launchAmnezia(
   exe: string | undefined,
   conf: string,
   port: number,
-  opts: { relayPort?: number; relayUser?: string; relayPassword?: string; log: (text: string, level?: 'info' | 'warn' | 'error') => void }
+  opts: {
+    relayPort?: number
+    relayUser?: string
+    relayPassword?: string
+    log: (text: string, level?: 'info' | 'warn' | 'error') => void
+    /** The WireGuard handshake completed (CONNECTED), or none arrived in time (NOHANDSHAKE). */
+    onHandshake?: (ok: boolean) => void
+  }
 ): Promise<AmneziaLaunch> {
   if (!exe || !existsSync(exe)) return Promise.reject(new Error('AmneziaWG core (bulldozer-awg.exe) not found; reinstall Bulldozer'))
   checkConf(conf)
@@ -609,7 +617,17 @@ export function launchAmnezia(
         } else if (line.startsWith('ERROR ')) {
           problem = line.slice(6)
           opts.log(`[amnezia] ${line.slice(0, 300)}`, 'error')
-        } else if (line.startsWith('CONNECTED')) opts.log('AmneziaWG: the server answered (handshake done)')
+        } else if (line.startsWith('CONNECTED')) {
+          opts.log('AmneziaWG: the server answered (handshake done)')
+          opts.onHandshake?.(true)
+        } else if (line.startsWith('NOHANDSHAKE')) {
+          const secs = line.split(' ')[1] || '20'
+          opts.log(
+            `AmneziaWG: no handshake in ${secs} s — the server isn't answering on this path (direct UDP may be filtered); try a relay (Connection path) or another server`,
+            'warn'
+          )
+          opts.onHandshake?.(false)
+        }
         else if (line.startsWith('NOTE ')) opts.log(`AmneziaWG: ${line.slice(5, 300)}`, 'warn')
         else if (line.startsWith('SERVER ')) opts.log(`[amnezia] ${line.slice(0, 300)}`)
         else opts.log(`[amnezia] ${line.slice(0, 300)}`)

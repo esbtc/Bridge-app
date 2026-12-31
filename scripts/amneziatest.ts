@@ -8,6 +8,7 @@ import {
   confWithEndpoint,
   decodeVpnKey,
   isConf,
+  launchAmnezia,
   linksFromServerJson,
   normalizeCaptchaSolution,
   selfHostedLinks,
@@ -189,5 +190,22 @@ console.log('Captcha digits')
 check(normalizeCaptchaSolution(' ۱۲3４٥ ') === '12345', 'Persian, full-width and Arabic-Indic digits normalise')
 check(normalizeCaptchaSolution('abc') === 'abc', 'no digits falls back to the text')
 
-console.log(failed ? `\n${failed} failed` : '\nAll passed')
-process.exit(failed ? 1 : 0)
+// NOHANDSHAKE from the helper reaches onHandshake(false), and a late CONNECTED clears it.
+void (async () => {
+  const { mkdtempSync, writeFileSync, chmodSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'awg-fake-'))
+  const exe = join(dir, 'fake-awg')
+  writeFileSync(exe, '#!/bin/sh\ncat >/dev/null\necho "BULLDOZER-AMNEZIA READY 1"\necho "BULLDOZER-AMNEZIA NOHANDSHAKE 20"\nsleep 0.2\necho "BULLDOZER-AMNEZIA CONNECTED"\nsleep 0.2\n')
+  chmodSync(exe, 0o755)
+  const seen: boolean[] = []
+  const logs: string[] = []
+  const launched = await launchAmnezia(exe, awgConf, 1, { log: (t) => logs.push(t), onHandshake: (ok) => seen.push(ok) })
+  await new Promise((r) => setTimeout(r, 600))
+  launched.child.kill()
+  check(seen.join(',') === 'false,true', `handshake silence then late answer reported (${seen})`)
+  check(logs.some((l) => l.includes('no handshake in 20 s') && l.includes('try a relay')), 'no-handshake log suggests a relay')
+  console.log(failed ? `\n${failed} failed` : '\nAll passed')
+  process.exit(failed ? 1 : 0)
+})()
