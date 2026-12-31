@@ -1,3 +1,4 @@
+import { httpResponseBody } from '../src/main/speedtest'
 // Offline test of the IP quality check (shared/ipcheck.ts) and the ipcheck.ing window's rules
 // (shared/ipchecking.ts): parsing, the score's dimensions, merging, and what the window may
 // load. No network, no Electron: sources are scripted answers.
@@ -174,6 +175,9 @@ console.log('The ipcheck.ing window rules')
 }
 
 void fullCheck().then(() => {
-  console.log(failed ? `\n${failed} failed` : '\nAll passed')
+  check(httpResponseBody('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n6\r\n world\r\n0\r\n\r\n') === 'hello world', 'a chunked ip-api answer is read whole')
+check(httpResponseBody('HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}') === '{}', 'a plain answer passes through')
+
+console.log(failed ? `\n${failed} failed` : '\nAll passed')
   process.exit(failed ? 1 : 0)
 })

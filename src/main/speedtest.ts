@@ -583,9 +583,28 @@ export async function quickIpReport(port: number): Promise<IpReport | undefined>
     })
   })()
   await withDeadline(read, 8000).catch(() => undefined)
-  const body = text.slice(text.indexOf('\r\n\r\n') + 4)
+  const body = httpResponseBody(text)
   const report = body ? parseIpApi(body, Date.now()) : undefined
   return report ? mergeIpReports([report, reportFromNames(report.ip, report.isp, report.org, report.asName)]) : undefined
+}
+
+/** The body of a raw HTTP answer, chunked framing undone when the server used it. */
+export function httpResponseBody(text: string): string {
+  const split = text.indexOf('\r\n\r\n')
+  if (split < 0) return ''
+  const head = text.slice(0, split).toLowerCase()
+  let body = text.slice(split + 4)
+  if (!head.includes('transfer-encoding: chunked')) return body
+  let out = ''
+  for (;;) {
+    const lineEnd = body.indexOf('\r\n')
+    if (lineEnd < 0) break
+    const size = parseInt(body.slice(0, lineEnd).split(';')[0].trim(), 16)
+    if (!Number.isFinite(size) || size <= 0) break
+    out += body.slice(lineEnd + 2, lineEnd + 2 + size)
+    body = body.slice(lineEnd + 2 + size + 2)
+  }
+  return out
 }
 
 /** A server that accepts the local connection and then says nothing must not hold up the test. */
