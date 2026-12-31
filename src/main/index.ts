@@ -1160,12 +1160,20 @@ function watchHealth(s: CoreStatus): void {
   // Emergency mode moves to another way by itself, without disconnecting (see Core.emergencyFailing).
   if (selected && isEmergency(selected) && s.serverId === selected.id) return
   const justMoved = Date.now() - networkChangedAt < NETWORK_CHANGED_WINDOW_MS
-  const failAfter = justMoved ? NETWORK_CHANGED_FAILOVER_MS : s.hops ? WAY_FAILOVER_AFTER_MS : FAILOVER_AFTER_MS
+  // An AmneziaWG server gets longer: its handshake may legitimately take up to the helper's
+  // silence window (20 s direct, 30 s through a relay) before it is known dead, and
+  // reconnecting inside that window would only restart the wait.
+  const onAmnezia = !!selected && isAmnezia(selected) && s.serverId === selected.id
+  const failAfter = justMoved ? NETWORK_CHANGED_FAILOVER_MS : onAmnezia ? 35_000 : s.hops ? WAY_FAILOVER_AFTER_MS : FAILOVER_AFTER_MS
   if (failedChecks < 2 || h.checkedAt - failingSince < failAfter || failingOver) return
   if (!(store.state.settings.autoServer || onPublic)) {
     // Connecting again can't help when the computer's own internet is down too.
     // Not while Free WARP moves to another tunnel in place, or opens one: that is the fix already under way.
-    if ((s.warp || s.firefoxPsiphon || s.hops) && s.health?.internet?.ok !== false && !core.warpSwapping && !core.warpRescuing) recoverTunnel(s.warp ? 'Free WARP' : (s.hops && store.state.servers.find((x) => x.id === s.serverId)?.name) || 'Firefox VPN')
+    // An AmneziaWG tunnel that carries nothing (no handshake, or a handshake and then silence)
+    // is connected again too, with the same growing wait between tries, instead of sitting
+    // "connected" while every app's connection is refused.
+    if ((s.warp || s.firefoxPsiphon || s.hops || onAmnezia) && s.health?.internet?.ok !== false && !core.warpSwapping && !core.warpRescuing)
+      recoverTunnel(s.warp ? 'Free WARP' : onAmnezia ? 'AmneziaWG' : (s.hops && store.state.servers.find((x) => x.id === s.serverId)?.name) || 'Firefox VPN')
     return
   }
   failingOver = true

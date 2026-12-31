@@ -134,6 +134,32 @@ func lookup(ctx context.Context, host string) ([]string, error) {
 
 // ---------- SOCKS5 ----------
 
+// dialWait is how long one TCP connection into the tunnel may take to open. The netstack's
+// own dial gives up only after ~20 s, so a tunnel that carries nothing held every app's
+// connection for 20 s before the SOCKS refusal (code 5) reached it. 8 s is still generous
+// for a slow relayed path. And once the server is known silent (NOHANDSHAKE said, still no
+// handshake), a new connection is refused at once: nothing can pass until the server
+// answers, and apps retrying get a fast, honest error instead of a 20 s hang. Watching
+// continues meanwhile, so a late handshake reopens the port by itself.
+func dialWait(silent, handshaked bool) (wait time.Duration, refuseAtOnce bool) {
+	if silent && !handshaked {
+		return 0, true
+	}
+	return 8 * time.Second, false
+}
+
+// noteDialFailure says why a connection into the tunnel failed, at most once per 30 s, with
+// the handshake state: without it a log of SOCKS code 5 alone can't tell a server that never
+// answered from one that handshook and then carried nothing.
+func (t *tunnel) noteDialFailure(address string, err error) {
+	now := time.Now().Unix()
+	last := t.lastDialNote.Load()
+	if now-last < 30 || !t.lastDialNote.CompareAndSwap(last, now) {
+		return
+	}
+	say("NOTE dial %s through the tunnel failed (handshake done: %v): %v", address, t.handshaked.Load(), err)
+}
+
 func (t *tunnel) handle(ctx context.Context, c net.Conn) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(30 * time.Second))
@@ -152,8 +178,17 @@ func (t *tunnel) handle(ctx context.Context, c net.Conn) {
 	}
 	switch command {
 	case 1:
-		up, err := t.net.DialContext(ctx, "tcp", address)
+		wait, refuse := dialWait(t.silent.Load(), t.handshaked.Load())
+		if refuse {
+			t.noteDialFailure(address, errors.New("the server hasn't answered its handshake, so nothing can pass yet"))
+			_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
+			return
+		}
+		dialCtx, cancel := context.WithTimeout(ctx, wait)
+		up, err := t.net.DialContext(dialCtx, "tcp", address)
+		cancel()
 		if err != nil {
+			t.noteDialFailure(address, err)
 			_, _ = c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
 			return
 		}

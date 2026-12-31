@@ -32,6 +32,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -246,6 +247,13 @@ type tunnel struct {
 	// peerKeys are the peers' public keys (hex, as the UAPI takes them); alts every address their names had.
 	peerKeys []string
 	alts     [][]string
+	// handshaked: the server has answered at least once. silent: NOHANDSHAKE was said and it
+	// still hasn't. The SOCKS port reads both (socks.go): a tunnel known silent refuses new
+	// connections at once instead of holding each one for the netstack's long dial timeout.
+	handshaked atomic.Bool
+	silent     atomic.Bool
+	// lastDialNote throttles the dial-failure notes, so a dead tunnel doesn't flood the log.
+	lastDialNote atomic.Int64
 }
 
 func peerKeys(c *Config) []string {
@@ -300,12 +308,15 @@ func (t *tunnel) watchHandshake(ctx context.Context, relayed bool) {
 	for ctx.Err() == nil {
 		state, err := t.dev.IpcGet()
 		if err == nil && handshakeDone(state) {
+			t.handshaked.Store(true)
+			t.silent.Store(false)
 			say("CONNECTED")
 			return
 		}
 		elapsed := time.Since(began)
 		if !saidSilent && elapsed >= wait {
 			saidSilent = true
+			t.silent.Store(true)
 			say("NOHANDSHAKE %d", int(wait.Seconds()))
 		}
 		if most > 1 && elapsed > time.Duration(round+1)*step {
