@@ -76,7 +76,7 @@ export function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpe
  * country are already drawn: how many exits are ready, the best one, Next exit, and looking
  * for new ones. No second card repeating the path.
  */
-function usePublicExits({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
+export function usePublicExits({ state, status, run }: { state: AppState; status: CoreStatus; run: PageProps['run'] }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [movedTo, setMovedTo] = useState<string>()
   const sub = state.subscriptions.find((s) => s.public)
@@ -140,7 +140,7 @@ function usePublicExits({ state, status, run }: { state: AppState; status: CoreS
 type PublicExits = ReturnType<typeof usePublicExits>
 
 /** The route, the best exit and the buttons: shared by the Dashboard card and the Free page tile. */
-function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) {
+function PublicExitsBody({ x, run, hideNext }: { x: PublicExits; run: PageProps['run']; hideNext?: boolean }) {
   const { dialogOpen, setDialogOpen, movedTo, sub, searching, chosen, countries, best, busy, connectedHere, current, next, relayValue, ownRelays, hasFirefox, setRelay, connect, nextExit, pinnedLinks } = x
   return (
     <div className="flex flex-col gap-3">
@@ -256,7 +256,7 @@ function PublicExitsBody({ x, run }: { x: PublicExits; run: PageProps['run'] }) 
             </Button>
           ) : (
             <span className="flex shrink-0 items-center gap-2">
-              {current && (
+              {current && !hideNext && (
                 <Button size="sm" variant="outline" disabled={!next || busy} title={!next ? t('Only one public exit is ready right now') : undefined} onClick={nextExit}>
                   {t('Next exit')}
                 </Button>
@@ -314,7 +314,7 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
         </CardAction>
       </CardHeader>
       <CardContent>
-        <PublicExitsBody x={x} run={run} />
+        <PublicExitsBody x={x} run={run} hideNext />
       </CardContent>
     </Card>
   )

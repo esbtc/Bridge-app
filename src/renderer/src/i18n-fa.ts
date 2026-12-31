@@ -1195,6 +1195,7 @@ export const fa: Record<string, string> = {
   'Star an exit to connect straight to it later. A starred public config is kept exactly as it is, even when the public lists are refreshed.':
     'یک خروجی را ستاره‌دار کنید تا بعداً مستقیم به همان وصل شوید. کانفیگ عمومی ستاره‌دار دقیقاً همان‌طور که هست نگه داشته می‌شود، حتی وقتی لیست‌های عمومی تازه می‌شوند.',
   'Star this exit': 'ستاره‌دار کردن این خروجی',
+  Favorite: 'محبوب',
   Starred: 'ستاره‌دار شد',
   'Pinned public exit': 'خروجی عمومی پین‌شده',
   'Pinned config': 'کانفیگ پین‌شده',

@@ -20,7 +20,7 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AdvancedPath, leaveAdvanced, quiet } from '@/components/Advanced'
-import { PublicExitsCard } from '@/components/PublicExits'
+import { PublicExitsCard, usePublicExits } from '@/components/PublicExits'
 import { COLOR, hasPlaces, HopPlace, HopsLabel, IconTile, PathDiagram, PlaceSelect, warpPlaces, WayIcon } from '@/components/Ways'
 import { EMERGENCY_COLOR, EmergencyTries, startEmergency } from '@/components/OwnWays'
 import { FREE_KINDS, isOwnKind, OWN_KINDS, WAY_NAMES, type FreeKind, type Hop } from '../../../shared/ways'
@@ -149,6 +149,15 @@ export function Home({ state, status, stats, run, go }: PageProps) {
   const needsAdmin = usesTun(state.settings.mode) && !admin
   const proxyAddress = `127.0.0.1:${status.proxyPort ?? state.settings.mixedPort}`
   const summary = connectionSummary(status)
+  // The actions احسان asked beside Connect: favorite, Next exit and the IP quality score,
+  // gathered here instead of scattered over three cards below.
+  const pub = usePublicExits({ state, status, run })
+  const [showIp, setShowIp] = useState(false)
+  const currentServer = state.servers.find((x) => x.id === (running || status.state === 'starting' ? status.serverId : state.selectedServerId))
+  const currentFavorite = currentServer
+    ? (state.favorites ?? []).find((f) => (f.kind !== 'way' ? f.link === currentServer.link : f.serverId === currentServer.id))
+    : undefined
+  const ipScore = running ? status.ipQuality?.score : undefined
 
   return (
     <>
@@ -208,6 +217,42 @@ export function Home({ state, status, stats, run, go }: PageProps) {
                       <LifeBuoy style={{ color: EMERGENCY_COLOR }} />
                       {t('Nothing connects? Try every way')}
                     </Button>
+                  )}
+                  {(currentServer || pub.current || running) && (
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                      {currentServer && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-pressed={!!currentFavorite}
+                          onClick={() =>
+                            currentFavorite
+                              ? run(() => api.removeFavorite(currentFavorite.id))
+                              : run(() => api.starCurrentExit(), () => t('Starred'))
+                          }
+                        >
+                          <Star className={currentFavorite ? 'fill-current text-amber-400' : undefined} />
+                          {currentFavorite ? t('Starred') : t('Favorite')}
+                        </Button>
+                      )}
+                      {pub.current && (
+                        <Button variant="outline" size="sm" disabled={!pub.next || busy} title={!pub.next ? t('Only one public exit is ready right now') : undefined} onClick={pub.nextExit}>
+                          {t('Next exit')}
+                        </Button>
+                      )}
+                      {running && (
+                        <Button variant="outline" size="sm" aria-expanded={showIp} onClick={() => setShowIp((v) => !v)}>
+                          <ShieldCheck />
+                          {t('IP quality')}
+                          <span className="tabular font-semibold">{ipScore === undefined ? '…' : `${ipScore}/100`}</span>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  {pub.movedTo && pub.current && (
+                    <p className="text-muted-foreground mt-2 text-xs" role="status">
+                      {t('Moved to the next exit: {country}', { country: pub.movedTo })}
+                    </p>
                   )}
                 </div>
               </div>
@@ -337,11 +382,9 @@ export function Home({ state, status, stats, run, go }: PageProps) {
         {state.servers.length > 0 && <ConnectionPanel state={state} status={status} run={run} />}
         <PublicExitsCard state={state} status={status} run={run} go={go} />
 
-        {/* Secondary details, paired so the page reads in rows instead of one long stack. */}
-        <div className="grid items-start gap-4 @min-[900px]:grid-cols-2">
-          <IpQualityCard status={status} run={run} />
-          <FavoritesCard state={state} status={status} run={run} />
-        </div>
+        {/* IP quality detail opens from its badge beside Connect; favorites list only when there are any. */}
+        {showIp && running && <IpQualityCard status={status} run={run} />}
+        {(state.favorites ?? []).length > 0 && <FavoritesCard state={state} status={status} run={run} />}
 
         <HealthCard status={status} run={run} />
 
@@ -499,18 +542,11 @@ function FavoritesCard({ state, status, run }: { state: AppState; status: CoreSt
   const [editing, setEditing] = useState<string | undefined>()
   const [draft, setDraft] = useState('')
   const current = state.servers.find((x) => x.id === (status.state === 'running' ? status.serverId : state.selectedServerId))
-  const starred = !!current && favorites.some((f) => (f.kind !== 'way' ? f.link === current.link : f.serverId === current.id))
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('Favorite exits')}</CardTitle>
         <CardDescription>{t('Star an exit to connect straight to it later. A starred public config is kept exactly as it is, even when the public lists are refreshed.')}</CardDescription>
-        <CardAction>
-          <Button variant="outline" size="sm" disabled={!current} onClick={() => run(() => api.starCurrentExit(), () => t('Starred'))}>
-            <Star className={starred ? 'fill-current text-amber-400' : undefined} />
-            {starred ? t('Starred') : t('Star this exit')}
-          </Button>
-        </CardAction>
       </CardHeader>
       {favorites.length > 0 && (
         <CardContent className="flex flex-col divide-y">
