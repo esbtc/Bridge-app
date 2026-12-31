@@ -73,7 +73,7 @@ export function PublicDialog({ open, onOpenChange, run }: { open: boolean; onOpe
  * cleanest IP-score band, fastest measured ping inside it, Bulldozer's own measured score as
  * the tie-break. The IP score is self-reported, so only its band counts (see bandedRank).
  */
-function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile | undefined {
+function rankedExits(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile[] {
   const answering = candidates.filter((s) => s.latency === undefined || s.latency >= 0)
   const pool = answering.length ? answering : candidates
   return [...pool].sort((a, b) => {
@@ -85,7 +85,11 @@ function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): Server
     const pingB = b.latency !== undefined && b.latency >= 0 ? b.latency : Number.POSITIVE_INFINITY
     if (pingA !== pingB) return pingA - pingB
     return publicScore(b) - publicScore(a)
-  })[0]
+  })
+}
+
+function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): ServerProfile | undefined {
+  return rankedExits(candidates, pinnedLinks)[0]
 }
 
 /**
@@ -95,6 +99,7 @@ function bestExit(candidates: ServerProfile[], pinnedLinks: Set<string>): Server
  */
 export function PublicExitsCard({ state, status, run, go }: { state: AppState; status: CoreStatus; run: PageProps['run']; go: PageProps['go'] }) {
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [movedTo, setMovedTo] = useState<string>()
   const sub = state.subscriptions.find((s) => s.public)
   const exits = state.servers.filter((s) => s.publicConfig && (!sub || s.subscriptionId === sub.id))
   const searching = state.publicStatus
@@ -107,6 +112,11 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
   const busy = status.state === 'starting' || status.state === 'stopping'
   const connectedHere = running && !!best && status.serverId === best.id
   const responding = exits.filter((s) => s.latency !== undefined && s.latency >= 0).length
+  // "Next exit", as on Android: only while the connection goes through a public exit.
+  const current = running ? exits.find((s) => s.id === status.serverId) : undefined
+  const ranked = rankedExits(candidates, pinnedLinks)
+  const currentAt = current ? ranked.findIndex((s) => s.id === current.id) : -1
+  const next = current && ranked.length > 1 ? ranked[(currentAt + 1) % ranked.length] : undefined
 
   const connect = () =>
     best &&
@@ -114,6 +124,17 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
       await api.selectServer(best.id)
       // Picking a server while connected already moves the connection to it.
       if (!running) await api.connect()
+    })
+
+  const nextExit = () =>
+    current &&
+    next &&
+    run(async () => {
+      // Leaving a starred exit by hand lets the pin go, also for later connects (Android).
+      const pin = (state.favorites ?? []).find((f) => f.kind === 'pool' && f.link === current.link)
+      if (pin) await api.removeFavorite(pin.id)
+      await api.selectServer(next.id)
+      setMovedTo(next.publicConfig?.exit ? countryName(next.publicConfig.exit) : next.name)
     })
 
   return (
@@ -221,11 +242,23 @@ export function PublicExitsCard({ state, status, run, go }: { state: AppState; s
               {t('Find public exits')}
             </Button>
           ) : (
-            <Button size="sm" disabled={!best || busy || connectedHere} onClick={connect}>
-              {connectedHere ? t('Connected') : t('Connect')}
-            </Button>
+            <span className="flex shrink-0 items-center gap-2">
+              {current && (
+                <Button size="sm" variant="outline" disabled={!next || busy} title={!next ? t('Only one public exit is ready right now') : undefined} onClick={nextExit}>
+                  {t('Next exit')}
+                </Button>
+              )}
+              <Button size="sm" disabled={!best || busy || connectedHere} onClick={connect}>
+                {connectedHere ? t('Connected') : t('Connect')}
+              </Button>
+            </span>
           )}
         </div>
+        {movedTo && current && (
+          <p className="text-muted-foreground text-xs" role="status">
+            {t('Moved to the next exit: {country}', { country: movedTo })}
+          </p>
+        )}
       </CardContent>
       <PublicDialog open={dialogOpen} onOpenChange={setDialogOpen} run={run} />
     </Card>
