@@ -31,7 +31,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPing: true,
   cutoffWays: false,
   autoServer: false,
-  showInDiscord: true,
+  showInDiscord: false,
+  discordClientId: '',
   language: 'en',
   buttonStyle: 'dashboard',
   warpPsiphon: '',
@@ -43,7 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStart: false,
   connectionSounds: true,
   publicExitCountry: '',
-  settingsVersion: 4
+  settingsVersion: 5
 }
 
 export class Store {
@@ -117,8 +118,10 @@ export class Store {
         settings.dnsMode = DEFAULT_SETTINGS.dnsMode
         settings.strictRoute = DEFAULT_SETTINGS.strictRoute
       }
-      // 0.7.6 turns the Discord activity on once for everyone, also where it was turned off.
-      if (version < 3) settings.showInDiscord = true
+      // 0.7.6 turned the Discord activity on once for everyone. Bulldozer no longer ships an
+      // upstream Discord application id (it showed "Bridge"), so it goes off once, for everyone,
+      // until the user puts in their own id and turns it on.
+      if (version < 5) settings.showInDiscord = false
       settings.settingsVersion = DEFAULT_SETTINGS.settingsVersion
       // The "Via EZConnect" server of the 0.4.7 test builds was removed again.
       const servers = (Array.isArray(savedServers) ? (savedServers as AppState['servers']) : []).filter((s) => !(s as { otherVpn?: boolean }).otherVpn)

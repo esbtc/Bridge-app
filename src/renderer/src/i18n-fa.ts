@@ -351,6 +351,11 @@ export const fa: Record<string, string> = {
   Worked: 'کار کرد',
   Use: 'استفاده',
   'Copy link': 'کپی لینک',
+  'Show QR code': 'نمایش کد QR',
+  'QR code': 'کد QR',
+  'Scan it with Bulldozer on your phone to add this config there. The code is made on this PC; the link goes nowhere else. Treat it like the link itself: whoever scans it gets the config.':
+    'با Bulldozer روی گوشی‌تان اسکنش کنید تا این کانفیگ آنجا اضافه شود. کد روی همین کامپیوتر ساخته می‌شود و لینک جای دیگری نمی‌رود. مثل خود لینک با آن رفتار کنید: هرکس اسکنش کند کانفیگ را می‌گیرد.',
+  Done: 'تمام',
   'Link copied': 'لینک کپی شد',
   'Run on {core}': 'اجرا با {core}',
   'Now runs on {core}': 'حالا با {core} اجرا می‌شود',
@@ -604,7 +609,12 @@ export const fa: Record<string, string> = {
   "Chinese sites go directly": "سایت‌های چینی مستقیم می‌روند",
   ".cn domains and China's IP / domain lists skip the VPN.": "دامنه‌های .cn و فهرست آی‌پی و دامنه‌های چین از VPN رد نمی‌شوند.",
   Discord: 'Discord',
-  'Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.': 'Bulldozer فقط با برنامه‌ی Discord روی همین کامپیوتر ارتباط دارد و چیزی جای دیگری فرستاده نمی‌شود.',
+  'Off by default. Bulldozer ships no Discord application of its own, so this only works with your own application id below; without one, nothing is shown.':
+    'پیش‌فرض خاموش است. Bulldozer برنامه‌ی Discord خودش را ندارد، پس این فقط با شناسه‌ی برنامه‌ی خودتان در زیر کار می‌کند؛ بدون آن چیزی نمایش داده نمی‌شود.',
+  'Your Discord application id': 'شناسه‌ی برنامه‌ی Discord شما',
+  'From discord.com/developers: create an application named as you like and paste its Application ID. Discord then shows that name. Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.':
+    'از discord.com/developers یک برنامه با هر نامی که می‌خواهید بسازید و Application ID آن را بچسبانید. Discord همان نام را نشان می‌دهد. Bulldozer فقط با برنامه‌ی Discord روی همین کامپیوتر ارتباط دارد و چیزی جای دیگری فرستاده نمی‌شود.',
+  'No id, Discord stays off': 'بدون شناسه، Discord خاموش می‌ماند',
   'Show in Discord': 'نمایش در Discord',
   "While connected, your Discord profile shows the server you're on, the mode, where traffic exits (with its flag) and for how long. Your IP address isn't shown. Friends will see that you use a VPN.":
     'وقتی وصل هستید، پروفایل Discord شما سرور، حالت، محل خروج ترافیک (با پرچم) و مدت اتصال را نشان می‌دهد. آدرس IP شما نشان داده نمی‌شود. دوستانتان می‌بینند که از VPN استفاده می‌کنید.',

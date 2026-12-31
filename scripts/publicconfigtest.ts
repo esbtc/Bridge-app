@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Core } from '../src/main/core'
 import { parseLink } from '../src/main/parser'
-import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
+import { capReadyPerSubnet, choosePublicCandidates, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
 import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
@@ -78,10 +78,16 @@ function offline() {
   const spread = spreadOut([...neighbours, ...others], 6)
   check(spread.length === 6 && spread.filter((s) => s.server.startsWith('203.0.113.')).length === 3 && spread.slice(0, 2).every((s) => s.server.startsWith('203.0.113.')), `the best stay first, but neighbours don't fill the list (${spread.filter((s) => s.server.startsWith('203.0.113.')).length} of 6 from one range)`)
   check(spreadOut(neighbours, 6).length === 6, 'with nothing else to take, neighbours fill up')
-  const firstUp = choosePublicCandidates(links, new Set(), 10, Math.random, [Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1)))])
-  check(firstUp.length === 10 && firstUp.slice(0, 5).every((s) => s.server.startsWith('192.0.2.')) && firstUp.slice(5).every((s) => !s.server.startsWith('192.0.2.')), 'the clean list goes first, but only takes half')
-  const two = choosePublicCandidates(links, new Set(), 12, Math.random, [Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1))), Array.from({ length: 8 }, (_, i) => reality('192.0.3.' + (i + 1)))])
-  check(two.length === 12 && two.filter((s) => s.server.startsWith('192.0.2.')).length === 3 && two.filter((s) => s.server.startsWith('192.0.3.')).length === 3, 'two lists that go first share that half')
+  const firstUp = choosePublicCandidates(links, new Set(), 10, Math.random, [{ links: Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1))), share: 0.5 }])
+  check(firstUp.length === 10 && firstUp.slice(0, 5).every((s) => s.server.startsWith('192.0.2.')) && firstUp.slice(5).every((s) => !s.server.startsWith('192.0.2.')), 'a list that goes first takes its share, no more')
+  const android = Array.from({ length: 40 }, (_, i) => reality(`192.0.${10 + Math.floor(i / 8)}.${(i % 8) + 1}`))
+  const shared = choosePublicCandidates([...links, ...android], new Set(), 40, Math.random, [
+    { links: Array.from({ length: 8 }, (_, i) => reality('192.0.2.' + (i + 1))), share: 0.125 },
+    { links: Array.from({ length: 8 }, (_, i) => reality('192.0.3.' + (i + 1))), share: 0.125 },
+    { links: android, share: PUBLIC_ANDROID_SHARE }
+  ])
+  check(shared.length === 40 && shared.slice(10, 20).every((s) => android.some((l) => l.includes('@' + s.server + ':'))), `the Android list is guaranteed its quarter of the tests (${shared.slice(10, 20).length} of 40)`)
+  check(PUBLIC_ANDROID_SHARE === 0.25 && PUBLIC_ANDROID_LIST[0].includes('justVisiting992/xray-Config-Collector/main/mixed_iran.txt'), 'the Android share is a quarter, from mixed_iran.txt')
   const answered = Array.from({ length: 100 }, (_, i) => parseLink(reality(`10${Math.floor(i / 10)}.${i % 10}.5.1`)))
   const times = new Map(answered.map((s, i) => [s.id, 50 + i * 20]))
   answered[90].publicConfig = { downMbps: 30 }
@@ -169,7 +175,7 @@ function offline() {
   for (let i = 32; i < 400 && again < 0; i++) if (rested.note('a', 200, { at: 1e6 + i * 1000, down: 0, ms: 3000 })) again = i
   check(again >= 331, `then it is left alone for five minutes (${again} s)`)
   check(middleOf([900, 120, 150]) === 150 && middleOf([100, 300]) === 100, 'one odd ping does not count')
-  check([PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, ...PUBLIC_SOURCE_LISTS].every((urls) => urls.length === 2 && urls[0].startsWith('https://raw.githubusercontent.com/') && urls[1].startsWith('https://cdn.jsdelivr.net/gh/')), 'every list has a second place to download it')
+  check([PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, PUBLIC_ANDROID_LIST, ...PUBLIC_SOURCE_LISTS].every((urls) => urls.length === 2 && urls[0].startsWith('https://raw.githubusercontent.com/') && urls[1].startsWith('https://cdn.jsdelivr.net/gh/')), 'every list has a second place to download it')
 }
 
 async function fallback() {
@@ -183,8 +189,8 @@ async function fallback() {
     },
     () => undefined
   )
-  check(asked.filter((u) => u.includes('jsdelivr')).length === PUBLIC_SOURCE_LISTS.length + 3, 'a blocked GitHub falls back to the CDN')
-  check(links.links.length === 2 && links.first.length === 2 && links.first.every((l) => l.length === 2), 'the same link from several lists counts once, and the lists that go first are told apart')
+  check(asked.filter((u) => u.includes('jsdelivr')).length === PUBLIC_SOURCE_LISTS.length + 4, 'a blocked GitHub falls back to the CDN')
+  check(links.links.length === 2 && links.first.length === 3 && links.first.every((g) => g.links.length === 2) && links.first[2].share === PUBLIC_ANDROID_SHARE, 'the same link from several lists counts once, and the lists that go first are told apart, Android with its quarter')
   check((await fetchPublicLinks(() => Promise.reject(new Error('blocked')), () => undefined)).links.length === 0, 'nothing reachable gives no links instead of an error')
 }
 
@@ -199,9 +205,9 @@ async function live() {
     },
     (t) => console.log(`  ${t}`)
   )
-  check(links.length > 500 && first.length === 2, `the lists give ${links.length} links, ${first.map((l) => l.length).join(' and ')} of them from the ones that go first`)
+  check(links.length > 500 && first.length === 3, `the lists give ${links.length} links, ${first.map((g) => g.links.length).join(', ')} of them from the ones that go first`)
   const candidates = choosePublicCandidates(links, new Set(), undefined, undefined, first)
-  const anonymous = new Set(first[1])
+  const anonymous = new Set(first[1]?.links)
   check(candidates.length > 100, `${candidates.length} candidates after the filters (${candidates.filter((s) => s.engine === 'xray').length} on Xray)`)
 
   const dataDir = mkdtempSync(join(tmpdir(), 'bulldozer-public-'))

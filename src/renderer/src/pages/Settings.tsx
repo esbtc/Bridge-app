@@ -104,14 +104,20 @@ export function SettingsPage({ state, status, update, run }: PageProps) {
         <Card>
           <CardHeader>
             <CardTitle>{t('Discord')}</CardTitle>
-            <CardDescription>{t('Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.')}</CardDescription>
+            <CardDescription>{t('Off by default. Bulldozer ships no Discord application of its own, so this only works with your own application id below; without one, nothing is shown.')}</CardDescription>
           </CardHeader>
           <CardContent className="divide-y">
             <Row
               title={t('Show in Discord')}
               description={t('While connected, your Discord profile shows the server you\'re on, the mode, where traffic exits (with its flag) and for how long. Your IP address isn\'t shown. Friends will see that you use a VPN.')}
             >
-              <Switch checked={draft.showInDiscord} onCheckedChange={(v) => set('showInDiscord', v)} />
+              <Switch checked={draft.showInDiscord} disabled={!draft.discordClientId.trim()} onCheckedChange={(v) => set('showInDiscord', v)} />
+            </Row>
+            <Row
+              title={t('Your Discord application id')}
+              description={t('From discord.com/developers: create an application named as you like and paste its Application ID. Discord then shows that name. Bulldozer talks to the Discord app on this PC only; nothing is sent anywhere else.')}
+            >
+              <Input dir="ltr" className="w-64 font-mono text-xs" placeholder={t('No id, Discord stays off')} value={draft.discordClientId} onChange={(e) => set('discordClientId', e.target.value.trim())} />
             </Row>
           </CardContent>
         </Card>

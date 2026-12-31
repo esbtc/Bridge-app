@@ -435,11 +435,13 @@ export interface Settings {
    */
   autoServer: boolean
   /**
-   * Show the connection status as the user's Discord activity (while the Discord app runs). On by
-   * default. (0.4.5 called it discordActivity and had it off; the new name drops that saved value.
-   * 0.7.6 turns it on once more for everyone: settingsVersion 3.)
+   * Show the connection status as the user's Discord activity (while the Discord app runs). Off by
+   * default, and only works with the user's own Discord application id (discordClientId): Bulldozer
+   * ships no id of its own, so it never shows another app's name.
    */
   showInDiscord: boolean
+  /** The user's own Discord application (client) id for Rich Presence; '' means Discord stays off. */
+  discordClientId: string
   /** The app's language: English, Persian (right to left, Yekan Bakh), Russian or Simplified Chinese. */
   language: 'en' | 'fa' | 'ru' | 'zh'
   /** The look of the connect button on the Dashboard. */

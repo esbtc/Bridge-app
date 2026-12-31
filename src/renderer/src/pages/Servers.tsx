@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronRight, ClipboardPaste, Copy, Ellipsis, FileText, Globe, Info, Link2, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, Zap } from 'lucide-react'
+import { Check, ChevronRight, ClipboardPaste, Copy, Ellipsis, QrCode as QrCodeIcon, FileText, Globe, Info, Link2, Monitor, Plus, RefreshCw, Repeat, Route, Shuffle, Sparkles, Trash2, TriangleAlert, Unplug, Zap } from 'lucide-react'
 import { AUTO_SERVER, type CoreStatus, type FirefoxInfo, type ImportResult, type ServerProfile, type Subscription } from '../../../shared/types'
 import { api, type PageProps } from '../App'
 import { ago, bytes } from '../format'
@@ -21,6 +21,7 @@ import { Alert, AlertDescription, Collapsible, CollapsibleContent, CollapsibleTr
 import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Emoji } from '@/components/Emoji'
+import { QrCode } from '@/components/QrCode'
 
 
 const DAY = 86400_000
@@ -414,6 +415,7 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
   const details = useContext(ConfigDetails)
   const shown = !!details && details.id === s.id
   const relayable = !!servers
+  const [qrOpen, setQrOpen] = useState(false)
   const own = s.through !== undefined
   const via = effectiveThrough(s, through)
   return (
@@ -543,6 +545,12 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
             <Copy />
             {t('Copy link')}
           </DropdownMenuItem>
+          {!!s.link && (
+            <DropdownMenuItem onClick={() => setQrOpen(true)}>
+              <QrCodeIcon />
+              {t('Show QR code')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => run(() => api.removeServer(s.id))}>
             <Trash2 />
@@ -552,6 +560,25 @@ export function ServerRow({ server: s, servers, through, selected, pinging, run 
       </DropdownMenu>
     </div>
     {shown && details && <ConfigPanel server={s} servers={details.servers} through={details.through} selected={selected} run={details.run} />}
+    <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{t('QR code')}</DialogTitle>
+          <DialogDescription>{t('Scan it with Bulldozer on your phone to add this config there. The code is made on this PC; the link goes nowhere else. Treat it like the link itself: whoever scans it gets the config.')}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-3">
+          <QrCode text={s.link} className="w-64 max-w-full rounded-lg" />
+          <div className="max-w-full truncate text-sm font-medium">{s.name}</div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => run(() => navigator.clipboard.writeText(s.link), () => t('Link copied'))}>
+            <Copy />
+            {t('Copy link')}
+          </Button>
+          <Button onClick={() => setQrOpen(false)}>{t('Done')}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
     </div>
   )
 }

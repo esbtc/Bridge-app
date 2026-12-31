@@ -746,7 +746,7 @@ async function directText(url: string): Promise<string> {
 }
 
 /** The lists, from the network itself if it lets them through, otherwise through the VPN or a temporary WARP tunnel. */
-async function downloadPublicLinks(): Promise<{ links: string[]; first: string[][] }> {
+async function downloadPublicLinks(): Promise<{ links: string[]; first: { links: string[]; share: number }[] }> {
   const log = (text: string) => core.log(text)
   setPublicStatus({ step: 'download' })
   const direct = await fetchPublicLinks(directText, log)
@@ -1973,7 +1973,7 @@ handle('removeSubscription', (id: string) => {
 handle('updateSettings', async (patch: Partial<Settings>) => {
   // Auto ping, Auto server, the Discord activity, the language and the button's look don't change the running connection.
   // What the user's configs go through only changes a connection to one of those configs (below).
-  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, connectionSounds: _cs, publicExitCountry: _pec, ...rest }: Settings) => JSON.stringify(rest)
+  const connectionPart = ({ autoPing: _p, cutoffWays: _c, autoServer: _a, showInDiscord: _d, discordClientId: _dc, language: _l, buttonStyle: _b, through: _t, ipKeys: _k, killSwitch: _ks, killOffered: _ko, autoStart: _as, connectionSounds: _cs, publicExitCountry: _pec, ...rest }: Settings) => JSON.stringify(rest)
   if ('through' in patch && !isThrough(patch.through)) patch = { ...patch, through: '' }
   const before = connectionPart(store.state.settings)
   const throughBefore = store.state.settings.through
@@ -2010,6 +2010,7 @@ handle('updateSettings', async (patch: Partial<Settings>) => {
   }
   ensureLocalProxyPassword()
   pushState()
+  discord.setClientId(store.state.settings.discordClientId)
   discord.setEnabled(store.state.settings.showInDiscord)
   updateTray()
   if (!pingWasOn) autoPing('turned on')
@@ -2213,6 +2214,7 @@ app.whenReady().then(async () => {
   tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }))
   tray.on('click', showWindow)
   updateTray()
+  discord.setClientId(store.state.settings.discordClientId)
   discord.setEnabled(store.state.settings.showInDiscord)
   // Keep subscriptions (configs, usage, expiry) and every server's ping current without the
   // user pressing Update or Test.

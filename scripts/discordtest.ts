@@ -11,6 +11,8 @@ const check = (cond: boolean, msg: string) => {
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+// The user's own application id, as put in Settings; Bulldozer ships none.
+const OWN_ID = '123456789012345678'
 const PIPE = `\\\\?\\pipe\\bulldozer-discordtest-${process.pid}`
 const frames: { op: number; data: any }[] = []
 let client: Socket | undefined
@@ -35,14 +37,14 @@ async function main() {
   await new Promise<void>((r) => server.listen(PIPE, r))
   const logs: string[] = []
   // Only pipe 0 exists, like a single Discord app; the others fail as they would.
-  const presence = new DiscordPresence((t) => logs.push(t), DISCORD_CLIENT_ID, (n) => (n === 0 ? PIPE : `${PIPE}-none-${n}`))
+  const presence = new DiscordPresence((t) => logs.push(t), OWN_ID, (n) => (n === 0 ? PIPE : `${PIPE}-none-${n}`))
 
   console.log('Connect')
   const a: DiscordActivity = { details: 'Protected', state: 'Per-App · Exit: Germany', timestamps: { start: Date.now() } }
   presence.update(a)
   presence.setEnabled(true)
   await sleep(500)
-  check(frames[0]?.op === 0 && frames[0].data.client_id === DISCORD_CLIENT_ID && frames[0].data.v === 1, 'handshake with Bulldozer\'s application id')
+  check(frames[0]?.op === 0 && frames[0].data.client_id === OWN_ID && frames[0].data.v === 1, 'handshake with the user\'s own application id')
   check(activities().length === 1 && activities()[0]?.details === 'Protected', 'the activity set before connecting is sent once Discord is ready')
   check(frames.find((f) => f.op === 1)?.data.args.pid === process.pid, 'tells Discord which process it is')
   check(logs.some((l) => /connected to Discord \(tester\)/.test(l)), 'logs the connection')
@@ -70,7 +72,7 @@ async function main() {
   check(closed, 'and closes the connection to Discord')
 
   console.log('No Discord running')
-  const lonely = new DiscordPresence((t) => logs.push(t), DISCORD_CLIENT_ID, (n) => `${PIPE}-absent-${n}`)
+  const lonely = new DiscordPresence((t) => logs.push(t), OWN_ID, (n) => `${PIPE}-absent-${n}`)
   let threw = false
   try {
     lonely.update(a)
@@ -81,6 +83,16 @@ async function main() {
     threw = true
   }
   check(!threw, 'nothing breaks when Discord is closed')
+
+  console.log('No application id of your own')
+  check(DISCORD_CLIENT_ID === '' || DISCORD_CLIENT_ID === process.env.BULLDOZER_DISCORD_CLIENT_ID, 'no upstream application id ships with Bulldozer')
+  const before = frames.length
+  const noid = new DiscordPresence((t) => logs.push(t), '', (n) => (n === 0 ? PIPE : `${PIPE}-none-${n}`))
+  noid.update(a)
+  noid.setEnabled(true)
+  await sleep(300)
+  check(frames.length === before && logs.some((l) => /no Discord application id/.test(l)), 'without an id it stays off and says why, showing no other app\'s name')
+  noid.dispose()
 
   server.close()
   console.log(failed ? `\n${failed} failed` : '\nAll passed')

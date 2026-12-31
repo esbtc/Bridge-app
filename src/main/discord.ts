@@ -5,8 +5,12 @@
 import { randomUUID } from 'node:crypto'
 import { connect, type Socket } from 'node:net'
 
-/** Bulldozer's application in the Discord developer portal; Discord shows its name ("Bulldozer"). Not a secret. */
-export const DISCORD_CLIENT_ID = '1566522030793433279'
+/**
+ * No Discord application id ships with Bulldozer: the upstream one showed "Bridge", which is not
+ * this app's name to show. The user can put in their own application's id (Settings, or the
+ * BULLDOZER_DISCORD_CLIENT_ID environment variable); without one, presence stays off.
+ */
+export const DISCORD_CLIENT_ID = process.env.BULLDOZER_DISCORD_CLIENT_ID?.trim() ?? ''
 
 /** How often to look for Discord again while it isn't running. */
 const RETRY_MS = 15_000
@@ -82,7 +86,25 @@ export class DiscordPresence {
     private pipe = discordPipe
   ) {}
 
+  /** The user's own application id; changing it reconnects under the new name. */
+  setClientId(id: string): void {
+    const next = id.trim() || DISCORD_CLIENT_ID
+    if (next === this.clientId) return
+    this.clientId = next
+    this.warned = false
+    if (this.enabled) {
+      this.clearRetry()
+      this.close()
+      void this.connect()
+    }
+  }
+
   setEnabled(on: boolean): void {
+    if (on && !this.clientId) {
+      if (!this.warned) this.log('Discord activity: off, no Discord application id of your own is set (Settings → Discord)', 'warn')
+      this.warned = true
+      on = false
+    }
     if (on === this.enabled) return
     this.enabled = on
     if (on) void this.connect()

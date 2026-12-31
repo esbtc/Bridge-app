@@ -64,6 +64,7 @@ const settings: Settings = {
   cutoffWays: false,
   autoServer: false,
   showInDiscord: false,
+  discordClientId: '',
   language: 'en',
   bypassIran: true,
   mixedPort: 2080,
@@ -442,8 +443,12 @@ console.log('Defaults (a PC with no other VPN or game tool open)')
   const chosen = load({ dnsMode: 'real', strictRoute: false, settingsVersion: 2 })
   if (chosen.dnsMode === 'real' && !chosen.strictRoute) ok('a choice made after the move stays')
   else fail('choice after the move', JSON.stringify(chosen))
-  if (load({ showInDiscord: false, settingsVersion: 2 }).showInDiscord && !load({ showInDiscord: false, settingsVersion: 3 }).showInDiscord)
-    ok('the Discord activity turns on once, and stays off when turned off after that')
+  if (
+    !load({ showInDiscord: true, settingsVersion: 4 }).showInDiscord &&
+    load({ showInDiscord: true, discordClientId: '123', settingsVersion: 5 }).showInDiscord &&
+    !load({ settingsVersion: 5 }).showInDiscord
+  )
+    ok('the Discord activity goes off once (no upstream id ships), and stays as chosen after that')
   else fail('Discord activity once', 'wrong')
   {
     const tries = speedFindTries(['chatgpt.com', 'openai.com', 'stackoverflow.com', 'claude.ai'])

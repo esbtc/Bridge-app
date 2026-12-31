@@ -59,14 +59,16 @@ const SOURCES = [
   { repo: 'hamedcode/port-based-v2ray-configs', path: 'sub/vless.txt' },
   { repo: 'nyeinkokoaung404/V2ray-Configs', path: 'All_Configs_Sub.txt' },
   { repo: 'mahdibland/V2RayAggregator', branch: 'master', path: 'Eternity.txt' },
-  // The list Bulldozer for Android uses for its public exits (republished every 12 hours).
-  { repo: 'justVisiting992/xray-Config-Collector', path: 'mixed_iran.txt' }
 ]
 
 const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string; path: string }) => [`https://raw.githubusercontent.com/${repo}/${branch}/${path}`, `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${path}`]
 
 /** Where each list can be downloaded: GitHub, then a CDN for networks where GitHub's file host is filtered. */
 export const PUBLIC_SOURCE_LISTS = SOURCES.map(where)
+/** The list Bulldozer for Android uses for its public exits (republished every 12 hours). */
+export const PUBLIC_ANDROID_LIST = where({ repo: 'justVisiting992/xray-Config-Collector', path: 'mixed_iran.txt' })
+/** Share of the test budget reserved for the Android list, so it is really tested, not crowded out. */
+export const PUBLIC_ANDROID_SHARE = 0.25
 /** Bulldozer's own daily lists, already tested by the Bridge-configs repo. They still get tested on the user's network. */
 export const PUBLIC_CLEAN_LIST = where({ repo: 'm4hdisa/Bridge-configs', path: 'clean.txt' })
 /** Its configs behind Cloudflare's CDN, moved onto a Cloudflare address that answers from Iran (see cloudflarecdn.ts). */
@@ -161,9 +163,9 @@ export function pickSample(answering: ServerProfile[], latency: Map<string, numb
 
 /**
  * Downloads every list it can. A list that fails is skipped; no links at all means nothing got
- * through. `first` is what came from Bulldozer's own daily lists and from Anonymous, which get tested first.
+ * through. `first` is what came from Bulldozer's own daily lists, from Anonymous and from the Android list, which get tested first, each with its share of the budget.
  */
-export async function fetchPublicLinks(get: (url: string) => Promise<string>, log: (text: string) => void, sources = [PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, ...PUBLIC_SOURCE_LISTS]): Promise<{ links: string[]; first: string[][] }> {
+export async function fetchPublicLinks(get: (url: string) => Promise<string>, log: (text: string) => void, sources = [PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_ANONYMOUS_LIST, PUBLIC_ANDROID_LIST, ...PUBLIC_SOURCE_LISTS]): Promise<{ links: string[]; first: { links: string[]; share: number }[] }> {
   const lists = await Promise.all(
     sources.map(async (urls) => {
       for (const url of urls) {
@@ -178,7 +180,14 @@ export async function fetchPublicLinks(get: (url: string) => Promise<string>, lo
     })
   )
   const from = (...urls: string[][]) => [...new Set(urls.flatMap((u) => lists[sources.indexOf(u)] ?? []))]
-  return { links: [...new Set(lists.flat())], first: [from(PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST), from(PUBLIC_ANONYMOUS_LIST)].filter((l) => l.length) }
+  // The lists that go first, with their share of the test budget: Bulldozer's own and Anonymous an
+  // eighth each, the Android list a quarter. Together half; the rest of the lists take the other half.
+  const first = [
+    { links: from(PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST), share: 0.125 },
+    { links: from(PUBLIC_ANONYMOUS_LIST), share: 0.125 },
+    { links: from(PUBLIC_ANDROID_LIST), share: PUBLIC_ANDROID_SHARE }
+  ].filter((g) => g.links.length)
+  return { links: [...new Set(lists.flat())], first }
 }
 
 /** Addresses on the user's own machine or network, which a list has no business pointing at. */
@@ -347,10 +356,12 @@ export function publicListAccepted(usable: number, previous: number, held: numbe
  * Picks which configs to test: one for each address, none that `publicRefusal` turns down and none
  * in `skip` (their publicKey, the ones already held), at random so that each try looks at different ones.
  * The anti-flood caps (PUBLIC_MAX_PER_HOST / PUBLIC_MAX_PER_SUBNET) apply across the whole pick.
- * The lists in `first` take their places before the rest, in equal shares, but no more than half
- * together: filtering can kill a list that looked fine from abroad, and the others are the way out of that.
+ * The lists in `first` take their places before the rest, each up to its share of the budget
+ * (together no more than half): filtering can kill a list that looked fine from abroad, and the
+ * others are the way out of that. A share is a guarantee, not a cap on the whole pick: a list's
+ * configs can still be taken again from the rest.
  */
-export function choosePublicCandidates(links: string[], skip: Set<string>, max = PUBLIC_TEST_MAX, random: () => number = Math.random, first: string[][] = []): ServerProfile[] {
+export function choosePublicCandidates(links: string[], skip: Set<string>, max = PUBLIC_TEST_MAX, random: () => number = Math.random, first: { links: string[]; share: number }[] = []): ServerProfile[] {
   const caps: FloodCaps = { perHost: new Map(), perSubnet: new Map() }
   const pick = (from: string[], held: Set<string>, limit: number): ServerProfile[] => {
     const usable = usablePublic(shuffled(from, random), held, caps)
@@ -363,8 +374,8 @@ export function choosePublicCandidates(links: string[], skip: Set<string>, max =
   if (!first.length) return pick(links, skip, max)
   const chosen: ServerProfile[] = []
   const held = new Set(skip)
-  for (const list of first) {
-    for (const s of pick(list, held, Math.floor(max / 2 / first.length))) {
+  for (const group of first) {
+    for (const s of pick(group.links, held, Math.floor(max * group.share))) {
       chosen.push(s)
       held.add(publicKey(s))
     }
