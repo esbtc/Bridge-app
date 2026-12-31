@@ -75,6 +75,9 @@ const SOURCES = [
   // An ordinary source, no guaranteed share: the gain is diversity, not proven cleanliness.
   { repo: 'morpheusadam/v2ray-config', path: 'subs/bundles/iran.txt' },
   { repo: 'morpheusadam/v2ray-config', path: 'subs/bundles/best.txt' },
+  // Iran-specific, rebuilt daily, whole file base64 (extractLinks already unwraps that).
+  // Sampled 2026-12-31: ~5,100 links, ~1,240 usable servers no other list here holds.
+  { repo: '10ium/base64-encoder', path: 'encoded/10ium_mixed_iran.txt' },
 ]
 
 const where = ({ repo, branch = 'main', path }: { repo: string; branch?: string; path: string }) => [`https://raw.githubusercontent.com/${repo}/${branch}/${path}`, `https://cdn.jsdelivr.net/gh/${repo}@${branch}/${path}`]
