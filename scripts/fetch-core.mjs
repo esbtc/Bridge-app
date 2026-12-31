@@ -63,10 +63,28 @@ const RULE_SETS = {
   'geosite-cn.srs': 'https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs'
 }
 
+// Downloads retry on network failures and 5xx: CI runs died twice on a dropped GitHub
+// release download (fetch failed / ECONNABORTED) with no second chance. A 4xx (a wrong
+// version or a moved file) is final and throws at once.
 async function download(url) {
-  const res = await fetch(url, { redirect: 'follow' })
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`)
-  return Buffer.from(await res.arrayBuffer())
+  const attempts = 4
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { redirect: 'follow' })
+      if (!res.ok) {
+        const error = new Error(`${res.status} ${res.statusText} for ${url}`)
+        if (res.status < 500) throw error
+        throw Object.assign(error, { retryable: true })
+      }
+      return Buffer.from(await res.arrayBuffer())
+    } catch (error) {
+      const retryable = error?.retryable || error instanceof TypeError
+      if (!retryable || attempt >= attempts) throw error
+      const delay = attempt * 5000
+      console.log(`Download failed (${error.message}); retrying in ${delay / 1000}s (attempt ${attempt + 1} of ${attempts})`)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+  }
 }
 
 async function fetchCore() {
@@ -385,7 +403,18 @@ function buildLantern() {
   if (!existsSync(join(work, 'go.mod'))) {
     rmSync(work, { recursive: true, force: true })
     console.log(`Cloning radiance at ${RADIANCE_COMMIT}`)
-    execFileSync('git', ['clone', '-q', 'https://github.com/getlantern/radiance.git', work], { stdio: 'inherit' })
+    // The one download that cannot go through download(): retry a dropped clone the same way.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        execFileSync('git', ['clone', '-q', 'https://github.com/getlantern/radiance.git', work], { stdio: 'inherit' })
+        break
+      } catch (error) {
+        if (attempt >= 4) throw error
+        rmSync(work, { recursive: true, force: true })
+        console.log(`Clone failed; retrying in ${attempt * 5}s (attempt ${attempt + 1} of 4)`)
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 5000)
+      }
+    }
   }
   execFileSync('git', ['-C', work, 'checkout', '-q', '--force', RADIANCE_COMMIT], { stdio: 'inherit' })
   mkdirSync(join(work, 'cmd', 'bulldozer-lantern'), { recursive: true })
