@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Core } from '../src/main/core'
 import { parseLink } from '../src/main/parser'
-import { capReadyPerSubnet, chooseCountryCandidates, choosePublicCandidates, countryHintOfLink, countryHintOfName, keepDiverse, mergePoolExits, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
+import { capReadyPerSubnet, chooseCountryCandidates, choosePublicCandidates, countryHintOfLink, countryHintOfName, keepDiverse, mergePoolExits, countUsablePublic, fetchPublicLinks, isPrivateAddress, middleOf, pickSample, PUBLIC_ANDROID_LIST, PUBLIC_ANDROID_SHARE, PUBLIC_ANONYMOUS_LIST, PUBLIC_CLEAN_LIST, PUBLIC_CLOUDFLARE_LIST, PUBLIC_KEEP, PUBLIC_SOURCE_LISTS, publicListAccepted, publicRefusal, publicRefusalResolved, rankPublic, spreadOut, subnetOf } from '../src/main/publicconfigs'
 import { addFavorite, favoriteStale, removeFavorite, renameFavorite, type Favorite } from '../src/shared/favorites'
 import { SlowWatch, type SlowSample } from '../src/main/slowwatch'
 import { DEFAULT_SETTINGS } from '../src/main/store'
@@ -272,8 +272,35 @@ async function live() {
   rmSync(dataDir, { recursive: true, force: true })
 }
 
+async function resolvedRefusals() {
+  console.log('A candidate name that does not resolve is refused, not waved through')
+  const named = parseLink(reality('vpn.example.com'))
+  check((await publicRefusalResolved(named, async () => undefined)) === "its name doesn't resolve", 'no answer from the resolver: refused')
+  check(
+    (await publicRefusalResolved(named, async () => {
+      throw new Error('DNS said no')
+    })) === "its name doesn't resolve",
+    'the resolver failing: refused, not accepted'
+  )
+  check((await publicRefusalResolved(named, async () => '192.168.1.1')) === 'a local or Iranian address', 'resolving to the local network: refused')
+  check((await publicRefusalResolved(named, async () => '127.0.0.1')) === 'a local or Iranian address', 'resolving to this PC: refused')
+  check((await publicRefusalResolved(named, async () => 'not-an-address')) === "its name doesn't resolve", 'a nonsense answer: refused')
+  check((await publicRefusalResolved(named, async () => '203.0.113.9')) === undefined, 'resolving to a public address: allowed')
+  let asked = false
+  const addressed = parseLink(reality('203.0.113.1'))
+  check(
+    (await publicRefusalResolved(addressed, async () => {
+      asked = true
+      return undefined
+    })) === undefined && !asked,
+    'an address written out needs no lookup'
+  )
+  check((await publicRefusalResolved(addressed, async () => '203.0.113.9', '10.0.0.1')) === 'a local or Iranian address', 'the host the core would really dial is the one judged')
+}
+
 async function main() {
   offline()
+  await resolvedRefusals()
   await fallback()
   if (!process.argv.includes('--offline')) await live()
   console.log(failed ? `\n${failed} failed` : '\nAll passed')

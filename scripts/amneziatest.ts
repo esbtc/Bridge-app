@@ -7,10 +7,15 @@ import {
   confToLink,
   confWithEndpoint,
   decodeVpnKey,
+  HelperLines,
   isConf,
   launchAmnezia,
   linksFromServerJson,
   normalizeCaptchaSolution,
+  PENDING_CAPTCHA_MAX,
+  PENDING_CAPTCHA_TTL_MS,
+  PendingCaptchas,
+  registerVpnKey,
   selfHostedLinks,
   vpnKeyNeedsApi
 } from '../src/main/amnezia'
@@ -186,6 +191,37 @@ refuses(() => selfHostedLinks(qCompress({ userName: 'admin', password: 'secret' 
 refuses(() => selfHostedLinks('vpn://!!!not-base64!!!'), "isn't base64", 'a key that is not base64')
 refuses(() => parseLink(freeKey), 'Free or Premium', 'a Free/Premium key pasted as a link says where to add it')
 
+console.log('Helper output split across chunks')
+{
+  const lines = new HelperLines()
+  check(lines.feed('BULLDOZER-AMNEZIA REA').length === 0, 'a half-line is held, not read')
+  check(lines.feed('DY 1\nBULLDOZER-AMNEZIA CONN').join('|') === 'BULLDOZER-AMNEZIA READY 1', 'the tail joins the next chunk into the whole line')
+  check(lines.feed('ECTED\r\n').join('|') === 'BULLDOZER-AMNEZIA CONNECTED', 'CRLF endings read the same')
+  const config = new HelperLines()
+  const whole = 'BULLDOZER-AMNEZIA CONFIG ' + 'AbC+/='.repeat(500)
+  const got = [...config.feed(whole.slice(0, 100)), ...config.feed(whole.slice(100, 900)), ...config.feed(whole.slice(900))]
+  check(got.length === 0 && config.flush().join('') === whole, 'a long CONFIG line in three chunks, no newline, flushes whole')
+  const utf8 = new HelperLines()
+  const text = Buffer.from('NOTE درود\n', 'utf8')
+  check([...utf8.feed(text.subarray(0, 7)), ...utf8.feed(text.subarray(7))].join('') === 'NOTE درود', 'a multi-byte character split across chunks survives')
+  check(new HelperLines().flush().length === 0, 'nothing held, nothing flushed')
+}
+
+console.log('Captchas waiting for an answer are bounded and expire')
+{
+  const pending = new PendingCaptchas()
+  const captcha = (id: string) => ({ id, image: '', hint: '', message: '', privateKey: 'pk-' + id })
+  const t0 = Date.now()
+  pending.set('a', { keyText: 'key-a', captcha: captcha('a') }, t0)
+  check(pending.get('a', t0 + PENDING_CAPTCHA_TTL_MS - 1)?.keyText === 'key-a', 'still there just before ten minutes')
+  check(pending.get('a', t0 + PENDING_CAPTCHA_TTL_MS) === undefined, 'forgotten at ten minutes, private key and all')
+  for (let i = 0; i < PENDING_CAPTCHA_MAX + 3; i++) pending.set('c' + i, { keyText: 'key-' + i, captcha: captcha('c' + i) }, t0)
+  check(pending.size === PENDING_CAPTCHA_MAX, `at most ${PENDING_CAPTCHA_MAX} wait at once (${pending.size})`)
+  check(pending.get('c0', t0) === undefined && pending.get('c' + (PENDING_CAPTCHA_MAX + 2), t0)?.keyText === 'key-' + (PENDING_CAPTCHA_MAX + 2), 'the oldest are dropped to make room, the newest stays')
+  pending.delete('c' + (PENDING_CAPTCHA_MAX + 2))
+  check(pending.get('c' + (PENDING_CAPTCHA_MAX + 2), t0) === undefined, 'a cancelled captcha is gone')
+}
+
 console.log('Captcha digits')
 check(normalizeCaptchaSolution(' ۱۲3４٥ ') === '12345', 'Persian, full-width and Arabic-Indic digits normalise')
 check(normalizeCaptchaSolution('abc') === 'abc', 'no digits falls back to the text')
@@ -206,13 +242,15 @@ void (async () => {
   } catch {
     copyFileSync(process.execPath, exe)
   }
+  // READY and NOHANDSHAKE arrive split across chunks, as a pipe may deliver them.
   writeFileSync(
     join(dir, 'connect'),
     "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{" +
-      "console.log('BULLDOZER-AMNEZIA READY 1');" +
-      "console.log('BULLDOZER-AMNEZIA NOHANDSHAKE 20');" +
-      "setTimeout(()=>console.log('BULLDOZER-AMNEZIA CONNECTED'),200);" +
-      'setTimeout(()=>{},400)})\n'
+      "process.stdout.write('BULLDOZER-AMNEZIA REA');" +
+      "setTimeout(()=>process.stdout.write('DY 1\\nBULLDOZER-AMNEZIA NOHAND'),60);" +
+      "setTimeout(()=>process.stdout.write('SHAKE 20\\n'),120);" +
+      "setTimeout(()=>console.log('BULLDOZER-AMNEZIA CONNECTED'),260);" +
+      'setTimeout(()=>{},500)})\n'
   )
   const seen: boolean[] = []
   const logs: string[] = []
@@ -228,6 +266,24 @@ void (async () => {
   launched.child.kill()
   check(seen.join(',') === 'false,true', `handshake silence then late answer reported (${seen})`)
   check(logs.some((l) => l.includes('no handshake in 20 s') && l.includes('try a relay')), 'no-handshake log suggests a relay')
+  // The register command's CONFIG line, split across chunks the same way.
+  const payload = Buffer.from(JSON.stringify({ server: apiServer, private_key: PRIV }), 'utf8').toString('base64')
+  const configLine = 'BULLDOZER-AMNEZIA CONFIG ' + payload
+  writeFileSync(
+    join(dir, 'register'),
+    "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{" +
+      `process.stdout.write(${JSON.stringify(configLine.slice(0, 40))});` +
+      `setTimeout(()=>process.stdout.write(${JSON.stringify(configLine.slice(40, 200))}),60);` +
+      `setTimeout(()=>process.stdout.write(${JSON.stringify(configLine.slice(200) + '\n')}),120);` +
+      '})\n'
+  )
+  process.chdir(dir)
+  try {
+    const outcome = await registerVpnKey(exe, freeKey, { uuid: '11111111-2222-4333-8444-555555555555', log: () => undefined })
+    check('links' in outcome && outcome.links.length === 1, 'a CONFIG line split across chunks still registers')
+  } finally {
+    process.chdir(cwd)
+  }
   console.log(failed ? `\n${failed} failed` : '\nAll passed')
   process.exit(failed ? 1 : 0)
 })()

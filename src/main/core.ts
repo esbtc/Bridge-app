@@ -22,7 +22,7 @@ import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
 import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickIpReport, quickPing, quickPingReason, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
-import { capReadyPerSubnet, isPrivateAddress, keepDiverse, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
+import { capReadyPerSubnet, isPrivateAddress, keepDiverse, middleOf, pickSample, publicRefusalResolved, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
 import { getWarpAccount, isWarpKey, putWarpLicense, WarpApiError, warpCredentials, type WarpAccountInfo, type WarpCredentials } from './warpplus'
 import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel } from './waytest'
 import { FreeWays, isAutoFree, isEmergency, isWay, type OpenOptions, type Opened } from './ways'
@@ -599,11 +599,28 @@ export class Core extends EventEmitter {
   }
 
   /**
+   * A public config (from a list nobody vouches for) whose name doesn't resolve to a
+   * public address is refused outright, instead of being handed to a core with its
+   * hostname still on it for the core to resolve however it can. The user's own configs
+   * keep the old fall-back: their name, their choice. See publicRefusalResolved.
+   */
+  private async refuseUnresolvedPublic(server: ServerProfile, host: string | undefined): Promise<void> {
+    if (!server.publicConfig) return
+    const refusal = await publicRefusalResolved(
+      server,
+      async (name) => (await this.resolver.resolve(name).catch(() => undefined))?.ip,
+      host ?? ''
+    )
+    if (refusal) throw new Error(`That public config is refused: ${refusal}`)
+  }
+
+  /**
    * Returns the server with its hostname replaced by a safely resolved IP (see resolve.ts).
    * Must run before TUN starts, so the lookups use the real network.
    */
   private async pinAddress(server: ServerProfile, quiet = false): Promise<ServerProfile> {
     const host = server.outbound.server
+    await this.refuseUnresolvedPublic(server, typeof host === 'string' ? host : undefined)
     if (typeof host !== 'string') return server
     const r = await this.resolver.resolve(host)
     if (!r) return server
@@ -612,8 +629,9 @@ export class Core extends EventEmitter {
   }
 
   /** Same as pinAddress, for a server's Xray outbound. */
-  private async pinXray(outbound: XrayOutbound, quiet = false): Promise<XrayOutbound> {
+  private async pinXray(outbound: XrayOutbound, quiet = false, server?: ServerProfile): Promise<XrayOutbound> {
     const { host } = xrayServer(outbound)
+    if (server) await this.refuseUnresolvedPublic(server, host)
     const r = host ? await this.resolver.resolve(host) : undefined
     if (!r) return outbound
     if (!quiet && r.ip !== host) this.log(`Server ${host} -> ${r.ip} (${r.source}, Xray)`)
@@ -651,6 +669,7 @@ export class Core extends EventEmitter {
   /** Resolves a server's address (pinAddress, or pinXray for a server Xray runs). */
   private async pinServer(server: ServerProfile, quiet = false): Promise<ServerProfile> {
     if (isAmnezia(server)) {
+      await this.refuseUnresolvedPublic(server, server.server)
       // The endpoint name is resolved before TUN starts and pinned into the .conf the helper
       // gets, so its UDP never does a lookup that could enter the TUN or leak. When the name
       // doesn't resolve here, the helper looks it up itself (DNS-over-HTTPS first); through a
@@ -663,7 +682,7 @@ export class Core extends EventEmitter {
     }
     if (server.engine !== 'xray') return this.pinAddress(server, quiet)
     if (!server.xray) throw new Error('This server has no Xray settings; update its subscription or import it again')
-    return { ...server, xray: await this.pinXray(server.xray as XrayOutbound, quiet) }
+    return { ...server, xray: await this.pinXray(server.xray as XrayOutbound, quiet, server) }
   }
 
   /**
@@ -1176,7 +1195,7 @@ export class Core extends EventEmitter {
     }
     if (server.engine === 'xray' && server.xray) {
       if (through) throw new Error(`${server.name} runs on Xray, and only a sing-box server can run inside another tunnel`)
-      return { port, child: await this.launchXray([{ port, outbound: await this.pinXray(server.xray as XrayOutbound, true) }], name, this.realAdapter) }
+      return { port, child: await this.launchXray([{ port, outbound: await this.pinXray(server.xray as XrayOutbound, true, server) }], name, this.realAdapter) }
     }
     const api: ClashApi = { port: await freePort(), secret: randomUUID() }
     const file = join(this.paths.dataDir, `${name}.json`)
@@ -3356,15 +3375,23 @@ export class Core extends EventEmitter {
     }
   }
 
-  /** Drops configs whose name doesn't resolve, or leads to the user's own network as an address could. */
+  /**
+   * Drops configs whose name doesn't resolve, or leads to the user's own network as an
+   * address could. Fail closed (see publicRefusalResolved): a candidate that can't be
+   * resolved to a public address is refused, never passed on for a core to resolve.
+   */
   private async publicOutsideOwnNetwork(candidates: ServerProfile[]): Promise<ServerProfile[]> {
     const queue = [...candidates]
     const usable: ServerProfile[] = []
     const check = async () => {
       for (let s = queue.shift(); s; s = queue.shift()) {
         const host = s.engine === 'xray' && s.xray ? xrayServer(s.xray as XrayOutbound).host : String(s.outbound.server)
-        const r = host ? await this.resolver.resolve(host).catch(() => undefined) : undefined
-        if (r && !isPrivateAddress(r.ip)) usable.push(s)
+        const refusal = await publicRefusalResolved(
+          s,
+          async (name) => (await this.resolver.resolve(name).catch(() => undefined))?.ip,
+          host
+        )
+        if (!refusal) usable.push(s)
       }
     }
     await Promise.all(Array.from({ length: 16 }, check))
@@ -5002,21 +5029,42 @@ export class Core extends EventEmitter {
     const lookups = new Map<string, Promise<ServerProfile>>()
     const isXray = (s: ServerProfile) => s.engine === 'xray'
     for (const s of servers) if (isXray(s) && !s.xray) results.set(s.id, -1)
-    let testable = await Promise.all(
-      servers
-        .filter((s) => !isXray(s) || s.xray)
-        .map((s) => {
-          if (isXray(s)) return s
-          const key = String(s.outbound.server)
-          if (!lookups.has(key)) lookups.set(key, this.pinAddress(s, true))
-          return lookups.get(key)!.then((p) => ({ ...s, outbound: withServerIp(s.outbound, String(p.outbound.server)) }))
-        })
-    )
+    let testable = (
+      await Promise.all(
+        servers
+          .filter((s) => !isXray(s) || s.xray)
+          .map(async (s) => {
+            if (isXray(s)) return s
+            // A public config that may not be dialled (see refuseUnresolvedPublic) fails
+            // its own test; it must not take the whole batch down with it.
+            const key = `${s.publicConfig ? 'public' : 'own'}|${String(s.outbound.server)}`
+            if (!lookups.has(key)) lookups.set(key, this.pinAddress(s, true))
+            try {
+              const p = await lookups.get(key)!
+              return { ...s, outbound: withServerIp(s.outbound, String(p.outbound.server)) }
+            } catch (e) {
+              if (!quiet) this.log(`Latency test: ${s.name} did not answer (${e instanceof Error ? e.message : e})`, 'warn')
+              results.set(s.id, -1)
+              onResult?.(s.id, -1)
+              return undefined
+            }
+          })
+      )
+    ).filter((s): s is ServerProfile => !!s)
 
     // Servers run by Xray are tested through one extra xray.exe with a SOCKS port per server.
     let xrayTest: ChildProcess | undefined
     const xrayEntries: { id: string; port: number; outbound: XrayOutbound }[] = []
-    for (const s of testable.filter(isXray)) xrayEntries.push({ id: s.id, port: await freePort(), outbound: await this.pinXray(s.xray as XrayOutbound, true) })
+    for (const s of testable.filter(isXray)) {
+      try {
+        xrayEntries.push({ id: s.id, port: await freePort(), outbound: await this.pinXray(s.xray as XrayOutbound, true, s) })
+      } catch (e) {
+        if (!quiet) this.log(`Latency test: ${s.name} did not answer (${e instanceof Error ? e.message : e})`, 'warn')
+        results.set(s.id, -1)
+        onResult?.(s.id, -1)
+      }
+    }
+    testable = testable.filter((s) => !isXray(s) || xrayEntries.some((e) => e.id === s.id))
     if (xrayEntries.length) {
       try {
         // Bound to the real adapter while connected, or every test connection goes through TUN too.

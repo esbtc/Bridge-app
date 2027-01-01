@@ -324,3 +324,53 @@ func TestLegacyEndpointIsChecked(t *testing.T) {
 		}
 	}
 }
+
+// The gateway client never follows a redirect to plain http, to this computer or its local
+// network, or with userinfo; an https upgrade to a public host is fine, and hops are capped.
+func TestGatewayRedirectIsChecked(t *testing.T) {
+	via := []*http.Request{{}}
+	for _, bad := range []string{
+		"http://gw.example.com/v1/config", "http://127.0.0.1/v1/config",
+		"https://127.0.0.1/v1/config", "https://10.0.0.1/x", "https://192.168.1.1/x",
+		"https://169.254.169.254/latest", "https://[::1]/x", "https://localhost/x",
+		"https://router.local/x", "https://host.internal/x", "https://user:pw@gw.example.com/x",
+		"file:///etc/passwd",
+	} {
+		req, _ := http.NewRequest("POST", bad, nil)
+		if err := checkGatewayRedirect(req, via); err == nil {
+			t.Errorf("a redirect to %s was followed", bad)
+		}
+	}
+	for _, good := range []string{"https://gw.example.com/v1/config", "https://203.0.113.9/v1/config"} {
+		req, _ := http.NewRequest("POST", good, nil)
+		if err := checkGatewayRedirect(req, via); err != nil {
+			t.Errorf("a redirect to %s was refused: %v", good, err)
+		}
+	}
+	req, _ := http.NewRequest("POST", "https://gw.example.com/v1/config", nil)
+	if err := checkGatewayRedirect(req, []*http.Request{{}, {}, {}}); err == nil {
+		t.Error("a fourth redirect hop was followed")
+	}
+
+	// Through the real client: a gateway answer bouncing the sealed request to a local
+	// http address is not followed, and that address is never hit.
+	var hits int
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { hits++ }))
+	defer local.Close()
+	bouncer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		http.Redirect(w, req, local.URL+"/steal", http.StatusTemporaryRedirect)
+	}))
+	defer bouncer.Close()
+	r, err := newRegistrar("", "11111111-2222-4333-8444-555555555555")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.gateway = bouncer.URL + "/"
+	e, err := seal([]byte(`{}`), r.pem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := r.post(context.Background(), r.gateway, e); g.err == nil || hits != 0 {
+		t.Fatalf("a redirect to a local http address was followed (%v, %d hits)", g.err, hits)
+	}
+}

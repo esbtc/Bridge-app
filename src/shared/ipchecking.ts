@@ -210,8 +210,13 @@ export function isAllowedIpcheckPage(url: string): boolean {
   const host = parsed.hostname.toLowerCase()
   const under = (domain: string) => host === domain || host.endsWith(`.${domain}`)
   if (under('ipcheck.ing')) return true
-  if (host.endsWith('.firebaseapp.com') || host.endsWith('.web.app')) return true
-  if (['accounts.google.com', 'accounts.youtube.com', 'myaccount.google.com', 'gds.google.com', 'www.google.com', 'consent.google.com'].includes(host)) return true
+  // Firebase Auth's handler lives under /__/auth/ on the project's firebaseapp.com /
+  // web.app host. Those suffixes host anybody's site, so nothing else on them may open
+  // in this signed-in, tunnel-proxied window — only the auth handler's own path.
+  if (host.endsWith('.firebaseapp.com') || host.endsWith('.web.app')) return parsed.pathname === '/__/auth' || parsed.pathname.startsWith('/__/auth/')
+  // www.google.com is deliberately not here: it is the whole of Google search, not a
+  // sign-in page, and nothing in the sign-in flow needs to land on it.
+  if (['accounts.google.com', 'accounts.youtube.com', 'myaccount.google.com', 'gds.google.com', 'consent.google.com'].includes(host)) return true
   if (host === 'github.com') return ['/login', '/session', '/sessions', '/auth', '/password_reset', '/settings/two_factor_authentication'].some((p) => parsed.pathname === p || parsed.pathname.startsWith(`${p}/`))
   if (host === 'challenges.cloudflare.com') return true
   return false

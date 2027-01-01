@@ -290,6 +290,38 @@ export function publicRefusal(s: ServerProfile): string | undefined {
 }
 
 /**
+ * `publicRefusal`, with the candidate's hostname actually resolved: a name that doesn't
+ * resolve — or resolves to an address on the user's own machine or network — is refused,
+ * never waved through for the core to resolve again on its own (where a poisoned or
+ * rebound answer could point a public list's config at something local). Fail closed:
+ * no answer from the resolver means no connection. An address written out in the link
+ * needs no lookup and is judged by `publicRefusal` alone. `resolveHost` returns the
+ * address a name resolves to, or undefined when it doesn't.
+ */
+export async function publicRefusalResolved(
+  s: ServerProfile,
+  resolveHost: (host: string) => Promise<string | undefined>,
+  /** The host the core will really dial, when it differs from the profile's server (Xray). */
+  dialHost?: string
+): Promise<string | undefined> {
+  const refusal = publicRefusal(s)
+  if (refusal) return refusal
+  const host = (dialHost ?? s.server).replace(/^\[|\]$/g, '')
+  if (!host) return "its name doesn't resolve"
+  if (isIP(host)) return isPrivateAddress(host) ? 'a local or Iranian address' : undefined
+  if (LOCAL_HOST.test(host) || !host.includes('.')) return 'a local or Iranian address'
+  let ip: string | undefined
+  try {
+    ip = await resolveHost(host)
+  } catch {
+    ip = undefined
+  }
+  if (!ip || !isIP(ip)) return "its name doesn't resolve"
+  if (isPrivateAddress(ip)) return 'a local or Iranian address'
+  return undefined
+}
+
+/**
  * Takes the first `max` of `servers` (best first) while spreading them out: filtering often hits a
  * whole operator's address range or a whole protocol at once, and the fastest are often neighbours.
  * If that leaves too few, the rest fill up in order.

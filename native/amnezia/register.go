@@ -260,7 +260,39 @@ func newRegistrar(via, uuid string) (*registrar, error) {
 	}
 	lt := &http.Transport{DialContext: safe, TLSHandshakeTimeout: 15 * time.Second, ResponseHeaderTimeout: 30 * time.Second}
 	legacy := &http.Client{Transport: lt, Timeout: 40 * time.Second}
-	return &registrar{client: &http.Client{Transport: t, Timeout: 40 * time.Second}, legacy: legacy, uuid: uuid, gateway: gatewayURL, storages: proxyStorages, pem: gatewayPEM}, nil
+	// The gateway itself is asked over plain http (as the app does; the request is sealed), and
+	// its proxies and the proxy-list storages over https. A redirect is a different matter: it
+	// is never followed to plain http, to a host on this computer or its local network, or with
+	// userinfo in it, so a filter's page or a tampered answer can't bounce the sealed request
+	// (or the storage fetch) somewhere local. See checkGatewayRedirect.
+	client := &http.Client{Transport: t, Timeout: 40 * time.Second, CheckRedirect: checkGatewayRedirect}
+	return &registrar{client: client, legacy: legacy, uuid: uuid, gateway: gatewayURL, storages: proxyStorages, pem: gatewayPEM}, nil
+}
+
+// checkGatewayRedirect is the gateway client's redirect policy, mirroring the legacy client's
+// restrictions where they make sense here: at most three hops, https only (a redirect may
+// upgrade the gateway's http to https, never downgrade a proxy or storage fetch to http, and
+// never move the sealed request to another plain-http host), no userinfo, and no host that is
+// this computer or its local network by its look (localhost, *.local and friends, or a
+// non-public address written out). A name that resolves to a private address is still
+// possible, as with proxyURLUsable; the request itself is sealed either way.
+func checkGatewayRedirect(next *http.Request, via []*http.Request) error {
+	if len(via) >= 3 {
+		return errors.New("too many redirects")
+	}
+	u := next.URL
+	if u.Scheme != "https" || u.Host == "" || u.User != nil {
+		return errors.New("the gateway sent it to an address that isn't followed")
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") ||
+		strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".lan") {
+		return errors.New("the gateway sent it to this computer or its local network, which isn't followed")
+	}
+	if ip := net.ParseIP(host); ip != nil && !publicAddress(ip) {
+		return errors.New("the gateway sent it to this computer or its local network, which isn't followed")
+	}
+	return nil
 }
 
 // publicAddress: whether an address is out on the internet, not this phone, its local network, or a reserved range.
@@ -565,6 +597,16 @@ type gatewayReply struct {
 	err       error // the request itself failed
 }
 
+// gatewayClient is the client for the gateway, its proxies and the proxy-list storages, with
+// the redirect policy on it even if the registrar was built without one.
+func (r *registrar) gatewayClient() *http.Client {
+	c := *r.client
+	if c.CheckRedirect == nil {
+		c.CheckRedirect = checkGatewayRedirect
+	}
+	return &c
+}
+
 func (r *registrar) post(ctx context.Context, base string, e *envelope) gatewayReply {
 	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimSuffix(base, "/")+"/v1/config", bytes.NewReader(e.body))
 	if err != nil {
@@ -572,7 +614,7 @@ func (r *registrar) post(ctx context.Context, base string, e *envelope) gatewayR
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Client-Request-ID", e.requestID)
-	res, err := r.client.Do(req)
+	res, err := r.gatewayClient().Do(req)
 	if err != nil {
 		return gatewayReply{err: err}
 	}
@@ -663,7 +705,7 @@ func (r *registrar) proxyList(ctx context.Context, serviceType, country string) 
 		for _, base := range r.storages {
 			c, cancel := context.WithTimeout(ctx, 6*time.Second)
 			req, _ := http.NewRequestWithContext(c, "GET", base+name, nil)
-			res, err := r.client.Do(req)
+			res, err := r.gatewayClient().Do(req)
 			if err != nil {
 				cancel()
 				continue

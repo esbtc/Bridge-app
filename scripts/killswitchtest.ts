@@ -3,7 +3,7 @@
 // (main/killswitch.ts). No Windows, no Electron, no network: scripts are checked as text.
 // Usage: tsx scripts/killswitchtest.ts
 import { KillSwitch, blockedApps, killCover, shouldReconnect } from '../src/shared/killswitch'
-import { engageAllScript, engageAppsScript, isRuleProgram, parsePolicy, releaseScript } from '../src/main/killswitch'
+import { engageAllScript, engageAppsScript, isRuleProgram, parsePolicy, releaseScript, watchdogScript } from '../src/main/killswitch'
 import { autoStartCommand } from '../src/main/system'
 import { SAMPLE_RATE, soundSamples } from '../src/shared/sounds'
 import { soundWav } from '../src/main/sounds'
@@ -64,6 +64,7 @@ console.log('The firewall scripts')
   check(all.includes("-Action Allow -Program 'C:\\Bulldozer\\sing-box.exe'"), 'engines are allowed out')
   check(!all.includes("bad'"), 'a bad engine path is dropped, not quoted in')
   check(all.includes('-LocalPort 68 -RemotePort 67'), 'DHCP stays, so the PC keeps its address')
+  check(all.includes('-RemotePort 67 -Service Dhcp'), 'the DHCP hole belongs to the DHCP service alone, not to any program on those ports')
   check(all.indexOf('New-NetFirewallRule') < all.indexOf('DefaultOutboundAction Block'), 'allow rules land before the block')
   check(all.includes("DefaultOutboundAction -ne 'Block'"), 'the block is read back, not believed')
   const apps = engageAppsScript(['C:\\Apps\\a.exe'])
@@ -74,6 +75,12 @@ console.log('The firewall scripts')
   check(rel.includes('Remove-NetFirewallRule'), 'release removes the rules')
   const policy = parsePolicy('Domain=Allow\r\nPrivate=Block\nPublic=NotConfigured\ngarbage\n')
   check(policy.Domain === 'Allow' && policy.Private === 'Block' && policy.Public === 'NotConfigured', 'the saved policy parses')
+  const watchdog = watchdogScript(4242, 1_700_000_000_000, 'C:\\Program Files\\Bulldozer\\Bulldozer.exe', { Private: 'Block' })
+  check(watchdog.includes('Get-Process -Id 4242'), 'the watchdog looks the process up by PID')
+  check(watchdog.includes('FromUnixTimeMilliseconds(1700000000000)') && watchdog.includes('$p.StartTime'), 'and checks when that process started, so a reused PID is not waited on')
+  check(watchdog.includes("$p.Path -eq 'C:\\Program Files\\Bulldozer\\Bulldozer.exe'"), 'and that it is Bulldozer itself, by path')
+  check(watchdog.indexOf('$p.StartTime') < watchdog.indexOf('WaitForExit'), 'identity is checked before waiting, never after')
+  check(watchdog.includes('-Profile Private -DefaultOutboundAction Block') && watchdog.includes('Remove-NetFirewallRule'), 'then it lets go exactly like release')
 }
 
 console.log('Boot')

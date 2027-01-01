@@ -8,6 +8,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import { StringDecoder } from 'node:string_decoder'
 import { inflateSync } from 'node:zlib'
 import type { AmneziaOptions, ServerProfile } from '../shared/types'
 
@@ -565,6 +566,37 @@ export interface AmneziaLaunch {
 const PREFIX = 'BULLDOZER-AMNEZIA '
 
 /**
+ * The helper's output, line by line. A chunk from a pipe ends wherever it ends, so a line
+ * (READY, CONFIG, CAPTCHA — the ones that matter most) can arrive split across two chunks:
+ * the tail without its newline is kept and joined to the next chunk instead of being read
+ * as a line of its own and lost. One instance per stream, so stdout and stderr never join
+ * each other's half-lines. A tail that grows past any real helper line is handed over as
+ * it is (and refused by the reader) rather than held in memory without bound.
+ */
+export class HelperLines {
+  private decoder = new StringDecoder('utf8')
+  private tail = ''
+
+  feed(chunk: Buffer | string): string[] {
+    const text = this.tail + (typeof chunk === 'string' ? chunk : this.decoder.write(chunk))
+    const parts = text.split(/\r?\n/)
+    this.tail = parts.pop() ?? ''
+    if (this.tail.length > 4 * 1024 * 1024) {
+      parts.push(this.tail)
+      this.tail = ''
+    }
+    return parts
+  }
+
+  /** Whatever is left without a newline when the helper stops: its last line, if any. */
+  flush(): string[] {
+    const rest = this.tail + this.decoder.end()
+    this.tail = ''
+    return rest ? [rest] : []
+  }
+}
+
+/**
  * Starts bulldozer-awg.exe for one server on `port` and resolves once its SOCKS port is
  * offered (READY); the handshake itself may complete later, as on Android, and is reported
  * through onHandshake (false = NOHANDSHAKE: no answer in time, e.g. direct UDP filtered). The .conf goes
@@ -604,37 +636,37 @@ export function launchAmnezia(
   return new Promise((resolve, reject) => {
     let settled = false
     let problem = ''
-    const feed = (chunk: Buffer) => {
-      for (const raw of chunk.toString().split(/\r?\n/)) {
-        const line = raw.startsWith(PREFIX) ? raw.slice(PREFIX.length) : raw
-        if (!line.trim()) continue
-        if (line.startsWith('READY')) {
-          if (!settled) {
-            settled = true
-            clearTimeout(timer)
-            resolve({ child, user, password })
-          }
-        } else if (line.startsWith('ERROR ')) {
-          problem = line.slice(6)
-          opts.log(`[amnezia] ${line.slice(0, 300)}`, 'error')
-        } else if (line.startsWith('CONNECTED')) {
-          opts.log('AmneziaWG: the server answered (handshake done)')
-          opts.onHandshake?.(true)
-        } else if (line.startsWith('NOHANDSHAKE')) {
-          const secs = line.split(' ')[1] || '20'
-          opts.log(
-            `AmneziaWG: no handshake in ${secs} s — the server isn't answering on this path (direct UDP may be filtered); try a relay (Connection path) or another server`,
-            'warn'
-          )
-          opts.onHandshake?.(false)
+    const feed = (raw: string) => {
+      const line = raw.startsWith(PREFIX) ? raw.slice(PREFIX.length) : raw
+      if (!line.trim()) return
+      if (line.startsWith('READY')) {
+        if (!settled) {
+          settled = true
+          clearTimeout(timer)
+          resolve({ child, user, password })
         }
-        else if (line.startsWith('NOTE ')) opts.log(`AmneziaWG: ${line.slice(5, 300)}`, 'warn')
-        else if (line.startsWith('SERVER ')) opts.log(`[amnezia] ${line.slice(0, 300)}`)
-        else opts.log(`[amnezia] ${line.slice(0, 300)}`)
+      } else if (line.startsWith('ERROR ')) {
+        problem = line.slice(6)
+        opts.log(`[amnezia] ${line.slice(0, 300)}`, 'error')
+      } else if (line.startsWith('CONNECTED')) {
+        opts.log('AmneziaWG: the server answered (handshake done)')
+        opts.onHandshake?.(true)
+      } else if (line.startsWith('NOHANDSHAKE')) {
+        const secs = line.split(' ')[1] || '20'
+        opts.log(
+          `AmneziaWG: no handshake in ${secs} s — the server isn't answering on this path (direct UDP may be filtered); try a relay (Connection path) or another server`,
+          'warn'
+        )
+        opts.onHandshake?.(false)
       }
+      else if (line.startsWith('NOTE ')) opts.log(`AmneziaWG: ${line.slice(5, 300)}`, 'warn')
+      else if (line.startsWith('SERVER ')) opts.log(`[amnezia] ${line.slice(0, 300)}`)
+      else opts.log(`[amnezia] ${line.slice(0, 300)}`)
     }
-    child.stdout?.on('data', feed)
-    child.stderr?.on('data', feed)
+    const outLines = new HelperLines()
+    const errLines = new HelperLines()
+    child.stdout?.on('data', (chunk: Buffer) => outLines.feed(chunk).forEach(feed))
+    child.stderr?.on('data', (chunk: Buffer) => errLines.feed(chunk).forEach(feed))
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
@@ -648,11 +680,16 @@ export function launchAmnezia(
       reject(new Error(`AmneziaWG core could not start: ${e.message}`))
     })
     child.once('exit', (code) => {
-      if (settled) return
-      settled = true
       clearTimeout(timer)
-      // Give the ERROR line a moment to arrive before giving up on it.
-      setTimeout(() => reject(new Error(`AmneziaWG: ${(problem || `the core stopped (exit code ${code})`).slice(0, 200)}`)), 300)
+      // Give the ERROR line a moment to arrive before giving up on it, then read whatever
+      // last line arrived without its newline.
+      setTimeout(() => {
+        outLines.flush().forEach(feed)
+        errLines.flush().forEach(feed)
+        if (settled) return
+        settled = true
+        reject(new Error(`AmneziaWG: ${(problem || `the core stopped (exit code ${code})`).slice(0, 200)}`))
+      }, 300)
     })
   })
 }
@@ -668,6 +705,58 @@ export interface AmneziaCaptcha {
 }
 
 export type RegisterOutcome = { links: string[] } | { captcha: AmneziaCaptcha }
+
+/** At most this many captchas wait for an answer at once; the oldest goes first. */
+export const PENDING_CAPTCHA_MAX = 8
+/** How long a captcha may wait: after this its key and private key are forgotten. */
+export const PENDING_CAPTCHA_TTL_MS = 10 * 60_000
+
+/**
+ * Captchas waiting for the user, with the key text and generated private key each retry
+ * needs — in memory only, never stored or logged. Bounded both ways so they can't pile up
+ * (or keep private keys alive) without limit: at most PENDING_CAPTCHA_MAX wait at once,
+ * the oldest dropped to make room, and each is forgotten after PENDING_CAPTCHA_TTL_MS
+ * whether it was answered or not. Expiry is checked when the store is touched; there is
+ * no timer holding the app open for a dialog nobody answered.
+ */
+export class PendingCaptchas {
+  private waiting = new Map<string, { keyText: string; captcha: AmneziaCaptcha; at: number }>()
+
+  constructor(
+    private max = PENDING_CAPTCHA_MAX,
+    private ttlMs = PENDING_CAPTCHA_TTL_MS
+  ) {}
+
+  private prune(now: number): void {
+    for (const [id, entry] of this.waiting) if (now - entry.at >= this.ttlMs) this.waiting.delete(id)
+  }
+
+  set(id: string, value: { keyText: string; captcha: AmneziaCaptcha }, now = Date.now()): void {
+    this.prune(now)
+    this.waiting.delete(id)
+    while (this.waiting.size >= this.max) {
+      const oldest = this.waiting.keys().next().value
+      if (oldest === undefined) break
+      this.waiting.delete(oldest)
+    }
+    this.waiting.set(id, { ...value, at: now })
+  }
+
+  get(id: string, now = Date.now()): { keyText: string; captcha: AmneziaCaptcha } | undefined {
+    this.prune(now)
+    const entry = this.waiting.get(id)
+    return entry ? { keyText: entry.keyText, captcha: entry.captcha } : undefined
+  }
+
+  delete(id: string): void {
+    this.waiting.delete(id)
+  }
+
+  get size(): number {
+    this.prune(Date.now())
+    return this.waiting.size
+  }
+}
 
 /**
  * Asks Amnezia's API for a config for a Free/Premium vpn:// key, through the helper's
@@ -707,43 +796,48 @@ export function registerVpnKey(
       child.kill()
       done(() => reject(new AmneziaUnreachable("Amnezia's API didn't answer in time")))
     }, 150_000)
-    const feed = (chunk: Buffer) => {
-      for (const raw of chunk.toString().split(/\r?\n/)) {
-        if (!raw.startsWith(PREFIX)) continue
-        const line = raw.slice(PREFIX.length)
-        // CONFIG and CAPTCHA carry the generated private key: never into the log.
-        if (line.startsWith('CONFIG ')) {
-          done(() => {
-            try {
-              const got = JSON.parse(Buffer.from(line.slice(7), 'base64').toString('utf8')) as { server: Json; private_key: string }
-              const links = linksFromServerJson(got.server, vpnKeyName(key, got.server), got.private_key || undefined)
-              if (!links.length) reject(new AmneziaError("Amnezia's API sent no AmneziaWG server for this key"))
-              else resolve({ links })
-            } catch (e) {
-              reject(e instanceof Error ? e : new AmneziaError(String(e)))
-            }
-          })
-        } else if (line.startsWith('CAPTCHA ')) {
-          done(() => {
-            try {
-              const c = JSON.parse(Buffer.from(line.slice(8), 'base64').toString('utf8')) as { captcha_id: string; captcha_image: string; hint?: string; message?: string; private_key: string }
-              const image = /^[A-Za-z0-9+/=]+$/.test(c.captcha_image ?? '') ? `data:image/png;base64,${c.captcha_image}` : ''
-              resolve({ captcha: { id: c.captcha_id, image, hint: c.hint ?? '', message: c.message ?? '', privateKey: c.private_key } })
-            } catch (e) {
-              reject(e instanceof Error ? e : new AmneziaError(String(e)))
-            }
-          })
-        } else if (line.startsWith('UNREACHABLE ')) done(() => reject(new AmneziaUnreachable(line.slice(12).slice(0, 300))))
-        else if (line.startsWith('ERROR ')) done(() => reject(new AmneziaError(line.slice(6).slice(0, 300))))
-        else if (line.startsWith('NOTE ')) opts.log(`AmneziaVPN key: ${line.slice(5, 200)}`)
-      }
+    const feed = (raw: string) => {
+      if (!raw.startsWith(PREFIX)) return
+      const line = raw.slice(PREFIX.length)
+      // CONFIG and CAPTCHA carry the generated private key: never into the log.
+      if (line.startsWith('CONFIG ')) {
+        done(() => {
+          try {
+            const got = JSON.parse(Buffer.from(line.slice(7), 'base64').toString('utf8')) as { server: Json; private_key: string }
+            const links = linksFromServerJson(got.server, vpnKeyName(key, got.server), got.private_key || undefined)
+            if (!links.length) reject(new AmneziaError("Amnezia's API sent no AmneziaWG server for this key"))
+            else resolve({ links })
+          } catch (e) {
+            reject(e instanceof Error ? e : new AmneziaError(String(e)))
+          }
+        })
+      } else if (line.startsWith('CAPTCHA ')) {
+        done(() => {
+          try {
+            const c = JSON.parse(Buffer.from(line.slice(8), 'base64').toString('utf8')) as { captcha_id: string; captcha_image: string; hint?: string; message?: string; private_key: string }
+            const image = /^[A-Za-z0-9+/=]+$/.test(c.captcha_image ?? '') ? `data:image/png;base64,${c.captcha_image}` : ''
+            resolve({ captcha: { id: c.captcha_id, image, hint: c.hint ?? '', message: c.message ?? '', privateKey: c.private_key } })
+          } catch (e) {
+            reject(e instanceof Error ? e : new AmneziaError(String(e)))
+          }
+        })
+      } else if (line.startsWith('UNREACHABLE ')) done(() => reject(new AmneziaUnreachable(line.slice(12).slice(0, 300))))
+      else if (line.startsWith('ERROR ')) done(() => reject(new AmneziaError(line.slice(6).slice(0, 300))))
+      else if (line.startsWith('NOTE ')) opts.log(`AmneziaVPN key: ${line.slice(5, 200)}`)
     }
-    child.stdout?.on('data', feed)
-    child.stderr?.on('data', feed)
+    const outLines = new HelperLines()
+    const errLines = new HelperLines()
+    child.stdout?.on('data', (chunk: Buffer) => outLines.feed(chunk).forEach(feed))
+    child.stderr?.on('data', (chunk: Buffer) => errLines.feed(chunk).forEach(feed))
     child.once('error', (e) => done(() => reject(new AmneziaError(`AmneziaWG core could not start: ${e.message}`))))
     child.once('exit', () => {
-      // A result line may still be in flight; give it a moment, then say so plainly.
-      setTimeout(() => done(() => reject(new AmneziaError('The AmneziaWG core stopped without an answer'))), 500)
+      // A result line may still be in flight; give it a moment, read whatever last line
+      // arrived without its newline, then say so plainly.
+      setTimeout(() => {
+        outLines.flush().forEach(feed)
+        errLines.flush().forEach(feed)
+        done(() => reject(new AmneziaError('The AmneziaWG core stopped without an answer')))
+      }, 500)
     })
   })
 }

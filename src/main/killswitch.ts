@@ -75,7 +75,9 @@ export function engageAllScript(engines: string[]): string {
     `Get-NetFirewallRule -Group ${psQuote(KILL_GROUP)} -ErrorAction SilentlyContinue | Remove-NetFirewallRule -ErrorAction SilentlyContinue`,
     ...allows,
     // DHCP: without it the PC can lose its address while blocked and never get one back.
-    `New-NetFirewallRule -DisplayName ${psQuote(`${KILL_GROUP} DHCP`)} -Group ${psQuote(KILL_GROUP)} -Direction Outbound -Action Allow -Protocol UDP -LocalPort 68 -RemotePort 67 -Profile Any -Enabled True | Out-Null`,
+    // Bound to the DHCP Client service itself, so no other program can borrow the hole
+    // by sending from port 68 to port 67 while everything else is held.
+    `New-NetFirewallRule -DisplayName ${psQuote(`${KILL_GROUP} DHCP`)} -Group ${psQuote(KILL_GROUP)} -Direction Outbound -Action Allow -Protocol UDP -LocalPort 68 -RemotePort 67 -Service Dhcp -Profile Any -Enabled True | Out-Null`,
     `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block`,
     `$bad = @(Get-NetFirewallProfile -PolicyStore ActiveStore | Where-Object { $_.DefaultOutboundAction -ne 'Block' })`,
     `if ($bad.Count) { throw "the firewall still lets traffic out on: $($bad.Name -join ', ')" }`,
@@ -118,6 +120,28 @@ export function releaseScript(policy: SavedPolicy): string {
 /** Whether any kill-switch rule or a saved state is lying around from an earlier run. */
 export function leftoverScript(): string {
   return `@(Get-NetFirewallRule -Group ${psQuote(KILL_GROUP)} -ErrorAction SilentlyContinue).Count`
+}
+
+/**
+ * The watchdog's script: wait for Bulldozer itself to exit, then let go exactly like
+ * release(). The process is identified by more than its PID — a PID is reused, and a
+ * watchdog that starts (or looks) after Bulldozer died could otherwise wait on whatever
+ * unrelated program took the number, holding the block up for as long as that program
+ * lives. So the start time and the program path must both match the Bulldozer that
+ * engaged the block; anything else means Bulldozer is already gone and the block comes
+ * down at once. The start time is the one Node reports for this process, which can sit a
+ * little after the operating system's, hence the few seconds of slack — a reused PID
+ * belonging to a later Bulldozer still starts far outside it.
+ */
+export function watchdogScript(pid: number, startedAtMs: number, exePath: string, policy: SavedPolicy): string {
+  const wait =
+    `$p = Get-Process -Id ${Math.trunc(pid)} -ErrorAction SilentlyContinue; ` +
+    `if ($p) { try { ` +
+    `$expected = [DateTimeOffset]::FromUnixTimeMilliseconds(${Math.trunc(startedAtMs)}); ` +
+    `$started = [DateTimeOffset]$p.StartTime; ` +
+    `if ([Math]::Abs(($started - $expected).TotalSeconds) -le 5 -and $p.Path -eq ${psQuote(exePath)}) { $p.WaitForExit() } ` +
+    `} catch {} }; `
+  return wait + releaseScript(policy)
 }
 
 async function powershell(script: string): Promise<string> {
@@ -207,7 +231,8 @@ export class FirewallKillSwitch {
   private startWatchdog(): void {
     this.watchdog?.kill()
     const saved = this.saved()
-    const script = `try { (Get-Process -Id ${process.pid} -ErrorAction Stop).WaitForExit() } catch {}; ${releaseScript(saved?.policy ?? {})}`
+    const startedAtMs = Date.now() - process.uptime() * 1000
+    const script = watchdogScript(process.pid, startedAtMs, process.execPath, saved?.policy ?? {})
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
       windowsHide: true,
       detached: true,

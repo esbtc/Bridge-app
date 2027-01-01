@@ -39,6 +39,13 @@ func doh(ctx context.Context, client *http.Client, host string) ([]string, error
 			last = err
 			continue
 		}
+		// Only a 200 answer is a DNS answer: an error page (a filter's, a captive portal's)
+		// may still hold JSON with addresses in it, and none of them are to be dialled.
+		if res.StatusCode != http.StatusOK {
+			last = fmt.Errorf("DNS over HTTPS answered HTTP %d", res.StatusCode)
+			res.Body.Close()
+			continue
+		}
 		var a struct {
 			Answer []struct {
 				Type int
@@ -55,6 +62,9 @@ func doh(ctx context.Context, client *http.Client, host string) ([]string, error
 		}
 		if err == nil && len(ips) > 0 {
 			return ips, nil
+		}
+		if err != nil {
+			last = err
 		}
 	}
 	return nil, last

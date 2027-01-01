@@ -190,6 +190,24 @@ export class Store {
    * Called once Electron is ready, when DPAPI starts answering: re-reads the file so encrypted
    * fields that couldn't be read at construction come back, and plaintext secrets found in the
    * file are rewritten encrypted. A no-op when encryption is still unavailable.
+   *
+   * The behaviour is deliberate and pinned by scripts/securitytest.ts; do not "fix" it
+   * piecemeal:
+   * - Still unavailable: nothing is read, written or forgotten — the state loaded at
+   *   construction stands and the file is byte-for-byte untouched, so the next start
+   *   tries again.
+   * - Available: the in-memory state is replaced wholesale by what the file holds. That
+   *   is why this is called once, at ready, before the user can change anything: a change
+   *   made in memory but not yet saved would be discarded in the file's favour. (Changes
+   *   go through update(), which saves, so in practice there is nothing unsaved to lose.)
+   * - Values that still can't be read (another account's DPAPI, a copied file) are kept
+   *   verbatim through the reload and the save that follows, exactly as at construction:
+   *   clearing `unreadable` first only means they are judged again with the now-working
+   *   box, not that they are dropped.
+   * - The save at the end is what rewrites plaintext secrets encrypted; if it fails, the
+   *   file is untouched and the next save (or start) tries again.
+   * - Calling it again once encryption works is harmless: it reloads and re-saves the
+   *   same state.
    */
   refreshEncryption(): void {
     if (!this.box.available) return

@@ -143,6 +143,20 @@ console.log('Encryption that only arrives after start (DPAPI before Electron rea
   ready = true
   early.refreshEncryption()
   check(early.state.servers[0]?.id === 's1' && early.state.settings.lanPassword === 'lan-secret-pw', 'refreshEncryption brings the encrypted state back')
+  // Pinned behaviour (see the comment on refreshEncryption): still unavailable is a
+  // no-op, a second call changes nothing, and another account's values survive a refresh.
+  ready = false
+  const untouched = readFileSync(file, 'utf8')
+  const stillEarly = new Store(file, lateBox)
+  stillEarly.refreshEncryption()
+  check(readFileSync(file, 'utf8') === untouched && stillEarly.state.servers.length === 0, 'refreshEncryption while unavailable touches neither state nor file')
+  ready = true
+  early.refreshEncryption()
+  check(early.state.servers[0]?.id === 's1' && !readFileSync(file, 'utf8').includes('secret-uuid'), 'refreshEncryption a second time is harmless')
+  const foreign = new Store(file, fakeBox('B:'))
+  foreign.refreshEncryption()
+  const backHome = new Store(file, fakeBox('A:'))
+  check(backHome.state.servers[0]?.id === 's1' && backHome.state.settings.lanPassword === 'lan-secret-pw', 'refreshEncryption under another account keeps the unreadable values verbatim')
   rmSync(dir, { recursive: true, force: true })
 }
 

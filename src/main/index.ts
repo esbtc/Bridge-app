@@ -34,7 +34,7 @@ import { isFirefox, newFirefoxServer } from './firefox'
 import { isAutoFree, isEmergency, isWay, newAutoFreeServer, newWayServer } from './ways'
 import { dnsServerScript } from './ownways'
 import { showProtonCheck } from './protoncheck'
-import { AmneziaUnreachable, checkConf, confSummary, confToLink, isAmnezia, isConf, isVpnKey, registerVpnKey, selfHostedLinks, type AmneziaCaptcha } from './amnezia'
+import { AmneziaUnreachable, checkConf, confSummary, confToLink, isAmnezia, isConf, isVpnKey, PendingCaptchas, registerVpnKey, selfHostedLinks } from './amnezia'
 import { canNest, cleanRelay, relayHop, FREE_KINDS, hopsKey, INNER_KINDS, isConfigThrough, OWN_KINDS, waysToTest, wayTitle, type FreeKind, type Hop, type OwnKind, type Relay } from '../shared/ways'
 import { normalizeSite } from '../shared/sites'
 import { AUTO_SERVER, PUBLIC_EXITS, PSIPHON_REGIONS, usesTun } from '../shared/types'
@@ -1572,7 +1572,9 @@ async function addSubscription(name: string, url: string): Promise<ImportResult>
  * connected) or a temporary WARP tunnel. A captcha comes back to the UI; the key and the
  * generated private key stay in memory here, never stored or logged.
  */
-const pendingCaptchas = new Map<string, { keyText: string; captcha: AmneziaCaptcha }>()
+// Bounded and expiring (see PendingCaptchas): a captcha nobody answers must not keep
+// its key text and generated private key in memory for the life of the app.
+const pendingCaptchas = new PendingCaptchas()
 
 function amneziaInstallationId(): string {
   let id = store.state.settings.amneziaInstallationId
