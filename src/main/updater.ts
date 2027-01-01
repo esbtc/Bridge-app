@@ -29,11 +29,20 @@ export interface Release {
   sha256?: string
 }
 
+/** GitHub has no published release for Bulldozer yet (404 on /releases/latest). */
+export class NoReleaseYet extends Error {
+  constructor() {
+    super('no release published yet')
+  }
+}
+
 /** The latest release, asked over `get`. */
 export async function latestRelease(get: Fetcher): Promise<Release> {
   const res = await get(`https://api.github.com/repos/${REPO}/releases/latest`, {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': `Bulldozer/${app.getVersion()}` }
   })
+  // No release published yet: GitHub answers 404 for /releases/latest, which is not a failure.
+  if (res.status === 404) throw new NoReleaseYet()
   if (!res.ok) throw new Error(`GitHub answered HTTP ${res.status}`)
   const r = JSON.parse(await readTextCapped(res, 1024 * 1024)) as GithubRelease
   const version = r.tag_name.replace(/^v/, '')
@@ -52,7 +61,13 @@ export async function latestRelease(get: Fetcher): Promise<Release> {
 
 /** Asks GitHub for the latest release. Returns the update when it is newer than this build. */
 export async function checkForUpdate(get: Fetcher, current = app.getVersion()): Promise<UpdateStatus> {
-  const update = await latestRelease(get)
+  let update: Release
+  try {
+    update = await latestRelease(get)
+  } catch (e) {
+    if (e instanceof NoReleaseYet) return { state: 'latest', current, checkedAt: Date.now() }
+    throw e
+  }
   return { state: isNewer(update.version, current) ? 'available' : 'latest', current, checkedAt: Date.now(), ...(isNewer(update.version, current) ? { update } : {}) }
 }
 

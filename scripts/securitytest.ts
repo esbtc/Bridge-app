@@ -106,6 +106,46 @@ console.log('Store migration')
   rmSync(dir, { recursive: true, force: true })
 }
 
+console.log('Encryption that only arrives after start (DPAPI before Electron ready)')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'bulldozer-security-'))
+  const file = join(dir, 'state.json')
+  writeFileSync(
+    file,
+    JSON.stringify({
+      servers: [{ id: 's1', name: 'Mine', protocol: 'vless', server: 'example.com', port: 443, link: 'vless://secret-uuid@example.com:443', outbound: {} }],
+      subscriptions: [],
+      appRules: [],
+      settings: { lanPassword: 'lan-secret-pw', settingsVersion: 6 }
+    })
+  )
+  // safeStorage says no until Electron is ready, then yes: the box must be asked again.
+  let ready = false
+  const lateBox: SecretBox = {
+    get available() {
+      return ready
+    },
+    encrypt: fakeBox('A:').encrypt,
+    decrypt: fakeBox('A:').decrypt
+  }
+  const store = new Store(file, lateBox)
+  check(!store.encryptionAvailable && store.state.servers[0]?.id === 's1', 'before ready: plaintext loads, encryption reported unavailable')
+  check(readFileSync(file, 'utf8').includes('secret-uuid'), 'and the file is still plaintext')
+  ready = true
+  store.refreshEncryption()
+  check(store.encryptionAvailable, 'after ready: encryption reported available')
+  check(!readFileSync(file, 'utf8').includes('secret-uuid'), 'refreshEncryption rewrites the secrets encrypted')
+  check(store.state.servers[0]?.link === 'vless://secret-uuid@example.com:443', 'and the state survives')
+  // A store made before ready over an already-encrypted file reads it back on refresh.
+  ready = false
+  const early = new Store(file, lateBox)
+  check(early.state.servers.length === 0, 'encrypted file before ready loads empty, not lost')
+  ready = true
+  early.refreshEncryption()
+  check(early.state.servers[0]?.id === 's1' && early.state.settings.lanPassword === 'lan-secret-pw', 'refreshEncryption brings the encrypted state back')
+  rmSync(dir, { recursive: true, force: true })
+}
+
 console.log('Local proxy password')
 {
   const generated = new Set(Array.from({ length: 200 }, () => generateLocalProxyPassword()))

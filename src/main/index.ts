@@ -88,9 +88,6 @@ const core = new Core({
   dataDir: join(dataDir, 'core')
 })
 void core.setSites(store.state.vpnSites ?? [])
-if (process.platform === 'win32' && !store.encryptionAvailable) {
-  core.log('Windows DPAPI is not available, so servers and passwords stay unencrypted in state.json for now; Bulldozer tries again on the next start', 'warn')
-}
 
 /** The local proxy's password, generated once and kept, so the Settings page can always show it. */
 function ensureLocalProxyPassword(): void {
@@ -2363,6 +2360,12 @@ function updateTray(): void {
 app.on('second-instance', showWindow)
 
 app.whenReady().then(async () => {
+  // DPAPI only answers from now on (safeStorage before ready says unavailable), so the state
+  // file is re-read and its secrets encrypted now; only a still-unavailable box is worth a warning.
+  store.refreshEncryption()
+  if (process.platform === 'win32' && !store.encryptionAvailable) {
+    core.log('Windows DPAPI is not available, so servers and passwords stay unencrypted in state.json for now; Bulldozer tries again on the next start', 'warn')
+  }
   // If a previous run crashed while connected, undo what it left behind: its engines (a sing-box
   // left in a TUN mode would keep slowing every app), the system proxy setting, and fake IPs in
   // Windows' DNS cache.

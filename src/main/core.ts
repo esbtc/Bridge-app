@@ -21,7 +21,7 @@ import { LIST_MAX_BYTES, readTextCapped, safeFetch } from './safefetch'
 import { handoffCandidates } from './handoff'
 import { findPathMtu, MTU_TARGETS } from './mtu'
 import { FIREFOX_SIGN_IN, FirefoxVpn, isFirefox } from './firefox'
-import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickIpReport, quickPing, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
+import { adapterDialer, answers, directPing, measure, provesItself, quickDown, quickExit, quickIpReport, quickPing, quickPingReason, quickSpeed, quickUp, runPath, socksDialer, tcpPing, tlsScreen } from './speedtest'
 import { capReadyPerSubnet, isPrivateAddress, keepDiverse, middleOf, pickSample, PUBLIC_KEEP, PUBLIC_LOST_MAX, PUBLIC_MEASURE_BYTES, PUBLIC_MEASURE_MAX, PUBLIC_MEASURE_MS, PUBLIC_UP_BYTES, PUBLIC_UP_MS, PUBLIC_SAMPLE_BYTES, PUBLIC_SAMPLE_MAX, PUBLIC_SAMPLE_MS, PUBLIC_SAMPLE_WORKERS, PUBLIC_WATCH_MS, PUBLIC_WATCH_WORKERS, rankPublic, spreadOut } from './publicconfigs'
 import { getWarpAccount, isWarpKey, putWarpLicense, WarpApiError, warpCredentials, type WarpAccountInfo, type WarpCredentials } from './warpplus'
 import { checkSites, jitterOf, opensBlocked, refusesUdp, runWayTest, watchTunnel } from './waytest'
@@ -716,7 +716,27 @@ export class Core extends EventEmitter {
    * An alternate that doesn't start is left out; the server in use failing fails the connect.
    */
   private async viaAmnezia(main: ServerProfile, alternates: ServerProfile[]): Promise<{ server: ServerProfile; alternates: ServerProfile[] }> {
-    const wanted = [main, ...alternates].filter(isAmnezia).slice(0, 4)
+    // One helper per distinct config: the same config twice in the list (an Amnezia Free key
+    // added again, say) must not get two helpers. Both handshake, then the server keeps one
+    // session and answers whichever spoke last, so the tunnel in use carries no data at all
+    // while looking connected. A duplicate alternate shares the first one's hop instead.
+    const seenConf = new Map<string, string>()
+    const duplicateOf = new Map<string, string>()
+    const wanted: ServerProfile[] = []
+    for (const s of [main, ...alternates].filter(isAmnezia)) {
+      let conf = ''
+      try {
+        conf = confOfServer(s)
+      } catch {
+        conf = s.id
+      }
+      const first = seenConf.get(conf)
+      if (first) duplicateOf.set(s.id, first)
+      else {
+        seenConf.set(conf, s.id)
+        if (wanted.length < 4) wanted.push(s)
+      }
+    }
     if (!wanted.length) return { server: main, alternates }
     const essential = isAmnezia(main)
     if (essential) this.progress('Starting AmneziaWG')
@@ -764,6 +784,7 @@ export class Core extends EventEmitter {
       const r = results[wanted.findIndex((s) => s.id === main.id)]
       throw r.status === 'rejected' ? r.reason : new Error('AmneziaWG did not start')
     }
+    for (const [dup, first] of duplicateOf) if (hops.has(first)) hops.set(dup, hops.get(first)!)
     const hop = (s: ServerProfile): ServerProfile => (hops.has(s.id) ? { ...s, outbound: hops.get(s.id)! } : s)
     const kept = alternates.filter((s) => !isAmnezia(s) || hops.has(s.id))
     const others = hops.size - (essential ? 1 : 0)
@@ -978,6 +999,10 @@ export class Core extends EventEmitter {
       w.proven = true
       return w
     }
+    // One last probe that says where it stopped, before the tunnel is closed: Aether
+    // validated this tunnel itself, so "nothing got through" alone can't tell a dead data
+    // plane from a refused SOCKS/TLS step.
+    const why = halt() ? undefined : await quickPingReason(w.port, 6000).catch(() => undefined)
     this.warpChildren.delete(w.child)
     void killProcess(w.child)
     if (halt()) throw new Cancelled()
@@ -985,7 +1010,10 @@ export class Core extends EventEmitter {
       this.choked.set(`${w.method} ${w.peer}`, Date.now())
       this.methodCuts.set(w.method, [...(this.methodCuts.get(w.method) ?? []).slice(-4), Date.now()])
     }
-    this.log(`Free WARP: ${warpLabel(w.method)}${w.peer ? ` via ${w.peer}` : ''} connected, but nothing got through it`, 'warn')
+    this.log(
+      `Free WARP: ${warpLabel(w.method)}${w.peer ? ` via ${w.peer}` : ''} connected, but nothing got through it${why?.reason ? ` (probe: ${why.reason})` : ''}`,
+      'warn'
+    )
     throw new Error(`${warpLabel(w.method)}: connected, but nothing got through`)
   }
 
@@ -4925,7 +4953,23 @@ export class Core extends EventEmitter {
     servers = servers.filter((s) => !isWarp(s) && !isWay(s))
     // AmneziaWG / WireGuard is UDP: no fake TCP ping. Each is tested for real, one helper
     // at a time (a handshake plus one small page through the tunnel), then stopped.
-    const amneziaServers = servers.filter(isAmnezia)
+    // A config already running (the connection, or a ready alternate) is not tested again:
+    // a second helper on the same private key steals the server's session from the tunnel
+    // in use, which then handshakes fine and carries nothing. Its last result stands.
+    // The same config twice in the list is tested once, for the same reason.
+    const seenTestConf = new Set<string>()
+    const amneziaServers = servers.filter(isAmnezia).filter((s) => {
+      if (this.amneziaChildren.has(s.id)) return false
+      let conf = s.id
+      try {
+        conf = confOfServer(s)
+      } catch {
+        // A broken config fails its own test below, with the reason.
+      }
+      if (seenTestConf.has(conf)) return false
+      seenTestConf.add(conf)
+      return true
+    })
     servers = servers.filter((s) => !isAmnezia(s))
     for (const s of amneziaServers) {
       let child: ChildProcess | undefined

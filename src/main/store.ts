@@ -51,8 +51,11 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export class Store {
   state: AppState
-  /** Whether sensitive fields are being encrypted (DPAPI on Windows); false leaves plaintext. */
-  readonly encryptionAvailable: boolean
+  /** Whether sensitive fields are being encrypted (DPAPI on Windows); false leaves plaintext.
+   * Asked live: the box may only start working once Electron is ready (see safestorage.ts). */
+  get encryptionAvailable(): boolean {
+    return this.box.available
+  }
   /** Encrypted values that couldn't be read, kept verbatim until the user replaces that part. */
   private unreadable = new Map<string, unknown>()
   /** Plaintext sensitive fields were found while encryption works: rewrite the file once. */
@@ -62,7 +65,6 @@ export class Store {
     private file: string,
     private box: SecretBox = unavailableBox
   ) {
-    this.encryptionAvailable = box.available
     this.state = this.load()
     if (this.migrate) {
       try {
@@ -182,6 +184,23 @@ export class Store {
     const tmp = this.file + '.tmp'
     writeFileSync(tmp, JSON.stringify(out, null, 2))
     renameSync(tmp, this.file)
+  }
+
+  /**
+   * Called once Electron is ready, when DPAPI starts answering: re-reads the file so encrypted
+   * fields that couldn't be read at construction come back, and plaintext secrets found in the
+   * file are rewritten encrypted. A no-op when encryption is still unavailable.
+   */
+  refreshEncryption(): void {
+    if (!this.box.available) return
+    this.unreadable.clear()
+    this.migrate = false
+    this.state = this.load()
+    try {
+      this.save()
+    } catch {
+      // The file is untouched; the next save tries again.
+    }
   }
 
   update(fn: (s: AppState) => void): void {

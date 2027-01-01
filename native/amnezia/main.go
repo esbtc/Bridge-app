@@ -31,6 +31,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -327,6 +328,25 @@ func (t *tunnel) watchHandshake(ctx context.Context, relayed bool) {
 		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+// traffic is the tunnel's received/sent byte counts from the UAPI state. Received stuck
+// near handshake size while sent grows means the server (or the path back) forwards nothing,
+// however healthy the handshake looks.
+func (t *tunnel) traffic() (rx, tx int64) {
+	state, err := t.dev.IpcGet()
+	if err != nil {
+		return 0, 0
+	}
+	for _, line := range strings.Split(state, "\n") {
+		if v, ok := strings.CutPrefix(line, "rx_bytes="); ok {
+			rx, _ = strconv.ParseInt(v, 10, 64)
+		}
+		if v, ok := strings.CutPrefix(line, "tx_bytes="); ok {
+			tx, _ = strconv.ParseInt(v, 10, 64)
+		}
+	}
+	return rx, tx
 }
 
 // handshakeDone: whether the UAPI state shows a handshake with any peer.

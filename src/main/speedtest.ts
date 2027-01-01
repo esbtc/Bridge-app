@@ -293,23 +293,38 @@ export function trustOn(port: number, ca?: string): void {
 export const trustFor = (port: number): { ca?: string[] } => (trusted.has(port) ? { ca: [...rootCertificates, trusted.get(port)!] } : {})
 
 /** One TLS connection through the local SOCKS port, which ends when the server closes it or at `deadlineMs`. */
-function quickSocket(port: number, host: string, start: (s: TLSSocket) => void, onData: (d: Buffer) => void, deadlineMs: number, auth?: SocksAuth): Promise<void> {
+function quickSocket(
+  port: number,
+  host: string,
+  start: (s: TLSSocket) => void,
+  onData: (d: Buffer) => void,
+  deadlineMs: number,
+  auth?: SocksAuth,
+  onError?: (reason: string) => void
+): Promise<void> {
   return socksDialer(port, host, 443, auth)().then(
     (raw) =>
       new Promise<void>((resolve) => {
         const s = tlsConnect({ socket: raw, servername: host, ALPNProtocols: ['http/1.1'], ...trustFor(port) })
-        const end = () => {
+        let settled = false
+        const end = (reason?: string) => {
+          if (settled) return
+          settled = true
+          if (reason) onError?.(reason)
           clearTimeout(timer)
           s.destroy()
           raw.destroy()
           resolve()
         }
-        const timer = setTimeout(end, deadlineMs)
+        const timer = setTimeout(() => end(`no answer from ${host} within ${deadlineMs} ms`), deadlineMs)
         s.once('secureConnect', () => start(s))
         s.on('data', onData)
-        s.once('error', end)
-        s.once('close', end)
-      })
+        s.once('error', (e) => end(`TLS to ${host} failed: ${e.message}`))
+        s.once('close', () => end())
+      }),
+    (e) => {
+      onError?.(e instanceof Error ? e.message : String(e))
+    }
   )
 }
 
@@ -496,6 +511,37 @@ export async function quickPing(port: number, deadlineMs = 6000, from: keyof typ
     deadlineMs + 2000
   ).catch(() => undefined)
   return ok ? Math.round(performance.now() - t0) : undefined
+}
+
+/** quickPing with the reason when nothing answered, for logs that must say where a probe stopped. */
+export async function quickPingReason(
+  port: number,
+  deadlineMs = 6000,
+  from: keyof typeof SMALL_PAGES = 'google',
+  auth?: SocksAuth
+): Promise<{ ms?: number; reason?: string }> {
+  const { host, path } = SMALL_PAGES[from]
+  const t0 = performance.now()
+  let ok = false
+  let reason: string | undefined
+  let head = ''
+  await withDeadline(
+    quickSocket(
+      port,
+      host,
+      (s) => s.write(`GET ${path} HTTP/1.1\r\nHost: ${host}\r\nUser-Agent: Bulldozer\r\nConnection: close\r\n\r\n`),
+      (d) => {
+        head += d.toString('latin1', 0, 12)
+        if (/^HTTP\/1\.[01] 20[04]/.test(head)) ok = true
+        else if (head.length >= 12 && !reason) reason = `${host} answered ${head.trim()}`
+      },
+      deadlineMs,
+      auth,
+      (r) => (reason ??= r)
+    ),
+    deadlineMs + 2000
+  ).catch(() => undefined)
+  return ok ? { ms: Math.round(performance.now() - t0) } : { reason: reason ?? `no answer from ${host}` }
 }
 
 /** Whether either small page comes through within `ms`. A lost first packet would take all of that, so it is asked again beside it every few seconds. */

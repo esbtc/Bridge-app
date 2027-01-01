@@ -157,7 +157,8 @@ func (t *tunnel) noteDialFailure(address string, err error) {
 	if now-last < 30 || !t.lastDialNote.CompareAndSwap(last, now) {
 		return
 	}
-	say("NOTE dial %s through the tunnel failed (handshake done: %v): %v", address, t.handshaked.Load(), err)
+	rx, tx := t.traffic()
+	say("NOTE dial %s through the tunnel failed (handshake done: %v, received %d bytes, sent %d bytes): %v", address, t.handshaked.Load(), rx, tx, err)
 }
 
 func (t *tunnel) handle(ctx context.Context, c net.Conn) {
